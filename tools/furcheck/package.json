@@ -1,0 +1,9 @@
+{
+  "name": "gav-furcheck",
+  "private": true,
+  "description": "Checks that Gav's fur follows him through every change of position (see common.js)",
+  "dependencies": {
+    "playwright-core": "^1.50.0",
+    "pngjs": "^7.0.0"
+  }
+}

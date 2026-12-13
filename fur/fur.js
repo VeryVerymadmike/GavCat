@@ -834,7 +834,7 @@ export function createFur(container, options = {}) {
     if (BENT) { gl.uniform4fv(uH.sp, BENT.sp); gl.uniform4fv(uH.rs, RS); gl.uniform4fv(uH.ln, BENT.ln); }
     if (!BENT || PARTS.length < 2) { hairsFrom(0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, VERTS, N); return; }
     const z = PARTS.map((P, j) => BENT.z && typeof BENT.z[j] === 'number' ? BENT.z[j] : HUB[j] ? -1 : j);   // (no z given: the hub at the back, the rest in order)
-    const order = PARTS.map((P, j) => j).filter(j => PARTS[j][1]).sort((a, b) => z[a] - z[b] || a - b);
+    const order = PARTS.map((P, j) => j).filter(j => PARTS[j][1] && !(BENT.skip && BENT.skip[j])).sort((a, b) => z[a] - z[b] || a - b);   // (skip: parts sent out of view, their hairs not drawn at all)
     order.forEach((j, n) => {
       if (n) { base(j); gl.useProgram(prog); gl.bindVertexArray(vaoH); }
       hairsFrom(PARTS[j][0]); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, VERTS, PARTS[j][1]);
@@ -904,13 +904,15 @@ export function createFur(container, options = {}) {
     // floor (optional, a y in view units): nothing goes below it; hairs that would bend aside to lie along it, each hair's floor a little
     // above the line so the edge there is ragged like fur; the soft base fades out just above it
     // z (optional, a number per spine): which part's fur lies over which where they cross, higher in front (left out: the hub at the back)
-    bend(spines, view, floor, z) {
+    // skip (optional, true / false per spine): a part not shown now (its spine sent out of view): its hairs are not drawn, so they cost nothing
+    // (Gav's two leg layers each show one pair of legs: each drew all four legs' hairs, 2026-12-13)
+    bend(spines, view, floor, z, skip) {
       if (!spines || !SPINES.length) { BENT = null; baseCv.style.visibility = ''; draw(); return; }
       if (spines.length !== SPINES.length || spines.some((p, j) => p.length !== SPINES[j].length)) throw new Error('bend needs the shape\'s spines, point for point');
       const sp = BENT?.sp || new Float32Array(MAXP * 4), ln = BENT?.ln || new Float32Array(MAXP); let n = 0;
       spines.forEach(p => p.forEach((q, i) => { ln[n] = q[3] ?? 1; sp.set([q[0], q[1], q[2] ?? 1, (i === 0 ? 1 : 0) | (i === p.length - 1 ? 2 : 0)], 4 * n++); }));
       const v = view || { x: -FIT.tx / FIT.s, y: -FIT.ty / FIT.s, width: W / FIT.s, height: H / FIT.s };
-      BENT = { sp, ln, view: [v.x, v.y, v.width, v.height], floor: typeof floor === 'number' ? floor : 1e9, z: Array.isArray(z) ? [...z] : null };
+      BENT = { sp, ln, view: [v.x, v.y, v.width, v.height], floor: typeof floor === 'number' ? floor : 1e9, z: Array.isArray(z) ? [...z] : null, skip: Array.isArray(skip) ? [...skip] : null };
       baseCv.style.visibility = 'hidden'; draw();
     },
     spines: () => JSON.parse(JSON.stringify(SPINES_SVG)),   // the shape's spines as drawn (its own units)
