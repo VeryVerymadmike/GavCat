@@ -5,7 +5,11 @@
 // Run again after changing a part's drawing:  node fur/make-parts.js
 // Uses file:// so nothing is saved into the project (see tools/edit_server.py).
 const path = require('path'), fs = require('fs');
-const { chromium } = require('/Users/michael/git/casematch/node_modules/playwright-core');
+// Playwright: the checks' own copy (tools/furcheck). After a fresh clone:  cd tools/furcheck && npm install
+// (it was read from another project's folder on this machine, which is gone: the edit server could no longer make the parts again, 2026-12-13)
+const PW = path.join(__dirname, '..', 'tools', 'furcheck', 'node_modules', 'playwright-core');
+if (!fs.existsSync(PW)){ console.error('make-parts.js: Playwright is not installed. Run:  cd tools/furcheck && npm install'); process.exit(1); }
+const { chromium } = require(PW);
 const ROOT = path.resolve(__dirname, '..');
 
 // runs in the page: the parts as they are drawn now (catBody units)
@@ -198,7 +202,7 @@ function stagePoints([svg, pts]) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));   // (Playwright's own browser if it has one, else the Google Chrome installed here)
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   // a still cat: a clock that only moves when stepped and the same 'random' numbers every run (breathing, the tail's sway), so the same
   // drawing always gives the same snapshot (the edit server makes it again after saves, and only a real change should reach the fur)
