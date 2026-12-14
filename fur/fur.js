@@ -28,6 +28,11 @@ export const DEFAULTS = {
   // edge
   edgeDensity: 2.2,         // line density at the edge (× base)
   edgeLength: 1.8,          // extra hair length at the edge (×)
+  // one length for the edge, the rest as shares of it (2026-12-14): with edgeHair a number, hair length comes from these three, not from
+  // hairMin / hairMax / edgeLength. No hair is longer than edgeHair, and a hair away from the edge ends at the outline (see makeLines)
+  edgeHair: null,           // the edge hairs' length (units): the longest any hair is
+  hairInner: 0.4,           // hair length deep inside, as a share of edgeHair (0…1)
+  hairNear: 0.5,            // hair length near the edge zone, as a share of edgeHair (0…1)
   hairInset: 24,            // hair outline pulled inside the shape (units)
   edgeBand: 45,             // width of the edge zone (units)
   rim: 0.22,                // edge hair brightening
@@ -62,7 +67,7 @@ const QUALITY = {
   low:    { cover: 0.5,  hw: 2.0, seg: 2, dpr: 1.5 },
 };
 const BASE_KEYS = new Set(['blur', 'edgeInset', 'keepShape']);
-const COLOR_KEYS = new Set(['unit', 'colorInner', 'colorOuter', 'shading', 'colorSource', 'colorBlur', 'invert', 'variation', 'rim', 'rimTop', 'rimSpread', 'crisp', 'hairInset', 'edgeBand']);   // (the last five: the base takes the hairs' average brightness)
+const COLOR_KEYS = new Set(['unit', 'colorInner', 'colorOuter', 'shading', 'colorSource', 'colorBlur', 'invert', 'variation', 'rim', 'rimTop', 'rimSpread', 'crisp', 'hairInset', 'edgeBand', 'edgeHair']);   // (the last five: the base takes the hairs' average brightness)
 const LIVE_KEYS = new Set(['pet', 'petRadius', 'pawFold']);   // (pawFold: read when drawn)
 
 /* ---------- small helpers ---------- */
@@ -110,6 +115,10 @@ const FOLD = [158, 175, 0.25];
 const PAW_FOLD = [45, 95];   // (from 158°: only a joint folded nearly flat creases; Sit's knee (about 150°) blends as before)
 // how much of a bit of fur a leg (any part not the hub) must hold for it to be in that leg's layer (see build, bend's z)
 const LEG_LAYER = 0.3;
+// with edgeHair: how far past where the edge hairs start the soft base may reach, as a share of their length (what they still cover)
+const BASE_WRAP = 0.4;
+// with edgeHair: the shortest a hair is made (units), whatever its share; and the most hairs one spot of the grid ever gets
+const MIN_HAIR = 3, COUNT_HAIR = 8, MAX_PER_CELL = 400;
 // how far a hair reaching the floor turns: 1 just far enough to stop at it, more curls it in under the paw
 const FLOOR_TUCK = 1.4;
 const SPINE_GLSL = `
@@ -183,22 +192,28 @@ layout(location=2) in vec4 a_s1;
 layout(location=3) in vec4 a_s2;
 layout(location=4) in vec4 a_s3;
 layout(location=5) in vec4 a_w;
-uniform float u_k, u_floor, u_pawFold; uniform vec4 u_view, u_sp[${MAXP}], u_rs[${MAXP}]; uniform int u_layer;
-out vec2 v_uv; out float v_y; out float v_own; out float v_shade; out float v_cut;
+uniform float u_k, u_floor, u_pawFold; uniform vec4 u_view, u_sp[${MAXP}], u_rs[${MAXP}], u_ln[${MAXP / 4}]; uniform int u_layer, u_from;
+out vec2 v_uv; out float v_y; out float v_own; out float v_shade; out float v_cut; out float v_ln;
 ${SPINE_GLSL}
-float own(vec4 s, float w){ return w > 0.0 && int(u_rs[int(s.x + 0.5)].z + 0.5) == u_layer ? w : 0.0; }   // (u_rs .z: each point's spine)
+float lnOf(int i){ return u_ln[i / 4][i % 4]; }
+float lnAt(vec4 s){ int i = int(s.x + 0.5); return mix(lnOf(i), lnOf(min(i + 1, ${MAXP - 1})), clamp(s.y, 0.0, 1.0)); }
+float own(vec4 s, float w){ return w > 0.0 && int(u_rs[int(s.x + 0.5)].z + 0.5) == u_layer && int(s.x + 0.5) >= u_from ? w : 0.0; }   // (u_rs .z: each point's spine; u_from: only its bones from this point on, see bend's over)
 void main(){
   vec2 q = vec2(0.0), d = vec2(0.0);
   float sh; vec4 cw = crease(a_s0, a_s1, a_s2, a_s3, a_w, sh); v_shade = sh; v_cut = g_cut;
   take(a_s0, cw.x, q, d); take(a_s1, cw.y, q, d); take(a_s2, cw.z, q, d); take(a_s3, cw.w, q, d);
   v_uv = a_pos / 780.0; v_y = q.y;
+  v_ln = cw.x * lnAt(a_s0) + cw.y * lnAt(a_s1) + cw.z * lnAt(a_s2) + cw.w * lnAt(a_s3);   // (how long the hairs are here, × as drawn: see bend)
   v_own = u_layer < 0 ? 1.0 : own(a_s0, a_w.x) + own(a_s1, a_w.y) + own(a_s2, a_w.z) + own(a_s3, a_w.w);   // (one part's layer: how much of it is that part's)
   gl_Position = vec4((q.x - u_view.x) / u_view.z * 2.0 - 1.0, 1.0 - (q.y - u_view.y) / u_view.w * 2.0, 0.0, 1.0);
 }`;
 const FSB = `#version 300 es
 precision highp float;
-in vec2 v_uv; in float v_y; in float v_own; in float v_shade; in float v_cut; uniform float u_uvpx; uniform sampler2D u_tex; uniform float u_floor, u_fsoft; uniform highp int u_layer; out vec4 o;
+in vec2 v_uv; in float v_y; in float v_own; in float v_shade; in float v_cut; in float v_ln; uniform float u_uvpx; uniform sampler2D u_tex; uniform float u_floor, u_fsoft; uniform highp int u_layer; out vec4 o;
 void main(){ o = texture(u_tex, v_uv) * (1.0 - smoothstep(u_floor - u_fsoft, u_floor, v_y));   // (gone by the floor, fading out above it: the hairs make the edge there)
+  // where the hairs are shorter than drawn (a spine point's hair length, see bend: a paw), the base's soft edge is pulled in as much,
+  // so it never shows past hairs too short to cover it (the faintest part of the edge goes first)
+  if (v_ln < 0.999 && o.a > 0.0) { float s = clamp(v_ln, 0.05, 1.0); o *= clamp((o.a - (1.0 - s)) / s, 0.0, 1.0) / o.a; }
   // one part's layer: only where it is that part, fading out where it joins the others, and only its solid inside (its own edge
   // hairs make its outline over what lies behind it)
   if (u_layer >= 0) o *= smoothstep(${LEG_LAYER * 0.6}, ${Math.min(1, LEG_LAYER * 2)}, v_own) * smoothstep(0.6, 0.95, o.a);   // (from where the hairs are this part's: LEG_LAYER)
@@ -499,10 +514,14 @@ export function createFur(container, options = {}) {
   function paintBase() {
     const b = baseCv.getContext('2d'), img = b.createImageData(BN, BN);
     const z = Z(), w = Math.max(o.blur * z, 0.01), k = o.keepShape === true ? 0 : typeof o.keepShape === 'number' ? o.keepShape * z : o.keepShape, lo = typeof k === 'number' ? Math.min((o.edgeInset - o.blur / 2) * z, k - w) : (o.edgeInset - o.blur / 2) * z;   // (keepShape: solid by then at the latest)
+    // edgeHair: the soft base never reaches further out than the edge hairs cover it (BASE_WRAP of their length past where they start),
+    // however big blur is: a bigger blur spread it out past the hairs, a soft blob round the fur (2026-12-14). It is solid where it was
+    let lo2 = lo, w2 = w;
+    if (newLen()) { lo2 = Math.max(lo, -(Math.max(0, -o.hairInset) + BASE_WRAP * Math.max(o.edgeHair, 0)) * z); w2 = Math.max(lo + w - lo2, 0.01); }
     for (let y = 0; y < BN; y++) for (let x = 0; x < BN; x++) {
       const j = y * BN + x, gx = clamp((x + 0.5) * GN / BN - 0.5, 0, GN - 1), gy = clamp((y + 0.5) * GN / BN - 0.5, 0, GN - 1);
       const x0 = gx | 0, y0 = gy | 0, x1 = Math.min(x0 + 1, GN - 1), y1 = Math.min(y0 + 1, GN - 1), fx = gx - x0, fy = gy - y0;
-      const t = clamp((SDFB[j] - lo) / w, 0, 1), al = t * t * (3 - 2 * t) * (1 - fadeAt(Math.round(gy) * GN + Math.round(gx)));
+      const t = clamp((SDFB[j] - lo2) / w2, 0, 1), al = t * t * (3 - 2 * t) * (1 - fadeAt(Math.round(gy) * GN + Math.round(gx)));
       if (al <= 0) continue;
       const a = (y0 * GN + x0) * 4, bq = (y0 * GN + x1) * 4, c = (y1 * GN + x0) * 4, d = (y1 * GN + x1) * 4;   // (its colour: the grid's, in between)
       for (let q = 0; q < 3; q++) img.data[j * 4 + q] = (BASE_RGB[a + q] * (1 - fx) + BASE_RGB[bq + q] * fx) * (1 - fy) + (BASE_RGB[c + q] * (1 - fx) + BASE_RGB[d + q] * fx) * fy;
@@ -561,7 +580,10 @@ export function createFur(container, options = {}) {
   }
 
   /* --- hair direction --- */
-  const edgeOf = d => { const z = Z(), t = clamp(1 - (d - o.hairInset * z) / (o.edgeBand * z), 0, 1); return t * t * (3 - 2 * t); };
+  // (with edgeHair: fur starting outside the outline (hairInset below 0) only adds edge hairs out there; the edge zone still runs in from
+  // the outline, so moving the fur's start out or in changes nothing about the hairs inside)
+  const newLen = () => typeof o.edgeHair === 'number';
+  const edgeOf = d => { const z = Z(), t = clamp(1 - (d - (newLen() ? Math.max(o.hairInset, 0) : o.hairInset) * z) / (o.edgeBand * z), 0, 1); return t * t * (3 - 2 * t); };
   function flow(x, y, out) {   // out: an inverted edge hair (see makeLines)
     if (!PIECE_PTS) PIECE_PTS = piecePoints();
     const i0 = gi(x, y), pts = PIECE_PTS[PIECE_PTS.length > 1 && i0 >= 0 && PIECE[i0] >= 0 ? PIECE[i0] : 0];
@@ -651,6 +673,8 @@ export function createFur(container, options = {}) {
     rand = seeded(o.seed); PIECE_PTS = null;   // (points may have changed)
     const q0 = Q(), z = Z(), q = { ...q0, hw: q0.hw * z }, S = 2.0, out = [], inv = !!o.invert;
     const hairInset = o.hairInset * z, edgeBand = o.edgeBand * z, hairMin = o.hairMin * z, hairMax = o.hairMax * z;
+    // edgeHair: the edge hairs' length EL, and the longest any hair is; inside, shares of it (fi deep inside … fn near the edge zone)
+    const NL = newLen(), EL = NL ? Math.max(o.edgeHair, 0) * z : 0, fi = clamp(o.hairInner ?? 0.4, 0, 1), fn = clamp(o.hairNear ?? 0.5, 0, 1);
     const passes = [
       { cover: 2.1, len: 1.0, op: [0.6, 0.35], jit: 1.0, inner: o.innerDensity }, // main layer
       { cover: 1.4, len: 0.6, op: [0.65, 0.3], jit: 1.85, inner: 0 },             // fine detail at the edge
@@ -667,11 +691,17 @@ export function createFur(container, options = {}) {
           const ex = inv && SDF[i] < 0, d = ex ? -SDF[i] : SDF[i];
           if (ex ? d < hairInset || d > hairInset + edgeBand || SVG_PX[i * 4 + 3] < 128 : !inv && d < hairInset) break;   // roots inside the hair outline
           const dn = clamp(1 - d / DMAX, 0, 1), e = inv && !ex ? 0 : edgeOf(d);
-          const len0 = (hairMin + (hairMax - hairMin) * dn ** 1.6) * P.len * (0.75 + 0.5 * rand());
-          let len = len0 * (1 + o.edgeLength * e * e) * (1 - SHORT * shortAt(i));   // longer toward the edge (shorter where data-fur-short says)
+          // (never shorter than MIN_HAIR: the number of hairs goes by 1 / their length, so a share of 0 asked for hairs without end and
+          // the page hung, 2026-12-14)
+          const len0 = NL ? Math.max(Math.min(EL * (fi + (fn - fi) * dn ** 1.6) * (0.75 + 0.5 * rand()), EL), MIN_HAIR * z) * P.len : (hairMin + (hairMax - hairMin) * dn ** 1.6) * P.len * (0.75 + 0.5 * rand());
+          let len = (NL ? len0 + (EL * P.len * (0.6 + 0.4 * rand()) - len0) * e * e : len0 * (1 + o.edgeLength * e * e)) * (1 - SHORT * shortAt(i));   // longer toward the edge (shorter where data-fur-short says)
           const a = flow(x, y, ex) + (rand() - 0.5) * 0.22;
           const ai = gi(x + Math.cos(a) * 12 * z, y + Math.sin(a) * 12 * z), rim = !(inv && !ex) && (ai < 0 || (ex ? -SDF[ai] : SDF[ai]) < hairInset);
-          if (rim) len *= 1.2 + 0.6 * rand();                            // wispy outline
+          if (rim) { const r = 1.2 + 0.6 * rand(); if (!NL) len *= r; }   // wispy outline (edgeHair: no hair past the edge's length)
+          // edgeHair: only the edge's hairs make the outline. A hair may reach past where the fur starts by its share of the edge (e² of
+          // the edge's length) and no further: deep inside it ends at the outline, so its length only changes the inside
+          if (NL && !inv) { const allow = e * e * EL * P.len + Math.max(0, -hairInset), ti = gi(x + Math.cos(a) * len, y + Math.sin(a) * len), dt = ti < 0 ? -len - Math.max(0, -d) : SDF[ti];
+            if (dt < -allow) len *= clamp((d + allow) / (d - dt), 0.15, 1); }
           if (inv && !ex) { const ti = gi(x + Math.cos(a) * len, y + Math.sin(a) * len), dt = ti < 0 ? -len : SDF[ti];
             if (dt < 0) len *= clamp(d / (d - dt), 0.15, 1); }           // (inverted, inside: ends at the outline)
           const c0 = [COL[i * 3], COL[i * 3 + 1], COL[i * 3 + 2]];
@@ -679,8 +709,11 @@ export function createFur(container, options = {}) {
             edge = e;
             const lum = (0.3 * c0[0] + 0.59 * c0[1] + 0.11 * c0[2]) / 255;
             const dens = ex ? o.edgeDensity * edge : P.inner + (o.edgeDensity - P.inner) * edge;
-            const m = dens * P.cover * q.cover * (1 + 0.6 * (1 - lum) ** 2) * S * S / (len0 * 0.92 * q.hw * 1.2);
-            count = Math.floor(m) + (rand() < m % 1 ? 1 : 0);
+            // (how many: by their length, so the cover stays the same. edgeHair: at the edge by at least half the edge hairs' own length there,
+            // or a small share near the edge would ask for as many long edge hairs as it takes short ones to cover it)
+            const lenC = NL ? Math.max(len0, 0.5 * (len0 + (EL * P.len * 0.8 - len0) * e * e), COUNT_HAIR * z * P.len) : len0;   // (and never more of them than hairs COUNT_HAIR long would take: very short hair is a little thinner instead of ten times the hairs)
+            const m = dens * P.cover * q.cover * (1 + 0.6 * (1 - lum) ** 2) * S * S / (lenC * 0.92 * q.hw * 1.2);
+            count = Number.isFinite(m) ? Math.min(Math.floor(m) + (rand() < m % 1 ? 1 : 0), MAX_PER_CELL) : 0;   // (whatever the values: never without end)
             if (!count) break;
           }
           const mi = gi(x + Math.cos(a) * len * 0.4, y + Math.sin(a) * len * 0.4);
@@ -707,7 +740,7 @@ export function createFur(container, options = {}) {
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
   const prog = link(VS, FS), progB = link(VSB, FSB);
   const U = (p, ...n) => Object.fromEntries(n.map(k => [k, gl.getUniformLocation(p, 'u_' + k)]));
-  const uH = U(prog, 'px', 'bent', 'k', 'view', 'sp', 'rs', 'floor', 'ln', 'pawFold'), uB = U(progB, 'k', 'view', 'sp', 'rs', 'tex', 'floor', 'fsoft', 'layer', 'uvpx', 'pawFold');
+  const uH = U(prog, 'px', 'bent', 'k', 'view', 'sp', 'rs', 'floor', 'ln', 'pawFold'), uB = U(progB, 'k', 'view', 'sp', 'rs', 'tex', 'floor', 'fsoft', 'layer', 'uvpx', 'pawFold', 'ln', 'from');
   // the bent base: grid (x, y, then its spine spots and their shares: 2 + SPF floats a point), and the base picture as a texture
   const vaoB = gl.createVertexArray(), gridBuf = gl.createBuffer(), idxBuf = gl.createBuffer(), tex = gl.createTexture(); let nIdx = 0;
   gl.bindVertexArray(vaoB); gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
@@ -772,7 +805,7 @@ export function createFur(container, options = {}) {
     if (BENT) draw();
   }
 
-  let N = 0, X, Y, A, OFF, TGT, ACT, active = [], cells, buildMs = 0, fps = 0, PARTS = [];   // (PARTS: each spine's hairs, [first, count])
+  let N = 0, X, Y, A, OFF, TGT, ACT, active = [], cells, buildMs = 0, fps = 0, PARTS = [], RUNS = [];   // (PARTS: each spine's hairs, [first, count])
   const CELL = 64, GWc = Math.ceil(W / CELL);
   function build() {
     if (!IN) return;
@@ -787,10 +820,22 @@ export function createFur(container, options = {}) {
         let lp = -1; own.forEach((v, j) => { if (!HUB[j] && v >= LEG_LAYER && (lp < 0 || v > own[lp])) lp = j; });
         l.part = lp >= 0 ? lp : own.indexOf(Math.max(...own));
         let m = 0; for (let k = 1; k < SPK; k++) if (l.sp[SPK * 4 + k] > l.sp[SPK * 4 + m]) m = k; l.seg = l.sp[m * 4]; }
-      lines.sort((a, b) => a.part - b.part || b.seg - a.seg);   // (within a part, its bones from the far end in: the one above lies over the one below where a joint folds)
+      // within a part, from its source point outward: the fur nearest the source is drawn first, the fur further along the part lies over
+      // it, so where a part folds over itself its far end is on top (a leg with its source on the hip: the paw over the haunch, as Gav's
+      // drawing has its lower legs over the upper ones; the user, 2026-12-14). Bone by bone (within a bone: edge first, inner on top).
+      // A part with no source point of its own, as before: its bones from the far end in (the one above over the one below)
+      const first = []; SPID.forEach((n, k) => { if (first[n] === undefined) first[n] = k; });
+      const src = SPINES.map(() => null), srcD = SPINES.map(() => Infinity);   // (where along each spine its nearest source lies, in bones from its first point)
+      for (const p of o.points || []) { if (p.type === 'swirl') continue; const x = p.x * W, y = p.y * H; let bd = Infinity, bk = -1, bt = 0;
+        for (let k = 0; k + 1 < SP.length; k++) { if (SPID[k] !== SPID[k + 1]) continue; const A = SP[k], B = SP[k + 1], dx = B[0] - A[0], dy = B[1] - A[1];
+          const t = clamp(((x - A[0]) * dx + (y - A[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(x - A[0] - dx * t, y - A[1] - dy * t); if (d < bd) { bd = d; bk = k; bt = t; } }
+        if (bk >= 0 && bd < srcD[SPID[bk]]) { srcD[SPID[bk]] = bd; src[SPID[bk]] = bk - first[SPID[bk]] + bt; } }
+      const far = l => Math.abs(l.seg - first[l.part] + 0.5 - src[l.part]);
+      lines.sort((a, b) => a.part - b.part || (src[a.part] === null ? b.seg - a.seg : far(a) - far(b) || a.seg - b.seg));   // (each bone's hairs together: see RUNS)
     }
-    N = lines.length; PARTS = SPINES.map(() => [0, 0]);
-    lines.forEach((l, i) => { const P = PARTS[l.part || 0]; if (P && !P[1]++) P[0] = i; });
+    N = lines.length; PARTS = SPINES.map(() => [0, 0]); RUNS = SPINES.map(() => []);
+    lines.forEach((l, i) => { const P = PARTS[l.part || 0]; if (P && !P[1]++) P[0] = i;
+      const R = RUNS[l.part || 0]; if (R) { const r = R[R.length - 1]; if (r && r[0] === l.seg) r[2]++; else R.push([l.seg ?? 0, i, 1]); } });   // (RUNS: each part's hairs bone by bone as they are drawn, [bone (its first point), first hair, how many])
     const stat = new Float32Array(N * 12);
     X = new Float32Array(N); Y = new Float32Array(N); A = new Float32Array(N);
     OFF = new Float32Array(N); TGT = new Float32Array(N); ACT = new Uint8Array(N); active = [];
@@ -814,11 +859,11 @@ export function createFur(container, options = {}) {
     const view = BENT ? BENT.view : [0, 0, W, H], k = 1 / FIT.s;
     // bent: the soft base is drawn here (its own canvas is hidden), all of it first; then each part's hairs, back to front by z,
     // each part after the first laying its own soft base over the fur behind it first (only where it is that part)
-    const base = layer => {
+    const base = (layer, from = 0) => {
       if (!BENT || !nIdx) return;
       gl.useProgram(progB); gl.bindVertexArray(vaoB);
-      gl.uniform1f(uB.k, k); gl.uniform1f(uB.pawFold, o.pawFold ? 1 : 0); gl.uniform1f(uB.floor, BENT.floor); gl.uniform1f(uB.fsoft, 0.5 * o.hairMax * Z() * k);   // (fsoft: the soft base fades out over half a long hair above the floor)
-      gl.uniform4fv(uB.view, view); gl.uniform4fv(uB.sp, BENT.sp); gl.uniform4fv(uB.rs, RS); gl.uniform1i(uB.tex, 0); gl.uniform1i(uB.layer, layer);
+      gl.uniform1f(uB.k, k); gl.uniform1f(uB.pawFold, o.pawFold ? 1 : 0); gl.uniform1f(uB.floor, BENT.floor); gl.uniform1f(uB.fsoft, 0.5 * (newLen() ? o.edgeHair * 0.5 : o.hairMax) * Z() * k);   // (fsoft: the soft base fades out over half a long hair above the floor)
+      gl.uniform4fv(uB.view, view); gl.uniform4fv(uB.sp, BENT.sp); gl.uniform4fv(uB.ln, BENT.ln); gl.uniform4fv(uB.rs, RS); gl.uniform1i(uB.tex, 0); gl.uniform1i(uB.layer, layer); gl.uniform1i(uB.from, from);
       gl.uniform1f(uB.uvpx, view[2] / (780 * cv.width * k));   // (how much of the base's picture one pixel spans, drawn at its own size)
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
       // (all of it: where it lies over itself (a tight curl, a leg folded up to the belly) each pixel keeps the more solid of the two,
@@ -832,12 +877,21 @@ export function createFur(container, options = {}) {
     gl.useProgram(prog); gl.bindVertexArray(vaoH);
     gl.uniform1f(uH.pawFold, o.pawFold ? 1 : 0); gl.uniform1f(uH.px, cv.width / view[2]); gl.uniform4fv(uH.view, view); gl.uniform1f(uH.bent, BENT ? 1 : 0); gl.uniform1f(uH.k, k); gl.uniform1f(uH.floor, BENT ? BENT.floor : 1e9);
     if (BENT) { gl.uniform4fv(uH.sp, BENT.sp); gl.uniform4fv(uH.rs, RS); gl.uniform4fv(uH.ln, BENT.ln); }
-    if (!BENT || PARTS.length < 2) { hairsFrom(0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, VERTS, N); return; }
+    if (!BENT || (PARTS.length < 2 && !BENT.over)) { hairsFrom(0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, VERTS, N); return; }
     const z = PARTS.map((P, j) => BENT.z && typeof BENT.z[j] === 'number' ? BENT.z[j] : HUB[j] ? -1 : j);   // (no z given: the hub at the back, the rest in order)
     const order = PARTS.map((P, j) => j).filter(j => PARTS[j][1] && !(BENT.skip && BENT.skip[j])).sort((a, b) => z[a] - z[b] || a - b);   // (skip: parts sent out of view, their hairs not drawn at all)
+    const hairs = (first, count) => { if (count > 0) { hairsFrom(first); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, VERTS, count); } };
+    let pt0 = 0; const firstPt = SPINES.map(p => { const k = pt0; pt0 += p.length; return k; });
     order.forEach((j, n) => {
       if (n) { base(j); gl.useProgram(prog); gl.bindVertexArray(vaoH); }
-      hairsFrom(PARTS[j][0]); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, VERTS, PARTS[j][1]);
+      // over: this part's far end (its bones from that point on) lies over the rest of it, as a layer of its own: the rest's hairs, then the
+      // far end's soft base over them, then its hairs. (Hairs alone were not enough: a paw's are short, and the haunch's long ones under
+      // them hid its base, which carries its colour)
+      const f = BENT.over && BENT.over[j] > 0 ? firstPt[j] + BENT.over[j] : -1, R = RUNS[j] || [];
+      if (f < 0 || !R.some(r => r[0] >= f) || !R.some(r => r[0] < f)) { hairs(PARTS[j][0], PARTS[j][1]); return; }
+      for (const r of R) if (r[0] < f) hairs(r[1], r[2]);
+      base(j, f); gl.useProgram(prog); gl.bindVertexArray(vaoH);
+      for (const r of R) if (r[0] >= f) hairs(r[1], r[2]);
     });
     hairsFrom(0);
   }
@@ -906,13 +960,15 @@ export function createFur(container, options = {}) {
     // z (optional, a number per spine): which part's fur lies over which where they cross, higher in front (left out: the hub at the back)
     // skip (optional, true / false per spine): a part not shown now (its spine sent out of view): its hairs are not drawn, so they cost nothing
     // (Gav's two leg layers each show one pair of legs: each drew all four legs' hairs, 2026-12-13)
-    bend(spines, view, floor, z, skip) {
+    // over (optional, a point's number per spine, 0 / none: off): that spine's far end, its bones from that point on, lies over the rest of
+    // the same part where the part folds over itself (a leg's foot over its haunch), 2026-12-14
+    bend(spines, view, floor, z, skip, over) {
       if (!spines || !SPINES.length) { BENT = null; baseCv.style.visibility = ''; draw(); return; }
       if (spines.length !== SPINES.length || spines.some((p, j) => p.length !== SPINES[j].length)) throw new Error('bend needs the shape\'s spines, point for point');
       const sp = BENT?.sp || new Float32Array(MAXP * 4), ln = BENT?.ln || new Float32Array(MAXP); let n = 0;
       spines.forEach(p => p.forEach((q, i) => { ln[n] = q[3] ?? 1; sp.set([q[0], q[1], q[2] ?? 1, (i === 0 ? 1 : 0) | (i === p.length - 1 ? 2 : 0)], 4 * n++); }));
       const v = view || { x: -FIT.tx / FIT.s, y: -FIT.ty / FIT.s, width: W / FIT.s, height: H / FIT.s };
-      BENT = { sp, ln, view: [v.x, v.y, v.width, v.height], floor: typeof floor === 'number' ? floor : 1e9, z: Array.isArray(z) ? [...z] : null, skip: Array.isArray(skip) ? [...skip] : null };
+      BENT = { sp, ln, view: [v.x, v.y, v.width, v.height], floor: typeof floor === 'number' ? floor : 1e9, z: Array.isArray(z) ? [...z] : null, skip: Array.isArray(skip) ? [...skip] : null, over: Array.isArray(over) && over.some(v => v > 0) ? [...over] : null };
       baseCv.style.visibility = 'hidden'; draw();
     },
     spines: () => JSON.parse(JSON.stringify(SPINES_SVG)),   // the shape's spines as drawn (its own units)

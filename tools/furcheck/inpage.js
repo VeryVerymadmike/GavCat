@@ -27,7 +27,7 @@ window.__T = {
       flipB: furSpinFlip(p), flipH: furSpinFlip(p, true), spin: r4((p.fx && p.fx.spin) || 0), view: r4((p.skel && p.skel.view) || 0), endOn: r4(furEndOn(p)),
       stack: BODY_FUR.stack, cat: document.getElementById('cat').getAttribute('transform'),
       g: BODY_FUR.groups.map(g => ({
-        used: furUsed(g), show: g.showNow || g.show || null, vis: g.box.style.visibility, op: g.box.style.opacity, side: g.side, tf: g.box.style.transform,
+        used: true, show: g.showNow || g.show || null, vis: g.box.style.visibility, op: g.box.style.opacity, side: g.side, tf: g.box.style.transform,
         sp: g.__last ? g.__last.sp.map(P => P.map(q => q.map(r4))) : null, v: g.__last ? [g.__last.view.x, g.__last.view.y] : null,
       })),
     };

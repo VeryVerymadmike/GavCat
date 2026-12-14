@@ -76,12 +76,7 @@ function snap(which) {
       `<rect data-fur-fade="" x="${f(j[0] - 1.6 * r)}" y="${f(j[1] - 1.6 * r)}" width="${f(3.2 * r)}" height="${f(3.2 * r)}" fill="url(#${id})"/>`; };
   const leg = k => { const it = item([$('leg-' + k), $('low-' + k), $('ptLow-' + k)?.parentNode], [$('leg-' + k), $('low-' + k)], furLegSpine(p, k)); return { ...it, s: it.s + fadeTop(k), far: k[1] === 'f' }; };   // (its line starts above the hip / shoulder: see furLegSpine)   // (far: the pair behind the body, its own light)
   const bodyItem = () => item(['neck', 'body', 'massRib', 'massPel', 'bellyBlob', 'bellyShade'].map($), ['neck', 'body', 'massRib', 'massPel', 'bellyBlob'].map($), FUR_SPINES.body(p)[0], true);   // (the neck is part of the body: one spine on to the head)
-  const whole = which === 'fullBody';   // body + belly with its neck: one fur (the legs have their own, the closer ones drawn over it)
-  // full body: the body with its neck (the hub, owning its hip and shoulder circles) and the closer legs, each drawn as its own layer in
-  // Gav's order (fur.js bend z); the farther legs, behind it, are a fur of their own. (No fade on these legs: in one drawing it would take the body's fur too)
-  const legPlain = k => ({ ...item([$('leg-' + k), $('low-' + k), $('ptLow-' + k)?.parentNode], [$('leg-' + k), $('low-' + k)], furLegSpine(p, k)), far: false });
-  const L = whole ? [{ ...bodyItem(), hub: true, reach: (J => 1.7 * Math.max(J.waistR[3] || J.waistR[2], J.waistL[3] || J.waistL[2], J.shoulderR[2], J.shoulderL[2]))(p.skel.joints) }, legPlain('bn'), legPlain('fn')]
-    : which === 'ears' || which === 'innerEars' ? [['earL', 'ptInnerL', 'earSpineL'], ['earR', 'ptInnerR', 'earSpineR']]   // (the two layers: same spines)
+  const L = which === 'ears' || which === 'innerEars' ? [['earL', 'ptInnerL', 'earSpineL'], ['earR', 'ptInnerR', 'earSpineR']]   // (the two layers: same spines)
       .map(([o, i, sp]) => which === 'ears' ? item([$(o)], [$(o)], fewer(pathPts($(sp)), 6))
         : item([$(o), $(i)], [$(i)], fewer(pathPts($(sp)), 6)))   // (inner ears: the dark ear round each only gives colour, to the hairs that lie in over it)
     : which === 'body' ? [bodyItem()]
@@ -96,10 +91,10 @@ function snap(which) {
   let body = '', y = null; const spines = [], refs = new Set();
   for (let r = 0; r * perRow < L.length; r++) {
     const row = L.slice(r * perRow, (r + 1) * perRow), rb = boxes.slice(r * perRow, (r + 1) * perRow), top = Math.min(...rb.map(b => b.y));
-    const dy = whole || y === null ? 0 : y - top; let x = null;
+    const dy = y === null ? 0 : y - top; let x = null;
     row.forEach((it, i) => {
-      const b = rb[i], dx = whole || x === null ? 0 : x - b.x; x = (x === null ? b.x : x) + b.width + GAP;
-      body += `<g transform="translate(${f(dx)} ${f(dy)})">${it.s}${window.__L ? window.__L.crop(b, it.far) : ''}<polyline data-fur-spine=""${it.hub ? ` data-fur-hub="" data-fur-reach="${f(it.reach)}"` : ''} fill="none" points="${it.spine.map(q => q[0] + ',' + q[1]).join(' ')}"/></g>`;
+      const b = rb[i], dx = x === null ? 0 : x - b.x; x = (x === null ? b.x : x) + b.width + GAP;
+      body += `<g transform="translate(${f(dx)} ${f(dy)})">${it.s}${window.__L ? window.__L.crop(b, it.far) : ''}<polyline data-fur-spine="" fill="none" points="${it.spine.map(q => q[0] + ',' + q[1]).join(' ')}"/></g>`;
       spines.push(it.spine.map(q => [f(q[0] + dx), f(q[1] + dy)]));
       it.refs.forEach(k => refs.add(k));
     });
@@ -109,8 +104,9 @@ function snap(which) {
   const have = new Set([...body.matchAll(/ id="([^"]+)"/g)].map(m => m[1])), done = new Set(), defs = [];
   const add = id => { if (done.has(id) || have.has(id)) return; done.add(id); const e = $(id); if (!e) return; const r = new Set(); refsOf(e, r); r.forEach(add); defs.push(e.outerHTML); };
   refs.forEach(add);
-  // fur starts at the root of each: legs, tail, ears at their first point; neck and body from the head's end
-  const from = spines.map((s, i) => which === 'body' || (whole && i === 0) ? s[s.length - 1] : s[0]);
+  // fur starts at the root of each: tail, ears at their first point; neck and body from the head's end; a leg at its point 1, the hip /
+  // shoulder (the user, 2026-12-14; its line's first point is above that)
+  const from = spines.map((s, i) => which === 'body' ? s[s.length - 1] : which === 'legs' ? s[1] : s[0]);
   return { svg: `<svg xmlns="${NS}"><defs>${defs.join('')}${gooUsed ? gooDef() : ''}</defs>${body}</svg>`, spines, from };
 }
 
@@ -231,7 +227,7 @@ function stagePoints([svg, pts]) {
   await page.evaluate(makeLight);
   for (const coat of ['siamese', 'black']) {
     await page.evaluate(c => document.querySelector(`input[name=coat][value=${c}]`).click(), coat);
-    for (const [pose, parts] of [['sit', ['head']], ['stand', ['ears', 'innerEars', 'body', 'legs', 'fullBody', 'tail']]]) {
+    for (const [pose, parts] of [['sit', ['head']], ['stand', ['ears', 'innerEars', 'body', 'legs', 'tail']]]) {
       await page.evaluate(n => catDebug.pose(n), pose);
       await page.evaluate(() => __tick(40));
       for (const part of parts) {
@@ -249,7 +245,7 @@ function stagePoints([svg, pts]) {
   }
   // Gav's own positions, to try the fur in on the fur page (its Pose menu): each bending part's spines in them, moved as far as its
   // drawing was laid out from where Gav stands (each spine by its first point)
-  const POSE_LIST = ['sit', 'sitMid', 'lie', 'lieMid', 'stretch', 'reach', 'jumpReady', 'jumpPush', 'jumpFly', 'jumpAbsorb'], POSED = ['body', 'legs', 'fullBody', 'tail'];
+  const POSE_LIST = ['sit', 'sitMid', 'lie', 'lieMid', 'stretch', 'reach', 'jumpReady', 'jumpPush', 'jumpFly', 'jumpAbsorb'], POSED = ['body', 'legs', 'tail'];
   const spinesNow = async pose => { await page.evaluate(n => catDebug.pose(n), pose); await page.evaluate(() => __tick(30));
     return page.evaluate(parts => Object.fromEntries(parts.map(k => [k, FUR_SPINES[k](catDebug.shown)])), POSED); };
   const stand = await spinesNow('stand');
