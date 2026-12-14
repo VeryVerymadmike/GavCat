@@ -82,12 +82,13 @@ function snap(which) {
     return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(j[0] - u[0] * r * 0.1)}" y1="${f(j[1] - u[1] * r * 0.1)}" x2="${f(j[0] + u[0] * r * 0.9)}" y2="${f(j[1] + u[1] * r * 0.9)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>` +
       `<rect data-fur-fade="" x="${f(j[0] - 1.6 * r)}" y="${f(j[1] - 1.6 * r)}" width="${f(3.2 * r)}" height="${f(3.2 * r)}" fill="url(#${id})"/>`; };
   const leg = k => { const it = item([$('leg-' + k), $('low-' + k), $('ptLow-' + k)?.parentNode], [$('leg-' + k), $('low-' + k)], furLegSpine(p, k)); return { ...it, s: it.s + fadeTop(k), far: k[1] === 'f', src: 1 }; };   // (its line starts above the hip / shoulder: see furLegSpine)   // (far: the pair behind the body, its own light)
-  // a piece of a leg (LEG_PIECES in cat-stretch.html, 2026-12-14): a back leg's haunch, its lower leg without its paw, its paw (the dome); a
-  // front leg whole. Each with its own line (FUR_SPINES.legs), and its fur starting at its top (the haunch: at the hip, its point 1)
+  // a piece of a leg (LEG_PIECES in cat-stretch.html, 2026-12-14): its top (a back leg's haunch, a front leg's upper leg), its lower leg
+  // without its paw, its paw (PAW_SHAPE), front and back alike. Each with its own line (FUR_SPINES.legs), and its fur starting at its top
+  // (the top: at the hip / shoulder, its point 1)
   const legSp = FUR_SPINES.legs(p), piece = ([k, kind], j) => {
     const low = $('low-' + k), pt = $('ptLow-' + k)?.parentNode, sp = legSp[j], far = k[1] === 'f';
     if (kind === 'leg') return { ...leg(k), spine: sp.map(q => [f(q[0]), f(q[1])]) };
-    if (kind === 'haunch'){ const it = item([$('leg-' + k)], [$('leg-' + k)], sp); return { ...it, s: it.s + fadeTop(k), far, src: 1 }; }
+    if (kind === 'haunch' || kind === 'upper'){ const it = item([$('leg-' + k)], [$('leg-' + k)], sp); return { ...it, s: it.s + fadeTop(k), far, src: 1 }; }
     return { ...item([low, pt], [low], sp, false, { el: low, k, name: kind === 'low' ? 'data-under-d' : 'data-paw-d' }), far, src: 0 };
   };
   const bodyItem = () => item(['neck', 'body', 'massRib', 'massPel', 'bellyBlob', 'bellyShade'].map($), ['neck', 'body', 'massRib', 'massPel', 'bellyBlob'].map($), FUR_SPINES.body(p)[0], true);   // (the neck is part of the body: one spine on to the head)
@@ -99,8 +100,8 @@ function snap(which) {
     : [item([$('tail'), $('ptTailCoat')], [$('tail')], FUR_SPINES.tail(p)[0])];
   if (L.every(it => !it.outline)) return null;   // (nothing of it in this coat)
   // side by side (legs: two rows, the back pair over the front pair), apart enough that every spot of each lies nearer its own spine than any other (a round shoulder reaches far from its spine)
-  // (the legs: a back leg's three pieces to a row, then the front legs)
-  const rows = which === 'legs' ? (() => { const R = []; LEG_PIECES.forEach(([k], j) => { const r = k[0] === 'b' ? (k === 'bf' ? 0 : 1) : 2; (R[r] = R[r] || []).push(j); }); return R.filter(Boolean); })() : [L.map((it, j) => j)];
+  // (the legs: each leg's three pieces to a row)
+  const rows = which === 'legs' ? (() => { const R = []; LEG_PIECES.forEach(([k], j) => { const r = ['bf', 'bn', 'ff', 'fn'].indexOf(k); (R[r] = R[r] || []).push(j); }); return R.filter(Boolean); })() : [L.map((it, j) => j)];
   const GAP = which === 'legs' ? 60 : 42, boxes = L.map(it => { const h = holder(`<g>${it.outline}</g>`), o = h.firstChild.getBBox(); h.remove();
     // (its line too: a front leg's starts at the withers, behind its shoulder, and reached back over the leg beside it, whose fur then followed it)
     const xs = [o.x, o.x + o.width, ...it.spine.map(q => q[0])], ys = [o.y, o.y + o.height, ...it.spine.map(q => q[1])], x = Math.min(...xs), y = Math.min(...ys);
@@ -126,7 +127,7 @@ function snap(which) {
   // shoulder (the user, 2026-12-14; its line's first point is above that)
   const from = spines.map((s, i) => which === 'body' ? s[s.length - 1] : which === 'legs' ? s[L[order[i]].src ?? 1] : s[0]);
   // (fur.js takes the spines in the drawing's order, row by row: the rows keep the parts' own order, LEG_PIECES's for the legs)
-  return { svg: `<svg xmlns="${NS}"><defs>${defs.join('')}${gooUsed ? gooDef() : ''}</defs>${body}</svg>`, spines, from, layout: which === 'legs' ? 'pieces' : undefined };
+  return { svg: `<svg xmlns="${NS}"><defs>${defs.join('')}${gooUsed ? gooDef() : ''}</defs>${body}</svg>`, spines, from, layout: which === 'legs' ? 'pieces3' : undefined };
 }
 
 // in the page, standing: one light over Gav's whole outline (body units), so the fur is shaded as one cat, not part by part. His
