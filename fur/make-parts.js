@@ -81,6 +81,13 @@ function snap(which) {
     // the body. Now as a front leg's: a straight fade upward from the joint, so the hip melts into the body's fur with no edge)
     return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(j[0] - u[0] * r * 0.1)}" y1="${f(j[1] - u[1] * r * 0.1)}" x2="${f(j[0] + u[0] * r * 0.9)}" y2="${f(j[1] + u[1] * r * 0.9)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>` +
       `<rect data-fur-fade="" x="${f(j[0] - 1.6 * r)}" y="${f(j[1] - 1.6 * r)}" width="${f(3.2 * r)}" height="${f(3.2 * r)}" fill="url(#${id})"/>`; };
+  // a lower leg's top (its ring at 3, the hock / elbow) fades in down the leg, so its fur grows out of its top's, which runs on under it
+  // to 3: no edge there (its own edge's fringe of hairs drew the ring across the leg, the lower leg looking a part apart from the haunch,
+  // the user, 2026-12-14). Gone above 3's ring, whole a little below 3
+  const fadeLow = k => { const L = p.legs[k], n = L.length, K = L[n - 3], W = L[n - 2], d = Math.hypot(W[0] - K[0], W[1] - K[1]) || 1, u = [(W[0] - K[0]) / d, (W[1] - K[1]) / d];
+    const r = k[0] === 'b' ? hockR(p) : foldR(p, k), id = 'furFadeLow-' + k;
+    return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(K[0] + u[0] * r * 0.35)}" y1="${f(K[1] + u[1] * r * 0.35)}" x2="${f(K[0] - u[0] * r)}" y2="${f(K[1] - u[1] * r)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>` +
+      `<rect data-fur-fade="" x="${f(K[0] - 1.8 * r)}" y="${f(K[1] - 1.8 * r)}" width="${f(3.6 * r)}" height="${f(3.6 * r)}" fill="url(#${id})"/>`; };
   const leg = k => { const it = item([$('leg-' + k), $('low-' + k), $('ptLow-' + k)?.parentNode], [$('leg-' + k), $('low-' + k)], furLegSpine(p, k)); return { ...it, s: it.s + fadeTop(k), far: k[1] === 'f', src: 1 }; };   // (its line starts above the hip / shoulder: see furLegSpine)   // (far: the pair behind the body, its own light)
   // a piece of a leg (LEG_PIECES in cat-stretch.html, 2026-12-14): its top (a back leg's haunch, a front leg's upper leg), its lower leg
   // without its paw, its paw (PAW_SHAPE), front and back alike. Each with its own line (FUR_SPINES.legs), and its fur starting at its top
@@ -89,7 +96,8 @@ function snap(which) {
     const low = $('low-' + k), pt = $('ptLow-' + k)?.parentNode, sp = legSp[j], far = k[1] === 'f';
     if (kind === 'leg') return { ...leg(k), spine: sp.map(q => [f(q[0]), f(q[1])]) };
     if (kind === 'haunch' || kind === 'upper'){ const it = item([$('leg-' + k)], [$('leg-' + k)], sp); return { ...it, s: it.s + fadeTop(k), far, src: 1 }; }
-    return { ...item([low, pt], [low], sp, false, { el: low, k, name: kind === 'low' ? 'data-under-d' : 'data-paw-d' }), far, src: 0 };
+    const it = item([low, pt], [low], sp, false, { el: low, k, name: kind === 'low' ? 'data-under-d' : 'data-paw-d' });
+    return { ...it, s: it.s + (kind === 'low' ? fadeLow(k) : ''), far, src: 0 };
   };
   const bodyItem = () => item(['neck', 'body', 'massRib', 'massPel', 'bellyBlob', 'bellyShade'].map($), ['neck', 'body', 'massRib', 'massPel', 'bellyBlob'].map($), FUR_SPINES.body(p)[0], true);   // (the neck is part of the body: one spine on to the head)
   const L = which === 'ears' || which === 'innerEars' ? [['earL', 'ptInnerL', 'earSpineL'], ['earR', 'ptInnerR', 'earSpineR']]   // (the two layers: same spines)
