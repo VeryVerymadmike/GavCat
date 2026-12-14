@@ -50,11 +50,13 @@ function snap(which) {
     for (const el of els) {
       if (!el || !shown(el)) continue;
       const c = el.cloneNode(true), o = [el, ...el.querySelectorAll('*')], cl = [c, ...c.querySelectorAll('*')];
-      if (dAttr && dAttr.el === el && el.hasAttribute(dAttr.name)){ c.setAttribute('d', el.getAttribute(dAttr.name)); c.removeAttribute('id'); }
+      const da = [].concat(dAttr || []).find(a => a.el === el);   // (one or more elements each drawn by its own attribute)
+      if (da && el.hasAttribute(da.name)){ c.setAttribute('d', el.getAttribute(da.name)); c.removeAttribute('id'); }
       // (its colours' clip went by the lower leg's id, which the lower leg's and the paw's pieces both copy: it found the first, the leg
       // without its paw, and the paw stayed pale. Each piece's colours clipped to its own shape instead)
-      if (dAttr && c.getAttribute('clip-path') === `url(#cpLow-${dAttr.k})`){ const id = `furCp-${dAttr.k}-${dAttr.name}`;
-        s += `<g transform="${Mx(toBody(el.parentNode))}"><clipPath id="${id}"><path d="${dAttr.el.getAttribute(dAttr.name)}"/></clipPath></g>`; c.setAttribute('clip-path', `url(#${id})`); }
+      const dl = [].concat(dAttr || []).find(a => a.el && a.el.id === `low-${a.k}`);   // (the lower leg's entry: its colours' clip)
+      if (dl && c.getAttribute('clip-path') === `url(#cpLow-${dl.k})`){ const id = `furCp-${dl.k}-${dl.name}`;
+        s += `<g transform="${Mx(toBody(el.parentNode))}"><clipPath id="${id}"><path d="${dl.el.getAttribute(dl.name)}"/></clipPath></g>`; c.setAttribute('clip-path', `url(#${id})`); }
       o.forEach((e, i) => { if (i && getComputedStyle(e).display === 'none') cl[i].setAttribute('display', 'none'); });
       if (shape.includes(el)) c.setAttribute('data-fur-shape', '');
       refsOf(c, refs);
@@ -81,11 +83,11 @@ function snap(which) {
     // the body. Now as a front leg's: a straight fade upward from the joint, so the hip melts into the body's fur with no edge)
     return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(j[0] - u[0] * r * 0.1)}" y1="${f(j[1] - u[1] * r * 0.1)}" x2="${f(j[0] + u[0] * r * 0.9)}" y2="${f(j[1] + u[1] * r * 0.9)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>` +
       `<rect data-fur-fade="" x="${f(j[0] - 1.6 * r)}" y="${f(j[1] - 1.6 * r)}" width="${f(3.2 * r)}" height="${f(3.2 * r)}" fill="url(#${id})"/>`; };
-  // a lower leg's top (its ring at 3, the hock / elbow) fades in down the leg, so its fur grows out of its top's, which runs on under it
-  // to 3: no edge there (its own edge's fringe of hairs drew the ring across the leg, the lower leg looking a part apart from the haunch,
-  // the user, 2026-12-14). Gone above 3's ring, whole a little below 3
-  const fadeLow = k => { const L = p.legs[k], n = L.length, K = L[n - 3], W = L[n - 2], d = Math.hypot(W[0] - K[0], W[1] - K[1]) || 1, u = [(W[0] - K[0]) / d, (W[1] - K[1]) / d];
-    const r = k[0] === 'b' ? hockR(p) : foldR(p, k), id = 'furFadeLow-' + k;
+  // a lower leg piece's top (its ring at the knee / elbow, leg point 2: a back leg's piece has its shin) fades in down the leg, so its fur
+  // grows out of its top's, which runs on under it: no edge there (its own edge's fringe of hairs drew the ring across the leg, the lower
+  // leg looking a part apart from the haunch, the user, 2026-12-14). Gone above the ring, whole a little below the joint
+  const fadeLow = k => { const L = p.legs[k], K = L[1], W = L[2], d = Math.hypot(W[0] - K[0], W[1] - K[1]) || 1, u = [(W[0] - K[0]) / d, (W[1] - K[1]) / d];
+    const r = foldR(p, k) * (k[0] === 'b' ? KNEE_ROUND : 1), id = 'furFadeLow-' + k;
     return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(K[0] + u[0] * r * 0.35)}" y1="${f(K[1] + u[1] * r * 0.35)}" x2="${f(K[0] - u[0] * r)}" y2="${f(K[1] - u[1] * r)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>` +
       `<rect data-fur-fade="" x="${f(K[0] - 1.8 * r)}" y="${f(K[1] - 1.8 * r)}" width="${f(3.6 * r)}" height="${f(3.6 * r)}" fill="url(#${id})"/>`; };
   const leg = k => { const it = item([$('leg-' + k), $('low-' + k), $('ptLow-' + k)?.parentNode], [$('leg-' + k), $('low-' + k)], furLegSpine(p, k)); return { ...it, s: it.s + fadeTop(k), far: k[1] === 'f', src: 1 }; };   // (its line starts above the hip / shoulder: see furLegSpine)   // (far: the pair behind the body, its own light)
@@ -95,8 +97,13 @@ function snap(which) {
   const legSp = FUR_SPINES.legs(p), piece = ([k, kind], j) => {
     const low = $('low-' + k), pt = $('ptLow-' + k)?.parentNode, sp = legSp[j], far = k[1] === 'f';
     if (kind === 'leg') return { ...leg(k), spine: sp.map(q => [f(q[0]), f(q[1])]) };
-    if (kind === 'haunch' || kind === 'upper'){ const it = item([$('leg-' + k)], [$('leg-' + k)], sp); return { ...it, s: it.s + fadeTop(k), far, src: 1 }; }
-    const it = item([low, pt], [low], sp, false, { el: low, k, name: kind === 'low' ? 'data-under-d' : 'data-paw-d' });
+    // (a back leg's top: its haunch to the knee only (data-top-d); its shin, knee → hock (data-shin-d), is the lower leg's piece's, bent along
+    // knee → hock with it. Drawn whole in the top's picture, bent along hip → knee alone, the shin stuck out behind the hips as a pale wedge
+    // wherever the hock was not where it is standing, as stretching, 2026-12-14)
+    const legEl = $('leg-' + k), split = legEl && legEl.hasAttribute('data-shin-d');
+    if (kind === 'haunch' || kind === 'upper'){ const it = item([legEl], [legEl], sp, false, split ? { el: legEl, k, name: 'data-top-d' } : undefined); return { ...it, s: it.s + fadeTop(k), far, src: 1 }; }
+    const it = kind === 'low' && split ? item([legEl, low, pt], [legEl, low], sp, false, [{ el: legEl, k, name: 'data-shin-d' }, { el: low, k, name: 'data-under-d' }])
+      : item([low, pt], [low], sp, false, { el: low, k, name: kind === 'low' ? 'data-under-d' : 'data-paw-d' });
     return { ...it, s: it.s + (kind === 'low' ? fadeLow(k) : ''), far, src: 0 };
   };
   const bodyItem = () => item(['neck', 'body', 'massRib', 'massPel', 'bellyBlob', 'bellyShade'].map($), ['neck', 'body', 'massRib', 'massPel', 'bellyBlob'].map($), FUR_SPINES.body(p)[0], true);   // (the neck is part of the body: one spine on to the head)
