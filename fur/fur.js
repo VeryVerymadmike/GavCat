@@ -115,12 +115,17 @@ const FOLD = [158, 175, 0.25];
 const PAW_FOLD = [45, 95];   // (from 158°: only a joint folded nearly flat creases; Sit's knee (about 150°) blends as before)
 // how much of a bit of fur a leg (any part not the hub) must hold for it to be in that leg's layer (see build, bend's z)
 const LEG_LAYER = 0.3;
+// bend's over: the far end's soft base laid over the rest fades in along the bones from its first point, over this many of them (1: by
+// the next point). Cut at the point, it stood as a flat pale shape with a hard top edge in the middle of the haunch's longer fur (Sit,
+// the hock up the haunch: the user, 2026-12-14); the paw, which needs it for its colour, still has all of it
+const OVER_RAMP = 1;
 // with edgeHair: how far past where the edge hairs start the soft base may reach, as a share of their length (what they still cover)
 const BASE_WRAP = 0.4;
 // with edgeHair: the shortest a hair is made (units), whatever its share; and the most hairs one spot of the grid ever gets
 const MIN_HAIR = 3, COUNT_HAIR = 8, MAX_PER_CELL = 400;
-// how far a hair reaching the floor turns: 1 just far enough to stop at it, more curls it in under the paw
-const FLOOR_TUCK = 1.4;
+// bent, with a floor: over how much above it the soft base fades out, as a share of the longest hair. (A quarter until 2026-12-14, when
+// hairs reaching the floor lay along it and covered that band; now they are shorter there, and the base goes nearly to the floor)
+const FLOOR_SOFT = 0.08;
 const SPINE_GLSL = `
 // the spine as a smooth curve through its points (Catmull-Rom; at a spine's ends its end point mirrored): point and slope at t of segment i
 void cr(vec2 p0, vec2 p1, vec2 p2, vec2 p3, float t, out vec2 P, out vec2 D, out vec2 A){
@@ -148,8 +153,6 @@ vec4 spineAt(vec4 s){
   return vec4(P + (T * s.z + N * s.w * w) * u_k, T.x * T0.x + T.y * T0.y, T.y * T0.x - T.x * T0.y);
 }
 void take(vec4 s, float w, inout vec2 r, inout vec2 d){ if (w > 0.0) { vec4 f = spineAt(s); r += w * f.xy; d += w * f.zw; } }
-// the bone a spot goes with, at its height (its spine's point now, without its offsets): where "inward" is for the floor
-void boneAt(vec4 s, float w, inout vec2 c){ if (w > 0.0) c += w * spineAt(vec4(s.xy, 0.0, 0.0)).xy; }
 // A joint folded tight (a knee, a hock, an elbow): its two bones overlap on the fold's inner side, and there the fur is cut along the
 // crease: fur lying past one bone's end goes with the next bone only (no blend of the two, which smeared them into one), the bone
 // above lies over the one below (the hairs' order), and the one below is in the fold's shadow near the crease. On the outer side
@@ -197,7 +200,8 @@ out vec2 v_uv; out float v_y; out float v_own; out float v_shade; out float v_cu
 ${SPINE_GLSL}
 float lnOf(int i){ return u_ln[i / 4][i % 4]; }
 float lnAt(vec4 s){ int i = int(s.x + 0.5); return mix(lnOf(i), lnOf(min(i + 1, ${MAXP - 1})), clamp(s.y, 0.0, 1.0)); }
-float own(vec4 s, float w){ return w > 0.0 && int(u_rs[int(s.x + 0.5)].z + 0.5) == u_layer && int(s.x + 0.5) >= u_from ? w : 0.0; }   // (u_rs .z: each point's spine; u_from: only its bones from this point on, see bend's over)
+float own(vec4 s, float w){ int i = int(s.x + 0.5); if (w <= 0.0 || int(u_rs[i].z + 0.5) != u_layer || i < u_from) return 0.0;   // (u_rs .z: each point's spine; u_from: only its bones from this point on, see bend's over)
+  return u_from > 0 ? w * smoothstep(0.0, ${OVER_RAMP.toFixed(2)}, float(i - u_from) + clamp(s.y, 0.0, 1.0)) : w; }   // (fading in from there: OVER_RAMP)
 void main(){
   vec2 q = vec2(0.0), d = vec2(0.0);
   float sh; vec4 cw = crease(a_s0, a_s1, a_s2, a_s3, a_w, sh); v_shade = sh; v_cut = g_cut;
@@ -241,45 +245,40 @@ ${SPINE_GLSL}
 float lnOf(int i){ return u_ln[i / 4][i % 4]; }
 float lnAt(vec4 s){ int i = int(s.x + 0.5); return mix(lnOf(i), lnOf(min(i + 1, ${MAXP - 1})), clamp(s.y, 0.0, 1.0)); }
 void main(){
-  float t = a_tv.x, off = a_off, soft = a_shape.z, fold = 0.0; vec2 bone = vec2(0.0);
+  float t = a_tv.x, off = a_off, soft = a_shape.z, fold = 0.0;
   float ang  = a_root.z + off * 0.7;                          // root turns a little…
   float bend = a_shape.y + off * 0.8;                         // …tip bends more
   float len  = a_root.w * (1.0 - 0.25 * min(1.0, abs(off)));  // ruffled hair stands up → shorter
   vec4 cw = a_w;
   if (u_bent > 0.5) { cw = crease(a_s0, a_s1, a_s2, a_s3, a_w, fold); len *= cw.x * lnAt(a_s0) + cw.y * lnAt(a_s1) + cw.z * lnAt(a_s2) + cw.w * lnAt(a_s3); }   // (its spine points' hair length)
+  float k = u_bent > 0.5 ? u_k : 1.0;                         // view units per stage unit
+  vec2 r = a_root.xy;
+  if (u_bent > 0.5) {                                         // bent: root and direction go with the spines
+    vec2 d = vec2(0.0); r = vec2(0.0);
+    take(a_s0, cw.x, r, d); take(a_s1, cw.y, r, d); take(a_s2, cw.z, r, d); take(a_s3, cw.w, r, d);
+    ang += atan(d.y, d.x);
+  }
+  float cs = cos(ang), sn = sin(ang);
+  if (u_bent > 0.5 && u_floor < 1e8) {
+    // the floor: every hair has its own, a little above the line (by its root, up to a third of its length), so the fur's lower edge is
+    // ragged like fur, not ruled; a hair that would reach through it is shorter, its tip at it, the way it grows. (Until 2026-12-14 it bent
+    // aside to lie along the floor, and what still reached it was pressed flat: the cat's lower edge looked cut off and combed flat, the user)
+    float h = fract(sin(dot(a_root.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    float fl = max(u_floor - h * 0.35 * len * k, min(r.y, u_floor));
+    // (its tip, as it would be: how far down it reaches, as a share of its length; the curve's lowest point, not only its tip)
+    float dy = max(sn + cs * 0.5 * bend, sn * 0.5 + cs * 0.125 * bend) * len * k;
+    if (r.y >= u_floor) len = 0.0;   // (its root under the floor: none, whichever way it grows)
+    else if (r.y + dy > fl && dy > 1e-5) len *= clamp((fl - r.y) / dy, 0.0, 1.0);
+  }
   vec2 c  = vec2(t * len, 0.5 * bend * len * t * t);
   vec2 tg = normalize(vec2(1.0, bend * t));
-  float k = u_bent > 0.5 ? u_k : 1.0;                         // view units per stage unit
   float w = a_shape.x * (1.0 + 0.7 * soft) * (1.0 - t);
   float a = a_col.a * smoothstep(0.0, a_shape.w, t) * (1.0 - 0.35 * t) * (1.0 - 0.35 * soft); // root fades in
   float minW = 0.5 / (u_px * k);                              // never thinner than 1px: fade instead
   if (w < minW) { a *= w / minW; w = minW; }
-  vec2 p = c + vec2(-tg.y, tg.x) * a_tv.y * w, r = a_root.xy;
-  if (u_bent > 0.5) {                                         // bent: root and direction go with the spines
-    vec2 d = vec2(0.0); r = vec2(0.0);
-    take(a_s0, cw.x, r, d); take(a_s1, cw.y, r, d); take(a_s2, cw.z, r, d); take(a_s3, cw.w, r, d);
-    boneAt(a_s0, cw.x, bone); boneAt(a_s1, cw.y, bone); boneAt(a_s2, cw.z, bone); boneAt(a_s3, cw.w, bone);
-    ang += atan(d.y, d.x);
-  }
-  float cs = cos(ang), sn = sin(ang);
+  if (len < 1e-4) a = 0.0;                                    // (a hair with no room above the floor: none)
+  vec2 p = c + vec2(-tg.y, tg.x) * a_tv.y * w;
   vec2 q = r + vec2(cs * p.x - sn * p.y, sn * p.x + cs * p.y) * k;
-  if (u_bent > 0.5 && u_floor < 1e8) {
-    // the floor: every hair has its own, a little above the line (by its root, up to a third of its length), so the fur's lower edge is
-    // ragged like fur, not ruled; a hair that would go through it bends aside, more toward its tip, so it curves down to lie along it
-    float h = fract(sin(dot(a_root.xy, vec2(12.9898, 78.233))) * 43758.5453);
-    float fl = max(u_floor - h * 0.35 * len * k, min(r.y, u_floor));
-    vec2 to = vec2(cs * len - sn * 0.5 * bend * len, sn * len + cs * 0.5 * bend * len) * k;   // (its tip, as it would be)
-    // (it bends inward, toward its bone, so the fur gathers under the paw instead of splaying out past it; right over the bone: the way it leans)
-    float L = length(to), ib = bone.x - r.x, sd = abs(ib) > 0.5 * k ? sign(ib) : to.x > 1e-4 * L ? 1.0 : to.x < -1e-4 * L ? -1.0 : (h < 0.5 ? -1.0 : 1.0);
-    if (r.y + to.y > fl && L > 1e-5) {
-      float b1 = asin(clamp((fl - r.y) / L, -1.0, 1.0)); b1 = sd > 0.0 ? b1 : 3.14159265 - b1;
-      float th = mod(b1 - atan(to.y, to.x) + 3.14159265, 6.2831853) - 3.14159265;
-      th *= (0.55 + 0.45 * t) * ${FLOOR_TUCK};   // (past just touching the floor: it curls in under the paw)
-      vec2 d = q - r; float c2 = cos(th), s2 = sin(th);
-      q = r + vec2(c2 * d.x - s2 * d.y, s2 * d.x + c2 * d.y);
-    }
-    if (q.y > fl) { float e = q.y - fl; q = vec2(q.x + sd * e * 1.1, fl - e * 0.06); }   // (what still reaches it lies flat on it)
-  }
   gl_Position = vec4((q.x - u_view.x) / u_view.z * 2.0 - 1.0, 1.0 - (q.y - u_view.y) / u_view.w * 2.0, 0.0, 1.0);
   v_col = vec4(a_col.rgb * (1.0 - ${FOLD[2]} * fold), a); v_side = a_tv.y; v_soft = soft;   // (in a fold's shadow: darker)
 }`;
@@ -862,7 +861,7 @@ export function createFur(container, options = {}) {
     const base = (layer, from = 0) => {
       if (!BENT || !nIdx) return;
       gl.useProgram(progB); gl.bindVertexArray(vaoB);
-      gl.uniform1f(uB.k, k); gl.uniform1f(uB.pawFold, o.pawFold ? 1 : 0); gl.uniform1f(uB.floor, BENT.floor); gl.uniform1f(uB.fsoft, 0.5 * (newLen() ? o.edgeHair * 0.5 : o.hairMax) * Z() * k);   // (fsoft: the soft base fades out over half a long hair above the floor)
+      gl.uniform1f(uB.k, k); gl.uniform1f(uB.pawFold, o.pawFold ? 1 : 0); gl.uniform1f(uB.floor, BENT.floor); gl.uniform1f(uB.fsoft, FLOOR_SOFT * (newLen() ? o.edgeHair : o.hairMax) * Z() * k);   // (fsoft: the soft base fades out just above the floor, see FLOOR_SOFT)
       gl.uniform4fv(uB.view, view); gl.uniform4fv(uB.sp, BENT.sp); gl.uniform4fv(uB.ln, BENT.ln); gl.uniform4fv(uB.rs, RS); gl.uniform1i(uB.tex, 0); gl.uniform1i(uB.layer, layer); gl.uniform1i(uB.from, from);
       gl.uniform1f(uB.uvpx, view[2] / (780 * cv.width * k));   // (how much of the base's picture one pixel spans, drawn at its own size)
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);

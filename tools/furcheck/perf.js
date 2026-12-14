@@ -40,7 +40,7 @@ const HOOK = `(() => {
   if (!furOff) gpu = await pg.evaluate(() => BODY_FUR.groups.map(g => {
     const cv = [...g.box.querySelectorAll('canvas')].find(c => c.getContext('webgl2')), gl = cv && cv.getContext('webgl2'), L = g.__last, px = new Uint8Array(4);
     if (!gl || !L || g.box.style.visibility !== 'visible') return { part: g.part, show: g.showNow || g.show || null, skipped: true };
-    const one = () => { g.fur.bend(L.sp, L.view, L.floor, L.z, L.skip); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    const one = () => { g.fur.bend(L.sp, L.view, L.floor, L.z, L.skip, ...(L.more || [])); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
     for (let i = 0; i < 5; i++) one();
     const t0 = performance.now(); for (let i = 0; i < 30; i++) one();
     return { part: g.part, show: g.showNow || g.show || null, ms: +((performance.now() - t0) / 30).toFixed(2), canvas: cv.width + 'x' + cv.height, hairs: g.fur.stats().lines, side: g.side, quality: g.fur.get().quality };

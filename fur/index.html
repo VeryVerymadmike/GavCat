@@ -110,8 +110,10 @@ const COATS = { Siamese: 'siamese', Black: 'black' };
 const all = await fetch('settings.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 let coat = 'Siamese';
 // a part's values as the cat takes them (one not tuned yet in this coat: the ones it falls back on, with its own flow points)
+// (flow points saved for another layout of a part's drawing (the legs before their pieces, 2026-12-14) are not on it: its own instead)
 const valuesOf = (part, c = coat) => {
-  const v = all[part + c]; if (v) return v;
+  const v = all[part + c], lay = GAV[part] && GAV[part].layout;
+  if (v) return v.points && (v.pointsLayout || null) !== (lay || null) ? { ...v, points: GAV[part].points || [], pointsLayout: lay } : v;
   const from = (part === 'innerEars' && all['ears' + c]) || all['head' + c] || all.headSiamese || DEFAULTS;
   return { ...from, points: (GAV[part] && GAV[part].points) || [] };
 };
@@ -120,6 +122,8 @@ const mainPart = () => target === 'Cat' ? 'body' : TARGETS[target][0];   // (the
 /* ---------- saving: each part into fur/settings.json (the edit server), and sent to every open cat page (the one here too) ---------- */
 const chan = new BroadcastChannel('gav-fur');
 function savePart(key, settings) {
+  const part = key.replace(/(Siamese|Black)$/, ''), lay = GAV[part] && GAV[part].layout;
+  if (lay) settings = { ...settings, pointsLayout: lay };   // (which layout of the drawing its flow points are on)
   all[key] = settings;
   fetch('__save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: key, settings }) })
     .then(r => { if (!r.ok) throw r.status; $('saveErr').textContent = ''; }).catch(() => { $('saveErr').textContent = 'Not saved'; });

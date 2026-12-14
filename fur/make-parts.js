@@ -43,11 +43,18 @@ function snap(which) {
   let gooUsed = false;
   // (at least FUR_MELT: with a low Fluidity the drawing keeps small corners and bumps where its shapes meet, which the fur's edge shows)
   const FUR_MELT = 4.5, gooDef = () => `<filter id="furGoo" x="-0.2" y="-0.2" width="1.4" height="1.4" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${Math.max(FUR_MELT, +$('gooBlur').getAttribute('stdDeviation') || 0)}"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -12"/></filter>`;
-  const item = (els, shape, spine, goo) => {
+  // dAttr (optional): an element of els drawn by another of its own attributes instead of its d (a back leg's lower part: data-under-d, the
+  // leg without its paw; data-paw-d, the paw alone)
+  const item = (els, shape, spine, goo, dAttr) => {
     let s = '', outline = '', melt = ''; const refs = new Set();
     for (const el of els) {
       if (!el || !shown(el)) continue;
       const c = el.cloneNode(true), o = [el, ...el.querySelectorAll('*')], cl = [c, ...c.querySelectorAll('*')];
+      if (dAttr && dAttr.el === el && el.hasAttribute(dAttr.name)){ c.setAttribute('d', el.getAttribute(dAttr.name)); c.removeAttribute('id'); }
+      // (its colours' clip went by the lower leg's id, which the lower leg's and the paw's pieces both copy: it found the first, the leg
+      // without its paw, and the paw stayed pale. Each piece's colours clipped to its own shape instead)
+      if (dAttr && c.getAttribute('clip-path') === `url(#cpLow-${dAttr.k})`){ const id = `furCp-${dAttr.k}-${dAttr.name}`;
+        s += `<g transform="${Mx(toBody(el.parentNode))}"><clipPath id="${id}"><path d="${dAttr.el.getAttribute(dAttr.name)}"/></clipPath></g>`; c.setAttribute('clip-path', `url(#${id})`); }
       o.forEach((e, i) => { if (i && getComputedStyle(e).display === 'none') cl[i].setAttribute('display', 'none'); });
       if (shape.includes(el)) c.setAttribute('data-fur-shape', '');
       refsOf(c, refs);
@@ -74,23 +81,34 @@ function snap(which) {
     // the body. Now as a front leg's: a straight fade upward from the joint, so the hip melts into the body's fur with no edge)
     return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(j[0] - u[0] * r * 0.1)}" y1="${f(j[1] - u[1] * r * 0.1)}" x2="${f(j[0] + u[0] * r * 0.9)}" y2="${f(j[1] + u[1] * r * 0.9)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>` +
       `<rect data-fur-fade="" x="${f(j[0] - 1.6 * r)}" y="${f(j[1] - 1.6 * r)}" width="${f(3.2 * r)}" height="${f(3.2 * r)}" fill="url(#${id})"/>`; };
-  const leg = k => { const it = item([$('leg-' + k), $('low-' + k), $('ptLow-' + k)?.parentNode], [$('leg-' + k), $('low-' + k)], furLegSpine(p, k)); return { ...it, s: it.s + fadeTop(k), far: k[1] === 'f' }; };   // (its line starts above the hip / shoulder: see furLegSpine)   // (far: the pair behind the body, its own light)
+  const leg = k => { const it = item([$('leg-' + k), $('low-' + k), $('ptLow-' + k)?.parentNode], [$('leg-' + k), $('low-' + k)], furLegSpine(p, k)); return { ...it, s: it.s + fadeTop(k), far: k[1] === 'f', src: 1 }; };   // (its line starts above the hip / shoulder: see furLegSpine)   // (far: the pair behind the body, its own light)
+  // a piece of a leg (LEG_PIECES in cat-stretch.html, 2026-12-14): a back leg's haunch, its lower leg without its paw, its paw (the dome); a
+  // front leg whole. Each with its own line (FUR_SPINES.legs), and its fur starting at its top (the haunch: at the hip, its point 1)
+  const legSp = FUR_SPINES.legs(p), piece = ([k, kind], j) => {
+    const low = $('low-' + k), pt = $('ptLow-' + k)?.parentNode, sp = legSp[j], far = k[1] === 'f';
+    if (kind === 'leg') return { ...leg(k), spine: sp.map(q => [f(q[0]), f(q[1])]) };
+    if (kind === 'haunch'){ const it = item([$('leg-' + k)], [$('leg-' + k)], sp); return { ...it, s: it.s + fadeTop(k), far, src: 1 }; }
+    return { ...item([low, pt], [low], sp, false, { el: low, k, name: kind === 'low' ? 'data-under-d' : 'data-paw-d' }), far, src: 0 };
+  };
   const bodyItem = () => item(['neck', 'body', 'massRib', 'massPel', 'bellyBlob', 'bellyShade'].map($), ['neck', 'body', 'massRib', 'massPel', 'bellyBlob'].map($), FUR_SPINES.body(p)[0], true);   // (the neck is part of the body: one spine on to the head)
   const L = which === 'ears' || which === 'innerEars' ? [['earL', 'ptInnerL', 'earSpineL'], ['earR', 'ptInnerR', 'earSpineR']]   // (the two layers: same spines)
       .map(([o, i, sp]) => which === 'ears' ? item([$(o)], [$(o)], fewer(pathPts($(sp)), 6))
         : item([$(o), $(i)], [$(i)], fewer(pathPts($(sp)), 6)))   // (inner ears: the dark ear round each only gives colour, to the hairs that lie in over it)
     : which === 'body' ? [bodyItem()]
-    : which === 'legs' ? ['bf', 'bn', 'ff', 'fn'].map(leg)
+    : which === 'legs' ? LEG_PIECES.map(piece)
     : [item([$('tail'), $('ptTailCoat')], [$('tail')], FUR_SPINES.tail(p)[0])];
   if (L.every(it => !it.outline)) return null;   // (nothing of it in this coat)
   // side by side (legs: two rows, the back pair over the front pair), apart enough that every spot of each lies nearer its own spine than any other (a round shoulder reaches far from its spine)
-  const perRow = which === 'legs' ? 2 : L.length, GAP = 42, boxes = L.map(it => { const h = holder(`<g>${it.outline}</g>`), o = h.firstChild.getBBox(); h.remove();
+  // (the legs: a back leg's three pieces to a row, then the front legs)
+  const rows = which === 'legs' ? (() => { const R = []; LEG_PIECES.forEach(([k], j) => { const r = k[0] === 'b' ? (k === 'bf' ? 0 : 1) : 2; (R[r] = R[r] || []).push(j); }); return R.filter(Boolean); })() : [L.map((it, j) => j)];
+  const GAP = which === 'legs' ? 60 : 42, boxes = L.map(it => { const h = holder(`<g>${it.outline}</g>`), o = h.firstChild.getBBox(); h.remove();
     // (its line too: a front leg's starts at the withers, behind its shoulder, and reached back over the leg beside it, whose fur then followed it)
     const xs = [o.x, o.x + o.width, ...it.spine.map(q => q[0])], ys = [o.y, o.y + o.height, ...it.spine.map(q => q[1])], x = Math.min(...xs), y = Math.min(...ys);
     return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }; });   // (the outline only: colour bands are bigger, cut to it)
   let body = '', y = null; const spines = [], refs = new Set();
-  for (let r = 0; r * perRow < L.length; r++) {
-    const row = L.slice(r * perRow, (r + 1) * perRow), rb = boxes.slice(r * perRow, (r + 1) * perRow), top = Math.min(...rb.map(b => b.y));
+  const order = [];
+  for (const R of rows) {
+    const row = R.map(j => L[j]), rb = R.map(j => boxes[j]), top = Math.min(...rb.map(b => b.y)); order.push(...R);
     const dy = y === null ? 0 : y - top; let x = null;
     row.forEach((it, i) => {
       const b = rb[i], dx = x === null ? 0 : x - b.x; x = (x === null ? b.x : x) + b.width + GAP;
@@ -106,8 +124,9 @@ function snap(which) {
   refs.forEach(add);
   // fur starts at the root of each: tail, ears at their first point; neck and body from the head's end; a leg at its point 1, the hip /
   // shoulder (the user, 2026-12-14; its line's first point is above that)
-  const from = spines.map((s, i) => which === 'body' ? s[s.length - 1] : which === 'legs' ? s[1] : s[0]);
-  return { svg: `<svg xmlns="${NS}"><defs>${defs.join('')}${gooUsed ? gooDef() : ''}</defs>${body}</svg>`, spines, from };
+  const from = spines.map((s, i) => which === 'body' ? s[s.length - 1] : which === 'legs' ? s[L[order[i]].src ?? 1] : s[0]);
+  // (fur.js takes the spines in the drawing's order, row by row: the rows keep the parts' own order, LEG_PIECES's for the legs)
+  return { svg: `<svg xmlns="${NS}"><defs>${defs.join('')}${gooUsed ? gooDef() : ''}</defs>${body}</svg>`, spines, from, layout: which === 'legs' ? 'pieces' : undefined };
 }
 
 // in the page, standing: one light over Gav's whole outline (body units), so the fur is shaded as one cat, not part by part. His
@@ -236,6 +255,7 @@ function stagePoints([svg, pts]) {
         const P = GAV[part] = GAV[part] || {};
         P[coat] = r.svg;
         if (r.spines) P.spines = r.spines;
+        if (r.layout) P.layout = r.layout; else delete P.layout;
         P.points = await page.evaluate(stagePoints, [r.svg, r.from]);
         if (r.bg) GAV.bg = r.bg;
         if (r.scale) P.scale = r.scale;

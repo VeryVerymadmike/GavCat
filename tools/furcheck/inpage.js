@@ -4,11 +4,11 @@ window.__T = {
   install(){
     BODY_FUR.groups.forEach((g, gi) => {
       const o = g.fur.bend.bind(g.fur);
-      g.fur.bend = (sp, view, floor, z, skip) => {
+      g.fur.bend = (sp, view, floor, z, skip, ...more) => {   // (more: over, sil; all passed on, kept for perf.js's redraws)
         const t0 = performance.now();
-        try { return o(sp, view, floor, z, skip); }
+        try { return o(sp, view, floor, z, skip, ...more); }
         catch (e) { __T.errs.push({ gi, part: g.part, msg: String(e), t: planT, label: curStep && curStep.label }); throw e; }
-        finally { g.__last = { sp, view, floor, z, skip, ms: performance.now() - t0 }; g.__ms = (g.__ms || 0) + performance.now() - t0; g.__n = (g.__n || 0) + 1; }
+        finally { g.__last = { sp, view, floor, z, skip, more, ms: performance.now() - t0 }; g.__ms = (g.__ms || 0) + performance.now() - t0; g.__n = (g.__n || 0) + 1; }
       };
     });
   },
