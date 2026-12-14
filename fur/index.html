@@ -111,12 +111,23 @@ const all = await fetch('settings.json', { cache: 'no-store' }).then(r => r.ok ?
 let coat = 'Siamese';
 // a part's values as the cat takes them (one not tuned yet in this coat: the ones it falls back on, with its own flow points)
 // (flow points saved for another layout of a part's drawing (the legs before their pieces, 2026-12-14) are not on it: its own instead)
-const valuesOf = (part, c = coat) => {
+const valuesOf = (part, c = coat) => named(part, valuesOf0(part, c));
+const valuesOf0 = (part, c = coat) => {
   const v = all[part + c], lay = GAV[part] && GAV[part].layout;
   if (v) return v.points && (v.pointsLayout || null) !== (lay || null) ? { ...v, points: GAV[part].points || [], pointsLayout: lay } : v;
   const from = (part === 'innerEars' && all['ears' + c]) || all['head' + c] || all.headSiamese || DEFAULTS;
   return { ...from, points: (GAV[part] && GAV[part].points) || [] };
 };
+// the source points (2026-12-14): the body, the tail and each leg have one, named, which steers only its own part's fur (the cat page's
+// FUR_SOURCES / furSources); none can be added or removed, only moved. Saved without names: their defaults (gav-parts.js)
+const SOURCE_NAMES = { body: { body: 'body' }, tail: { tail: 'tail' }, legs: { bf: 'leg back far', bn: 'leg back close', ff: 'leg front far', fn: 'leg front close' } };
+function named(part, v) {
+  const N = SOURCE_NAMES[part]; if (!N) return v;
+  const pts = v.points || [], D = (GAV[part] && GAV[part].points) || [];
+  return { ...v, points: Object.keys(N).map(k => pts.find(q => q.name === k && q.type !== 'swirl') || D.find(q => q.name === k)).filter(Boolean) };
+}
+// which leg a spine of the legs' drawing is a piece of (its own source's name)
+const legOfSpine = j => { const L = cd() && cd().legPieces; return L && L[j] ? L[j][0] : null; };
 const mainPart = () => target === 'Cat' ? 'body' : TARGETS[target][0];   // (the sliders show its values)
 
 /* ---------- saving: each part into fur/settings.json (the edit server), and sent to every open cat page (the one here too) ---------- */
@@ -280,7 +291,7 @@ const onLine = (P, x, y) => { let b = null;
 const offLine = (P, { i, t, u, n }, wide) => { const A = P[i], B = P[i + 1], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, w = wide ? (A[2] ?? 1) * (1 - t) + (B[2] ?? 1) * t : 1;
   return [A[0] + dx * t + (dx * u - dy * n * w) / l, A[1] + dy * t + (dy * u + dx * n * w) / l]; };
 const widthAt = (P, { i, t }) => ((P[i][2] ?? 1) * (1 - t) + (P[i + 1][2] ?? 1) * t) || 1;
-const nearest = (L, x, y) => { let j = 0, b = Infinity; L.forEach((P, i) => { const d = segDist(P, x, y); if (d < b) { b = d; j = i; } }); return [j, b]; };
+const nearest = (L, x, y) => { let j = 0, b = Infinity; L.forEach((P, i) => { if (!P) return; const d = segDist(P, x, y); if (d < b) { b = d; j = i; } }); return [j, b]; };
 function maps() {
   const M = cd()?.furMap(); if (!M) return null;
   const byPart = {};
@@ -290,7 +301,8 @@ function maps() {
     const { fit } = g;
     out.push({ part: g.part, lines: g.now,
       toBody: (sx, sy) => { const x = (sx * 780 - fit.tx) / fit.s, y = (sy * 780 - fit.ty) / fit.s, [j] = nearest(g.rest, x, y); return offLine(g.now[j], onLine(g.rest[j], x, y), true); },
-      toStage: (bx, by) => { const [j] = nearest(g.now, bx, by), at = onLine(g.now[j], bx, by), [x, y] = offLine(g.rest[j], { ...at, n: at.n / widthAt(g.now[j], at) }); return [(x * fit.s + fit.tx) / 780, (y * fit.s + fit.ty) / 780]; } });
+      // (only: the spines it may land on, a leg's source on its own leg's pieces; it gives which it landed on as its third)
+      toStage: (bx, by, only) => { const L = only ? g.now.map((P, i) => only(i) ? P : null) : g.now, [j] = nearest(L, bx, by), at = onLine(g.now[j], bx, by), [x, y] = offLine(g.rest[j], { ...at, n: at.n / widthAt(g.now[j], at) }); return [(x * fit.s + fit.tx) / 780, (y * fit.s + fit.ty) / 780, j]; } });
   }
   if (M.head) { const { fit, ctm } = M.head;
     out.push({ part: 'head', head: true,
@@ -366,16 +378,19 @@ $('overlay').addEventListener('pointerdown', e => {
   }
   if (t && t.dataset.pt) {   // a flow point
     const [part, i] = t.dataset.pt.split(','), it = m.list.find(x => x.part === part), pts = JSON.parse(JSON.stringify(valuesOf(part).points || []));
-    if (mode === 'remove') { pts.splice(+i, 1); savePart(part + coat, { ...valuesOf(part), points: pts }); return; }
+    if (mode === 'remove') { if (SOURCE_NAMES[part]) return; pts.splice(+i, 1); savePart(part + coat, { ...valuesOf(part), points: pts }); return; }   // (the body's and the legs' own sources stay)
     if (mode !== 'glow') { drag = { kind: 'point', it, i: +i, pts, at: [px, py] }; return; }
   }
   if (mode === 'source') {
     const it = partAt(m, px, py); if (!it) return;
-    const [sx, sy] = it.head ? it.toStageFromPage(px, py) : it.toStage(...toUnits(m.body, px, py));
+    const [sx, sy, j] = it.head ? it.toStageFromPage(px, py) : it.toStage(...toUnits(m.body, px, py));
+    // (the body, the tail and a leg have one source each: placing one there moves it, the leg's the one of the leg clicked on)
+    if (SOURCE_NAMES[it.part]) { const name = it.part === 'legs' ? legOfSpine(j) : it.part, pts = valuesOf(it.part).points.map(q => q.name === name ? { ...q, x: +sx.toFixed(4), y: +sy.toFixed(4), on: j } : q);
+      if (name) savePart(it.part + coat, { ...valuesOf(it.part), points: pts }); return; }
     const pts = [...(valuesOf(it.part).points || []), { x: +sx.toFixed(4), y: +sy.toFixed(4), type: 'source', strength: 1 }];
     savePart(it.part + coat, { ...valuesOf(it.part), points: pts });
   } else if (mode === 'remove') {   // the nearest point within reach
-    let best = null, bd = 24; for (const [part, i, x, y] of shownPoints(m)) { const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = [part, i]; } }
+    let best = null, bd = 24; for (const [part, i, x, y] of shownPoints(m)) { if (SOURCE_NAMES[part]) continue; const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = [part, i]; } }
     if (best) { const pts = [...valuesOf(best[0]).points]; pts.splice(best[1], 1); savePart(best[0] + coat, { ...valuesOf(best[0]), points: pts }); }
   } else if (mode === 'glow') { const i = glowAt(m, px, py, null); if (i != null) drag = { kind: 'glow', i }; }
 });
@@ -402,8 +417,9 @@ addEventListener('pointermove', e => {
 addEventListener('pointerup', () => {
   const d = drag; drag = null; if (!d || d.kind !== 'point') return;
   const m = maps(); if (!m) return;
-  const it = d.it, [px, py] = d.at, [sx, sy] = it.head ? it.toStageFromPage(px, py) : it.toStage(...toUnits(m.body, px, py));
-  d.pts[d.i] = { ...d.pts[d.i], x: +sx.toFixed(4), y: +sy.toFixed(4) };
+  const it = d.it, [px, py] = d.at, q0 = d.pts[d.i], leg = it.part === 'legs' && q0.name;
+  const [sx, sy, j] = it.head ? it.toStageFromPage(px, py) : it.toStage(...toUnits(m.body, px, py), leg ? i => legOfSpine(i) === leg : undefined);
+  d.pts[d.i] = { ...q0, x: +sx.toFixed(4), y: +sy.toFixed(4), ...(leg ? { on: j } : {}) };
   savePart(it.part + coat, { ...valuesOf(it.part), points: d.pts });
 });
 
@@ -429,6 +445,9 @@ function drawOverlay() {
   for (const [part, i, x0, y0] of shownPoints(m)) {   // the flow points, each on its part in whatever position (they were shown only as drawn, and gone once a spine dot was dragged)
     const [x, y] = drag && drag.kind === 'point' && drag.it.part === part && drag.i === i ? drag.at : [x0, y0];
     h += `<circle data-pt="${part},${i}" cx="${x}" cy="${y}" r="9" fill="none" stroke="#fff" stroke-width="2" style="pointer-events:all;cursor:${mode === 'remove' ? 'pointer' : 'move'}"/><circle cx="${x}" cy="${y}" r="2.5" fill="#fff"/>`;
+    const nm = SOURCE_NAMES[part] && SOURCE_NAMES[part][(valuesOf(part).points[i] || {}).name];   // (the body's and legs' sources: their names)
+    const far = / far$|^tail$/.test(nm || '');   // (a far leg's name (and the tail's) up to the left, a near one's down to the right: standing they are at one place)
+    if (nm) h += `<text x="${far ? x - 12 : x + 12}" y="${far ? y - 10 : y + 20}" text-anchor="${far ? 'end' : 'start'}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-size="12" font-family="system-ui" style="pointer-events:none">${nm}</text>`;
   }
   // (the spines' dots after the flow points, so over them: a leg's source lies on its hip / shoulder dot, which still has to take the drag in Move.
   // The point is dragged by its ring round the dot, or all of it in + Source point, where no dots are shown)

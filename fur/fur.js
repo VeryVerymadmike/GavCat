@@ -565,7 +565,11 @@ export function createFur(container, options = {}) {
   function piecePoints() {
     const n = PIECES.length, own = PIECES.map(() => []), all = o.points;
     if (n <= 1) return [all.some(p => p.type !== 'swirl') ? all : [{ x: CEN.x / W, y: CEN.y / H, type: 'source', strength: 1 }, ...all]];
-    for (const p of all) { const i = gi(p.x * W, p.y * H), k = i >= 0 ? PIECE[i] : -1; if (k >= 0) own[k].push(p); else own[0].push(p); }
+    // (a point with spines (optional, 2026-12-14): only the pieces those spines lie in, wherever it is; one without, the piece it is on or nearest)
+    const pieceOf = n => { const P = SPINES[n]; if (!P || !P.length) return -1; const q = P[P.length >> 1], i = gi(q[0], q[1]); return i >= 0 ? PIECE[i] : -1; };
+    for (const p of all) {
+      if (Array.isArray(p.spines)) { for (const k of new Set(p.spines.map(pieceOf))) if (k >= 0) own[k].push(p); continue; }
+      const i = gi(p.x * W, p.y * H), k = i >= 0 ? PIECE[i] : -1; if (k >= 0) own[k].push(p); else own[0].push(p); }
     return PIECES.map((P, k) => {
       let pts = own[k];
       if (!pts.length) {
@@ -825,10 +829,12 @@ export function createFur(container, options = {}) {
       // A part with no source point of its own, as before: its bones from the far end in (the one above over the one below)
       const first = []; SPID.forEach((n, k) => { if (first[n] === undefined) first[n] = k; });
       const src = SPINES.map(() => null), srcD = SPINES.map(() => Infinity);   // (where along each spine its nearest source lies, in bones from its first point)
-      for (const p of o.points || []) { if (p.type === 'swirl') continue; const x = p.x * W, y = p.y * H; let bd = Infinity, bk = -1, bt = 0;
-        for (let k = 0; k + 1 < SP.length; k++) { if (SPID[k] !== SPID[k + 1]) continue; const A = SP[k], B = SP[k + 1], dx = B[0] - A[0], dy = B[1] - A[1];
-          const t = clamp(((x - A[0]) * dx + (y - A[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(x - A[0] - dx * t, y - A[1] - dy * t); if (d < bd) { bd = d; bk = k; bt = t; } }
-        if (bk >= 0 && bd < srcD[SPID[bk]]) { srcD[SPID[bk]] = bd; src[SPID[bk]] = bk - first[SPID[bk]] + bt; } }
+      for (const p of o.points || []) { if (p.type === 'swirl') continue; const x = p.x * W, y = p.y * H;
+        // (a point with spines: its place along each of those spines; one without: along the spine nearest it)
+        for (const only of Array.isArray(p.spines) ? p.spines : [null]) { let bd = Infinity, bk = -1, bt = 0;
+          for (let k = 0; k + 1 < SP.length; k++) { if (SPID[k] !== SPID[k + 1] || (only !== null && SPID[k] !== only)) continue; const A = SP[k], B = SP[k + 1], dx = B[0] - A[0], dy = B[1] - A[1];
+            const t = clamp(((x - A[0]) * dx + (y - A[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(x - A[0] - dx * t, y - A[1] - dy * t); if (d < bd) { bd = d; bk = k; bt = t; } }
+          if (bk >= 0 && bd < srcD[SPID[bk]]) { srcD[SPID[bk]] = bd; src[SPID[bk]] = bk - first[SPID[bk]] + bt; } } }
       const far = l => Math.abs(l.seg - first[l.part] + 0.5 - src[l.part]);
       lines.sort((a, b) => a.part - b.part || (src[a.part] === null ? b.seg - a.seg : far(a) - far(b) || a.seg - b.seg));   // (each bone's hairs together: see RUNS)
     }

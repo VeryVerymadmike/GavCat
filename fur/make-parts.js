@@ -106,7 +106,7 @@ function snap(which) {
     // (its line too: a front leg's starts at the withers, behind its shoulder, and reached back over the leg beside it, whose fur then followed it)
     const xs = [o.x, o.x + o.width, ...it.spine.map(q => q[0])], ys = [o.y, o.y + o.height, ...it.spine.map(q => q[1])], x = Math.min(...xs), y = Math.min(...ys);
     return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }; });   // (the outline only: colour bands are bigger, cut to it)
-  let body = '', y = null; const spines = [], refs = new Set();
+  let body = '', y = null; const spines = [], shifts = [], refs = new Set();
   const order = [];
   for (const R of rows) {
     const row = R.map(j => L[j]), rb = R.map(j => boxes[j]), top = Math.min(...rb.map(b => b.y)); order.push(...R);
@@ -114,7 +114,7 @@ function snap(which) {
     row.forEach((it, i) => {
       const b = rb[i], dx = x === null ? 0 : x - b.x; x = (x === null ? b.x : x) + b.width + GAP;
       body += `<g transform="translate(${f(dx)} ${f(dy)})">${it.s}${window.__L ? window.__L.crop(b, it.far) : ''}<polyline data-fur-spine="" fill="none" points="${it.spine.map(q => q[0] + ',' + q[1]).join(' ')}"/></g>`;
-      spines.push(it.spine.map(q => [f(q[0] + dx), f(q[1] + dy)]));
+      spines.push(it.spine.map(q => [f(q[0] + dx), f(q[1] + dy)])); shifts.push([dx, dy]);
       it.refs.forEach(k => refs.add(k));
     });
     y = (y === null ? top : y) + Math.max(...rb.map(b => b.y + b.height)) - top + GAP;
@@ -123,11 +123,15 @@ function snap(which) {
   const have = new Set([...body.matchAll(/ id="([^"]+)"/g)].map(m => m[1])), done = new Set(), defs = [];
   const add = id => { if (done.has(id) || have.has(id)) return; done.add(id); const e = $(id); if (!e) return; const r = new Set(); refsOf(e, r); r.forEach(add); defs.push(e.outerHTML); };
   refs.forEach(add);
-  // fur starts at the root of each: tail, ears at their first point; neck and body from the head's end; a leg at its point 1, the hip /
+  // fur starts at the root of each: the tail where it joins the spine (its line's point 1; point 0 is inside the body), ears at their first point; neck and body from the head's end; a leg at its point 1, the hip /
   // shoulder (the user, 2026-12-14; its line's first point is above that)
-  const from = spines.map((s, i) => which === 'body' ? s[s.length - 1] : which === 'legs' ? s[L[order[i]].src ?? 1] : s[0]);
+  const from = spines.map((s, i) => which === 'body' ? s[s.length - 1] : which === 'legs' ? s[L[order[i]].src ?? 1] : which === 'tail' ? s[1] : s[0]);
   // (fur.js takes the spines in the drawing's order, row by row: the rows keep the parts' own order, LEG_PIECES's for the legs)
-  return { svg: `<svg xmlns="${NS}"><defs>${defs.join('')}${gooUsed ? gooDef() : ''}</defs>${body}</svg>`, spines, from, layout: which === 'legs' ? 'pieces3' : undefined };
+  // (the source points (2026-12-14): one per part, named; the tail's at its root, a leg's on its top piece (the hip / shoulder), and steering only its own three
+  // pieces (fur.js spines); shifts: how far each piece was moved here from where Gav stands, so the cat page can put a leg's one source
+  // on each of its pieces at the same place on the leg)
+  const names = which === 'legs' ? ['bf', 'bn', 'ff', 'fn'].map(k => [k, order.indexOf(LEG_PIECES.findIndex(q => q[0] === k))]) : which === 'body' || which === 'tail' ? [[which, 0]] : null;
+  return { svg: `<svg xmlns="${NS}"><defs>${defs.join('')}${gooUsed ? gooDef() : ''}</defs>${body}</svg>`, spines, from, names, shifts: which === 'legs' ? shifts : null, layout: which === 'legs' ? 'pieces3' : undefined };
 }
 
 // in the page, standing: one light over Gav's whole outline (body units), so the fur is shaded as one cat, not part by part. His
@@ -205,7 +209,7 @@ async function makeLight() {
 }
 
 // in the page: where points land in fur.js's stage (0–1), as it fits the outline (margin 110)
-function stagePoints([svg, pts]) {
+function stagePoints([svg, pts, shifts]) {
   const NS = 'http://www.w3.org/2000/svg', h = document.createElementNS(NS, 'svg');
   h.setAttribute('style', 'position:absolute;left:-99999px;top:0;visibility:hidden');
   h.innerHTML = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement.innerHTML;
@@ -214,7 +218,8 @@ function stagePoints([svg, pts]) {
     .forEach(el => { if (!el.closest('[data-fur-shape]') && !el.closest('defs')) el.remove(); });
   const b = h.getBBox(); h.remove();
   const s = Math.min(560 / b.width, 560 / b.height), tx = (780 - b.width * s) / 2 - b.x * s, ty = (780 - b.height * s) / 2 - b.y * s;
-  return pts.map(([x, y]) => ({ x: +((tx + x * s) / 780).toFixed(4), y: +((ty + y * s) / 780).toFixed(4), type: 'source', strength: 1 }));
+  const points = pts.map(([x, y]) => ({ x: +((tx + x * s) / 780).toFixed(4), y: +((ty + y * s) / 780).toFixed(4), type: 'source', strength: 1 }));
+  return shifts ? { points, shifts: shifts.map(([x, y]) => [+(x * s / 780).toFixed(5), +(y * s / 780).toFixed(5)]) } : points;
 }
 
 (async () => {
@@ -258,6 +263,8 @@ function stagePoints([svg, pts]) {
         if (r.spines) P.spines = r.spines;
         if (r.layout) P.layout = r.layout; else delete P.layout;
         P.points = await page.evaluate(stagePoints, [r.svg, r.from]);
+        if (r.names) P.points = r.names.map(([name, j]) => ({ ...P.points[j], name, on: j }));   // (one source each: see snap)
+        if (r.shifts) P.shifts = (await page.evaluate(stagePoints, [r.svg, [], r.shifts])).shifts; else delete P.shifts;
         if (r.bg) GAV.bg = r.bg;
         if (r.scale) P.scale = r.scale;
         if (r.light) P.light = r.light;
