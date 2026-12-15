@@ -90,6 +90,13 @@ function snap(which) {
     const r = foldR(p, k) * (k[0] === 'b' ? KNEE_ROUND : 1), id = 'furFadeLow-' + k;
     return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(K[0] + u[0] * r * 0.35)}" y1="${f(K[1] + u[1] * r * 0.35)}" x2="${f(K[0] - u[0] * r)}" y2="${f(K[1] - u[1] * r)}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>` +
       `<rect data-fur-fade="" x="${f(K[0] - 1.8 * r)}" y="${f(K[1] - 1.8 * r)}" width="${f(3.6 * r)}" height="${f(3.6 * r)}" fill="url(#${id})"/>`; };
+  // a paw's fur fading in from its top (2026-12-15): where it starts at the ankle (a back leg's 4, a front leg's wrist) across the leg, the
+  // lower leg's dark fur above it running on over it, so the sock goes on into the paw; its top across the leg (the ring at the ankle's top
+  // edge, its hairs lying toward the toe over the sock's hanging down) stood as a line round the leg, a shoe's top
+  const fadePaw = k => { const L = p.legs[k], A = L[L.length - 2], B = L[L.length - 3], d = Math.hypot(A[0] - B[0], A[1] - B[1]) || 1, u = [(A[0] - B[0]) / d, (A[1] - B[1]) / d];
+    const r = ankleR(p, k), id = 'furFadePaw-' + k;
+    return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(A[0] + u[0] * r * PAW_FADE[0])}" y1="${f(A[1] + u[1] * r * PAW_FADE[0])}" x2="${f(A[0] - u[0] * r * PAW_FADE[1])}" y2="${f(A[1] - u[1] * r * PAW_FADE[1])}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>` +
+      `<rect data-fur-fade="" x="${f(A[0] - 4 * r)}" y="${f(A[1] - 4 * r)}" width="${f(8 * r)}" height="${f(8 * r)}" fill="url(#${id})"/>`; };
   const leg = k => { const it = item([$('leg-' + k), $('low-' + k), $('ptLow-' + k)?.parentNode], [$('leg-' + k), $('low-' + k)], furLegSpine(p, k)); return { ...it, s: it.s + fadeTop(k), far: k[1] === 'f', src: 1 }; };   // (its line starts above the hip / shoulder: see furLegSpine)   // (far: the pair behind the body, its own light)
   // a piece of a leg (LEG_PIECES in cat-stretch.html, 2026-12-14): its top (a back leg's haunch, a front leg's upper leg), its lower leg
   // without its paw, its paw (PAW_SHAPE), front and back alike. Each with its own line (FUR_SPINES.legs), and its fur starting at its top
@@ -104,7 +111,7 @@ function snap(which) {
     if (kind === 'haunch' || kind === 'upper'){ const it = item([legEl], [legEl], sp, false, split ? { el: legEl, k, name: 'data-top-d' } : undefined); return { ...it, s: it.s + fadeTop(k), far, src: 1 }; }
     const it = kind === 'low' && split ? item([legEl, low, pt], [legEl, low], sp, false, [{ el: legEl, k, name: 'data-shin-d' }, { el: low, k, name: 'data-under-d' }])
       : item([low, pt], [low], sp, false, { el: low, k, name: kind === 'low' ? 'data-under-d' : 'data-paw-d' });
-    return { ...it, s: it.s + (kind === 'low' ? fadeLow(k) : ''), far, src: 0 };
+    return { ...it, s: it.s + (kind === 'low' ? fadeLow(k) : fadePaw(k)), far, src: 0 };
   };
   const bodyItem = () => item(['neck', 'body', 'massRib', 'massPel', 'bellyBlob', 'bellyShade'].map($), ['neck', 'body', 'massRib', 'massPel', 'bellyBlob'].map($), FUR_SPINES.body(p)[0], true);   // (the neck is part of the body: one spine on to the head)
   const L = which === 'ears' || which === 'innerEars' ? [['earL', 'ptInnerL', 'earSpineL'], ['earR', 'ptInnerR', 'earSpineR']]   // (the two layers: same spines)
@@ -259,7 +266,8 @@ function stagePoints([svg, pts, shifts]) {
   // two scaled differently, it bulged up half way: the user, 2026-11-22). Only in this snapshot: see furLegWidths
   // and longer (PAW_LONG × its length): a short paw's fur all lay within its wrist's ring, tied to the leg and the paw alike, and stayed there
   // when the paw turned (the toe's ring showed bare); bent to each position it takes that position's own paw length
-  await page.evaluate(() => { const st = catDebug.settings.shapes.stand; st.rf4 = 2 * (st.rf3 ?? 1); st.rb5 = 2 * (st.rb4 ?? 1); st.pawW = (st.pawW ?? 1) * 2.4; });
+  // (the toe's ring stays the standing paw's own since 2026-12-15: the paw's toe circle is that ring (see pawCircles), and it was 2× 4's)
+  await page.evaluate(() => { const st = catDebug.settings.shapes.stand; st.pawW = (st.pawW ?? 1) * 2.4; });
   const GAV = {};
   // the one light, from Gav standing (the Siamese: the outline is the same in both coats)
   await page.evaluate(() => document.querySelector('input[name=coat][value=siamese]').click());
