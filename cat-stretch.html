@@ -5631,9 +5631,10 @@ function buildCoat(){
 }
 // a band's frame: origin O on the part's axis, a the unit direction from pale to point; far: how far the
 // point colour carries on past O; wide: how much it is stretched across
-function putBand(g, O, a, far, wide = 1){
-  g.setAttribute('transform', `matrix(${(a[1] * wide).toFixed(4)} ${(-a[0] * wide).toFixed(4)} ${a[0].toFixed(4)} ${a[1].toFixed(4)} ${O[0].toFixed(2)} ${O[1].toFixed(2)})`);
-  if (far != null) g.fill.setAttribute('height', (g.ramp + far).toFixed(1));
+// (long: how much of its length along the axis its ramp keeps)
+function putBand(g, O, a, far, wide = 1, long = 1){
+  g.setAttribute('transform', `matrix(${(a[1] * wide).toFixed(4)} ${(-a[0] * wide).toFixed(4)} ${(a[0] * long).toFixed(4)} ${(a[1] * long).toFixed(4)} ${O[0].toFixed(2)} ${O[1].toFixed(2)})`);
+  if (far != null) g.fill.setAttribute('height', (g.ramp + far / long).toFixed(1));
 }
 // a point at length s along polyline C (cumulative lengths L), the way it runs there, and the index after it
 function along(C, L, s){
@@ -5658,14 +5659,20 @@ function backSockAt(p, k, s = furCatValue('backSock', 0)){
 function drawCoat(p, tailC, tailR){
   if (S.coat !== 'siamese') return;
   const r = COAT.ramp, sh = p.shape;
+// where a front leg's sock starts: O on its lower leg, the way down it (u), how far past O it must reach, and how much of its ramp's length it
+// keeps (long). The drawing's and the rim fur's hairs alike
+function frontSockAt(p, k){
+  const r = COAT.ramp, [, K, W] = p.legs[k], d = [W[0] - K[0], W[1] - K[1]], l = Math.hypot(...d) || 1, u = [d[0] / l, d[1] / l];
+  // (the dark full by the wrist, 4: the paw is all sock colour, and where it meets the leg nothing shows, see PAW_SHAPE; and still pale
+  // at the elbow, 3, the same colour as the leg above it: the user, 2026-12-14)
+  const at = clamp(COAT.frontAt, Math.min(0.5, r / l), Math.max(0.5, 1 - r / l));
+  // (a lower leg pointing toward you is short, and the sock began above its elbow: the upper leg's pale round end stood on it with a hard
+  // edge, as pushing off to jump. There it starts past the elbow's circle, its ramp shortened to the room left, 2026-12-15)
+  const r3 = foldR(p, k), long = clamp((l - r3) / (1.1 * r), 0.35, 1), from = Math.max(at * l, r3 + 0.6 * r * long);
+  return { O: [K[0] + u[0] * from, K[1] + u[1] * from], u, far: Math.max(l - from, 0) + 60, long };
+}
   // front legs: dark on the lower part of the lower leg and the paw; the upper leg (in the soft merge) stays pale
-  for (const k of ['ff', 'fn']){
-    const [, K, W] = p.legs[k], d = [W[0] - K[0], W[1] - K[1]], l = Math.hypot(...d) || 1, u = [d[0] / l, d[1] / l];
-    // (the dark full by the wrist, 4: the paw is all sock colour, and where it meets the leg nothing shows, see PAW_SHAPE; and still pale
-    // at the elbow, 3, the same colour as the leg above it: the user, 2026-12-14)
-    const at = clamp(COAT.frontAt, Math.min(0.5, COAT.ramp / l), Math.max(0.5, 1 - COAT.ramp / l));
-    putBand($('ptLow-' + k), [K[0] + d[0] * at, K[1] + d[1] * at], u, l * (1 - at) + 60);
-  }
+  for (const k of ['ff', 'fn']){ const B = frontSockAt(p, k); putBand($('ptLow-' + k), B.O, B.u, B.far, 1, B.long); }
   // back legs: dark from as high as Back leg socks (the fur page) says down to the toe; none at 0
   for (const k of ['bf', 'bn']){ const m = $('ptLow-' + k), B = backSockAt(p, k); if (!m) continue;
     m.parentNode.setAttribute('display', B ? 'inline' : 'none'); if (B) putBand(m, B.O, B.u, B.far); }
