@@ -23,7 +23,7 @@ function strip(imgs, box, file){   // frames side by side, cut to the box
   fs.writeFileSync(file, PNG.sync.write(out));
 }
 (async () => {
-  const { b, pg, errs } = await open({ w: W, h: H, dpr: 1, settings: { blink: false, eyeAuto: false, bgColor: '#ffffff' } });
+  const { b, pg, errs } = await open({ w: W, h: H, old: true, dpr: 1, settings: { blink: false, eyeAuto: false, bgColor: '#ffffff' } });
   await pg.evaluate('__T.manual()'); await pg.waitForTimeout(150);
   const shot = async () => PNG.sync.read(await pg.screenshot({ clip: CLIP, scale: 'css' }));
   const report = [];

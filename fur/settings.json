@@ -162,12 +162,45 @@
   "waviness": 0.43,
   "invert": false,
   "keepShape": 0,
-  "points": [],
+  "points": [
+   {
+    "x": 0.332,
+    "y": 0.1622,
+    "type": "source",
+    "strength": 1,
+    "name": "bf",
+    "on": 0
+   },
+   {
+    "x": 0.33,
+    "y": 0.3605,
+    "type": "source",
+    "strength": 1,
+    "name": "bn",
+    "on": 3
+   },
+   {
+    "x": 0.442,
+    "y": 0.5628,
+    "type": "source",
+    "strength": 1,
+    "name": "ff",
+    "on": 6
+   },
+   {
+    "x": 0.4146,
+    "y": 0.7719,
+    "type": "source",
+    "strength": 1,
+    "name": "fn",
+    "on": 9
+   }
+  ],
   "pet": false,
   "petRadius": 70,
   "rimSpread": 47,
   "pawFur": 0.34,
-  "backSock": 0.8,
+  "backSock": 0.35,
   "edgeHair": 77,
   "hairInner": 0.42,
   "hairNear": 0.4,
@@ -292,12 +325,12 @@
    }
   ],
   "glowSize": 0.59,
-  "glowMid": 0.4,
+  "glowMid": 0.57,
   "glowOval": 1.52,
   "glowTurn": 6,
   "glowColors": [
-   "#d29289",
-   "#ae756b",
+   "#cc8f85",
+   "#ba8278",
    "#5a3230"
   ]
  },
@@ -388,5 +421,31 @@
   ],
   "pet": true,
   "petRadius": 70
+ },
+ "rimSiamese": {
+  "len": 12.3,
+  "per": 16,
+  "out": 1.2,
+  "lean": 1,
+  "width": 1.2,
+  "inset": 0.32,
+  "soft": 3,
+  "variation": 0.1,
+  "rim": 0.02,
+  "shade": 0.12,
+  "streak": 1,
+  "melt": 4.5,
+  "seed": 7,
+  "lenTail": 0.8,
+  "lenLegs": 0.48,
+  "lenEars": 0.42,
+  "lenHead": 1.29,
+  "lenIn": 1.06,
+  "fade": 1.36,
+  "depth": 0.6,
+  "blend": 6.5,
+  "tile": 0.21,
+  "tileSize": 68,
+  "tileDir": 0
  }
 }

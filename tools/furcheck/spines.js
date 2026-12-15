@@ -5,7 +5,7 @@ const { open, SCENARIOS, OUT } = require('./common'), fs = require('fs');
 const DT = 1000 / 120, only = (process.argv[2] || '').startsWith('--') ? '' : process.argv[2];
 const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 (async () => {
-  const { b, pg, errs } = await open({ w: 1512, h: 982, dpr: 1 });
+  const { b, pg, errs } = await open({ w: 1512, h: 982, old: true, dpr: 1 });
   await pg.evaluate('__T.manual()'); await pg.waitForTimeout(150);
   const info = await pg.evaluate('__T.info()');
   const report = [], rows = [];

@@ -2,7 +2,7 @@
 window.__T = {
   errs: [], q: null, now: 0,
   install(){
-    BODY_FUR.groups.forEach((g, gi) => {
+    (BODY_FUR.groups || []).forEach((g, gi) => {   // (none with the rim fur)
       const o = g.fur.bend.bind(g.fur);
       g.fur.bend = (sp, view, floor, z, skip, ...more) => {   // (more: over, sil; all passed on, kept for perf.js's redraws)
         const t0 = performance.now();
@@ -16,7 +16,7 @@ window.__T = {
   step(dtMs){
     if (!__T.now) __T.now = last;
     __T.now += dtMs;
-    for (const g of BODY_FUR.groups) g.__last = null;
+    for (const g of BODY_FUR.groups || []) g.__last = null;
     const q = __T.q.splice(0); for (const cb of q) cb(__T.now);
     return __T.snap();
   },
@@ -26,7 +26,7 @@ window.__T = {
       t: r4(planT), total: plan.total, kind: plan.kind, label: curStep && curStep.label, to: curStep && curStep.to, posture, facing,
       flipB: furSpinFlip(p), flipH: furSpinFlip(p, true), spin: r4((p.fx && p.fx.spin) || 0), view: r4((p.skel && p.skel.view) || 0), endOn: r4(furEndOn(p)),
       stack: BODY_FUR.stack, cat: document.getElementById('cat').getAttribute('transform'),
-      g: BODY_FUR.groups.map(g => ({
+      g: (BODY_FUR.groups || []).map(g => ({
         used: true, show: g.showNow || g.show || null, vis: g.box.style.visibility, op: g.box.style.opacity, side: g.side, tf: g.box.style.transform,
         sp: g.__last ? g.__last.sp.map(P => P.map(q => q.map(r4))) : null, v: g.__last ? [g.__last.view.x, g.__last.view.y] : null,
       })),
@@ -44,7 +44,7 @@ window.__T = {
   },
   // start a move and return; the caller steps it (to take pictures between steps)
   start(kind){ doMove(kind); },
-  magenta(on){ for (const u of BODY_FUR.under) u.el.setAttribute('fill', on ? '#ff00ff' : u.col()); },
+  magenta(on){ for (const u of BODY_FUR.under || []) u.el.setAttribute('fill', on ? '#ff00ff' : u.col()); },
   info(){ return { rest: BODY_FUR.groups.map(g => ({ part: g.part, show: g.show || null, rest: g.rest, pad: g.pad })), axis: TURN_AXIS, floor: FLOOR_Y }; },
 };
 __T.install();

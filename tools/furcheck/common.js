@@ -14,7 +14,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const URL = process.env.CAT_URL || 'http://127.0.0.1:8765/index.html?wallpaper';
 // the cat left alone: nothing random starts by itself, the cursor does nothing
 const QUIET = { auto: false, routine: false, followCursor: false, lickCursor: false, pounce: false, jumpCursor: false, posX: 40, holdStretch: 0.6, watchTime: 0.6, napTime: 0.6 };
-async function open({ w = 1512, h = 982, dpr = 2, settings = {}, headed = false, url = URL } = {}){
+async function open({ w = 1512, h = 982, dpr = 2, settings = {}, headed = false, url = URL, old = false } = {}){
+  if (old && !url.includes('oldfur')) url += (url.includes('?') ? '&' : '?') + 'oldfur';   // (a check of fur.js's bent fur, which the cat has only with ?oldfur)
   const b = await chromium.launch({ channel: 'chrome', headless: !headed, args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
   const S = { ...QUIET, ...settings };
@@ -24,7 +25,7 @@ async function open({ w = 1512, h = 982, dpr = 2, settings = {}, headed = false,
   pg.on('pageerror', e => errs.push('pageerror: ' + String(e)));
   pg.on('console', m => { if ((m.type() === 'warning' || m.type() === 'error') && !/404/.test(m.text())) errs.push(m.type() + ': ' + m.text().slice(0, 300)); });
   await pg.goto(url);
-  await pg.waitForFunction('typeof BODY_FUR !== "undefined" && BODY_FUR.ready && HEAD_FUR.ready', null, { timeout: 60000 });
+  await pg.waitForFunction('typeof BODY_FUR !== "undefined" && (BODY_FUR.ready || (RIM_FUR.on && RIM_FUR.ready)) && HEAD_FUR.ready', null, { timeout: 60000 });   // (the rim fur, or with ?oldfur fur.js's)
   await pg.waitForTimeout(800);
   await pg.evaluate(fs.readFileSync(path.join(__dirname, 'inpage.js'), 'utf8'));
   return { b, pg, errs };

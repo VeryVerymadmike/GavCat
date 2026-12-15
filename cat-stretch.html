@@ -186,6 +186,17 @@ input[type=range]:disabled{opacity:.4}
 .edBox.dragging .dot{cursor:grabbing}
 .edBox .dot.locked{cursor:default}
 
+/* Cat | Fur (edit mode): the fur page over this one, at the same address, and whether everything is saved: the page's top right corner */
+#pages{position:fixed;z-index:20;top:12px;right:calc(12px + var(--stageR,0px));display:flex;align-items:center;gap:10px;font:500 13px/1 var(--font-ui)}
+html.furOpen #pages{right:12px}
+#pages .seg{display:flex;padding:3px;border-radius:10px;background:#2c2833;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+#pages button{font:inherit;border:0;background:none;color:#cfc8d8;padding:7px 14px;border-radius:8px;cursor:pointer}
+#pages button[aria-pressed=true]{background:#c9b9e8;color:#2a2530}
+#saved{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:10px;background:#2c2833;color:#cfc8d8;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+#saved::before{content:"";width:8px;height:8px;border-radius:50%;background:#6fce8f}
+#saved.busy::before{background:#f0c05a} #saved.err::before{background:#ff7b6b} #saved.err{color:#ffc9c2}
+#furPage{position:fixed;inset:0;z-index:15;width:100%;height:100%;border:0;background:#3d3846;display:none}
+html.furOpen #furPage{display:block}
 #showBtn{position:fixed;z-index:5;top:calc(12px + env(safe-area-inset-top, 0px));left:calc(12px + env(safe-area-inset-left, 0px));
   opacity:0;transition:opacity .25s}
 #showBtn:hover,#showBtn:focus-visible{opacity:1}
@@ -355,7 +366,7 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
         <g id="tailLayer">
           <g id="gooTailG" class="gooCopy" mask="url(#gooTailMask)" display="none"><g id="gooTailIn" filter="url(#gooTail)"></g></g>
           <path id="tail"/>
-          <g class="coat" id="ptTailCoat" clip-path="url(#cpTail)"><path id="ptTailPale" fill="none"/><g id="ptTail"></g></g>
+          <g class="coat" id="ptTailCoat" clip-path="url(#cpTail)"><g id="ptTail"></g></g>
         </g>
         <g id="silhouette" filter="url(#goo)">
           <path id="leg-bf" class="leg" clip-path="url(#aboveFloor)" filter="url(#legSoft)"/>
@@ -383,6 +394,8 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
         <g id="lowerLegs"><path id="low-bf"/><g class="coat" clip-path="url(#cpLow-bf)"><g id="ptLow-bf"></g></g><path id="low-ff"/><g class="coat" clip-path="url(#cpLow-ff)"><g id="ptLow-ff"></g></g><path id="low-bn"/><g class="coat" clip-path="url(#cpLow-bn)"><g id="ptLow-bn"></g></g><path id="low-fn"/><g class="coat" clip-path="url(#cpLow-fn)"><g id="ptLow-fn"></g></g></g>
         <!-- the head over the lower legs under its layer: painted again, only in a box round each leg (ears and face stain come next) -->
         <g id="skullOverLegs" clip-path="url(#cpLegBoxes)" pointer-events="none"><use href="#skull"/></g>
+        <!-- the tail's tip, painted again over the body and the legs, behind the head and its ears (until 2026-12-15 over those too: turning, it crossed his face): its root stays in the tail's own layer, at the back -->
+        <g id="tailTip" mask="url(#tailTipMask)" pointer-events="none"><use href="#tail"/><use href="#ptTailCoat"/></g>
         <!-- the ears: behind the head, which is painted again over them (only where they are, so it covers nothing else) -->
         <g id="ears">
           <path id="earL"/><path id="ptInnerL" class="coat" filter="url(#earSoft)"/>
@@ -429,10 +442,8 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
         <!-- legs over the head (see the leg layers): a copy of the whole upper leg (the leg itself melts into the body below),
              so it covers the head, eyes and the whiskers wherever it crosses them, and the lower leg with its markings, moved in here -->
         <g id="legsTop"><g display="none"><use id="legTop-bf" href="#leg-bf"/></g><g display="none"><use id="legTop-ff" href="#leg-ff"/></g><g display="none"><use id="legTop-bn" href="#leg-bn"/></g><g display="none"><use id="legTop-fn" href="#leg-fn"/></g></g>
-        <!-- the tail's tip, painted again over all of Gav (head, eyes and whiskers too): its root stays in the tail's own layer, at the back -->
-        <g id="tailTip" mask="url(#tailTipMask)" pointer-events="none"><use href="#tail"/><use href="#ptTailCoat"/></g>
         <g id="ghosts" pointer-events="none"></g>
-        <g id="skel" pointer-events="none"></g>
+        <g id="skelHome"><g id="skel" pointer-events="none"></g></g>
       </g>
       <!-- moves the picture behind Gav (see refDown); over him, and not faded with him -->
       <g id="refHandle" display="none" pointer-events="all"><title>Move picture</title><circle r="12" fill="#fff" stroke="#1e201e" stroke-width="1.5"/><path d="M12 1l4 4h-3v6h6V8l4 4-4 4v-3h-6v6h3l-4 4-4-4h3v-6H5v3l-4-4 4-4v3h6V5H8z" fill="#1e201e" transform="translate(-8.5 -8.5) scale(0.71)"/></g>
@@ -444,11 +455,11 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
 
 <div id="colEdge" title="Panel width" aria-hidden="true" hidden></div>
 <button id="showBtn" class="btn" type="button" hidden>Controls</button>
+<div id="pages" hidden><span id="saved" role="status"></span><div class="seg"><button type="button" data-page="cat" aria-pressed="true">Cat</button><button type="button" data-page="fur" aria-pressed="false">Fur</button></div></div>
 <aside class="panel" id="panel" aria-label="Animation controls">
   <div class="head" id="dragHandle" title="Drag left or right · double-click to collapse">
     <span class="grip" aria-hidden="true"></span>
     <h1>Cat Stretch</h1>
-    <span class="proj" id="projState" hidden></span>
     <button class="btn primary" id="playBtn" type="button">Pause</button>
     <button class="btn icon" id="collapseBtn" type="button" title="Collapse panel" aria-expanded="true">–</button>
     <button class="btn icon" id="hideBtn" type="button" title="Hide panel (H)">×</button>
@@ -2027,7 +2038,7 @@ function bandRing(B, n = 10){
 // the band and the shoulder and hip circles
 function bodySlices(body, circles){
   const ring = circles ? bandRing(body) : sampleClosed(body), xs = ring.map(q => q[0]);
-  if (circles) for (const c of circles) xs.push(c[0] - c[2], c[0] + c[2]);
+  // (only as long as the outline drawn: the circles reach out past the chest, where nothing of them is drawn, and the first slice stood before it alone, 2026-12-15)
   const x0 = Math.min(...xs), x1 = Math.max(...xs), w = (x1 - x0) / VOL_N, out = [];
   for (let i = 0; i < VOL_N; i++){
     const x = x0 + (i + 0.5) * w, ys = [];
@@ -2059,12 +2070,14 @@ function spinPose(p){
   p.vol = null;
   if (u <= 0.0005) return p;
   const ang = q => Math.PI * smooth(q);
-  const thM = ang(spinPart(u, 0.5)), sM = Math.sin(thM), g = clamp(sM * 2.5, 0, 1);
+  const thM = ang(spinPart(u, 0.5)), sM = Math.sin(thM);
   const band = p.fx.chest < 0.5 && p.skel, J0 = band && p.skel.joints;
   const { slices, w } = bodySlices(p.body, band && ['shoulderR', 'shoulderL', 'waistR', 'waistL'].map(j => [J0[j][0], J0[j][1], J0[j][3] || J0[j][2]]));
-  p.vol = slices.map(([x, cy, ry]) => {
-    const th = ang(spinPart(u, frontness(x))), sn = Math.abs(Math.sin(th)), cs = Math.abs(Math.cos(th));
-    return { x: spinX(x, 0, th), y: cy, rx: Math.max(w * 0.75 * cs, ry * (p.shape.bodyW ?? BODY_EGG.w) * sn) * g, ry: ry * 0.96 * g };
+  // (each slice as high as it is from the start, opening by its own turn, and narrower toward the chest and the rump, as a body's ends are: they
+  // grew from a dot, all by the middle's turn, the end ones at full width, so a lump came out of the chest ahead of it, 2026-12-15)
+  p.vol = slices.map(([x, cy, ry], i) => {
+    const th = ang(spinPart(u, frontness(x))), sn = Math.abs(Math.sin(th)), cs = Math.abs(Math.cos(th)), end = Math.max(0, Math.abs((i + 0.5) / slices.length * 2 - 1) - 0.35) / 0.65;
+    return { x: spinX(x, 0, th), y: cy, rx: Math.max(w * 0.75 * cs, ry * (p.shape.bodyW ?? BODY_EGG.w) * Math.sqrt(1 - end * end) * sn) * clamp(sn * 2.5, 0, 1), ry: ry * 0.96 };
   });
   const cen = p.body.reduce((a, q) => [a[0] + q[0] / 8, a[1] + q[1] / 8], [0, 0]), k = 1 - 0.9 * sM;
   p.body = band ? p.body.map(([x, y]) => [spinX(x, 0, ang(spinPart(u, frontness(x)))), y])   // no chest: the band turns with the circles it joins
@@ -2110,6 +2123,10 @@ function spinPose(p){
 const WALL = document.documentElement.classList.contains('wallpaper') || new URLSearchParams(location.search).has('wallpaper');
 // shown inside the fur page (fur/index.html: ?wallpaper&furpage): the cat as the project has him, zoomed in like the Shape tab; it never saves
 const FURPAGE = new URLSearchParams(location.search).has('furpage');
+// the cat's fur (2026-12-15): the drawing is the cat, and fur/rim-fur.js grows hairs on its outlines as drawn each frame, with a fixed fur
+// texture inside (see rimFur). The head keeps its fur.js picture. ?oldfur in the address: the fur before it, fur.js's all over the body, bent
+// from a standing snapshot (bodyFur). Opened as a file there is neither: the drawing's own edge hairs (drawEdgeFur)
+const RIM_FUR = { on: location.protocol.startsWith('http') && !new URLSearchParams(location.search).has('oldfur'), fur:null, mod:null, ready:false };
 document.documentElement.classList.toggle('wallpaper', WALL);
 const DEFAULTS = {
   speed:1, idleTime:5, postureTime:1.0, turnTime:1.0, trans:0.9, holdStretch:2.4, watchTime:4, licks:6, lickFriction:0.6, napTime:10,
@@ -2339,7 +2356,7 @@ Object.assign(DEFAULTS, {
   furShade:0, furShine:1.3, mouthOpen:0, coatWhite:"#f5e5d9", coatDark:"#1e130f", coatBrown:"#5a3522",
   coatBrownLight:"#8a6247", coatFaint:"#b39c88", coatEarTop:"#a9756d", coatEarBottom:"#bf776c", coat:"siamese",
   catColor:"#191a19", eyeColor:"#2eafff", tongueColor:"#f92f24", bgColor:"#8f938b", shadowColor:"#6f6a4b",
-  size:20, posX:5, ground:8, flip:false, showSkel:false, fluid:1, glint:null, glintFade:135,
+  size:37, posX:5, ground:8, flip:false, showSkel:true, fluid:10, glint:null, glintFade:135,
   glintDot:[20, 4.5, 2.9], stainBlur:1, mainFull:1, gradStops3:1, mainFrom:"#070403", mainMid:"#5f331d",
   mainTo:"#ffe0cc", mainMix:0.65, cheekFrom:"#271e1c", cheekMid:"#9b6846", cheekTo:"#c4b6ad", cheekBlur:4,
   thirdFrom:"#020805", thirdMid:"#6f4a3f", thirdTo:"#dbc2b3", thirdBlur:0,
@@ -2385,13 +2402,13 @@ function migrateShape(g){
 }
 // tuned shape for each position (built in; "Reset this position" goes back to it)
 const SHAPE_PRESET = {
-  stand: { headSize:1.24, headWidth:1, headX:-67.27, headY:-8.45, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.55, toeR:0.8, legThick:2.05, legLength:1.1, tailThick:1.24, tailLen:0.88, pawW:1.01, pawFront:1.05, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.82, hipX:6, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:5.5, fMidY:-9.5, bMidX:0, bMidY:0, spineCurve:-3, withers:22.5, withersX:-12, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.76, rf3:0.507, rf4:1.098, rb2:0.54, rb3:0.78, rb4:0.48, rb5:1.04, bellyX:-6.18, bellyY:2.74, bellyShade:51.5, bellyTilt:-1, bellyHf:1.56, bellyHr:1.02, spMx:6.6, spMy:5.16, spTx:-8.54, spTy:-3.58, spEx:-71.72, spEy:57.14, spWnx:-0.33, spWny:-2.8, spWbx:0.82, spWby:5.26, spMwx:0, spMwy:0, spMtx:0, spMty:0, spTbx:6.47, spTby:3.23, spTtx:-2.54, spTty:38.46, spEtx:18.83, spEty:32.5, spHnx:-2.83, spHny:-3.48, fn0x:0, fn0y:0, fn1x:-88.67, fn1y:41.75, fn2x:-73.35, fn2y:9.38, fn3x:-84.35, fn3y:19.43, ff0x:0, ff0y:0, ff1x:-50.87, ff1y:36.75, ff2x:-36.44, ff2y:6.72, ff3x:-36.54, ff3y:23.04, ff4x:-4.73, ff4y:1.18, bn1x:-37.52, bn1y:36.32, bn2x:-8.82, bn2y:-8.6, bn3x:0.49, bn3y:-21.54, bn4x:-16.02, bn4y:4.96, bf1x:-34.78, bf1y:36.29, bf2x:-13.39, bf2y:0.8, bf3x:11.01, bf3y:-29.56, bf4x:-11.82, bf4y:17.18, fn4a:46.8, ff4a:-311.2, bn5a:50, bf5a:55, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0, groundReach:0, hipSquare:0.12, shoulderSquare:0, catX:0.43, catY:0.68, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:-18.7, tail0y:-6.17, tail1x:-6.5, tail1y:7.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
+  stand: { headSize:1.24, headWidth:1, headX:-67.27, headY:-8.45, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.55, toeR:0.8, legThick:2, legLength:1.1, tailThick:1.25, tailLen:0.88, pawW:1.2, pawFront:1.05, bodyW:1.25, bodyH:1.28, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.82, hipX:6, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:5.5, fMidY:-9.5, bMidX:0, bMidY:0, spineCurve:-3, withers:22.5, withersX:-12, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.76, rf3:0.612, rf4:0.844, rb2:0.54, rb3:0.78, rb4:0.58, rb5:0.8, bellyX:-6.18, bellyY:2.74, bellyShade:51.5, bellyTilt:-1, bellyHf:1.56, bellyHr:1.02, spMx:6.6, spMy:5.16, spTx:-8.54, spTy:-3.58, spEx:-71.72, spEy:57.14, spWnx:-0.33, spWny:-2.8, spWbx:0.82, spWby:5.26, spMwx:0, spMwy:0, spMtx:0, spMty:0, spTbx:6.47, spTby:3.23, spTtx:-2.54, spTty:38.46, spEtx:18.83, spEty:32.5, spHnx:-2.83, spHny:-3.48, fn0x:0, fn0y:0, fn1x:-88.67, fn1y:41.75, fn2x:-73.35, fn2y:9.38, fn3x:-84.35, fn3y:19.43, ff0x:0, ff0y:0, ff1x:-50.87, ff1y:36.75, ff2x:-36.44, ff2y:6.72, ff3x:-36.54, ff3y:23.04, ff4x:-4.73, ff4y:1.18, bn1x:-37.52, bn1y:36.32, bn2x:-8.82, bn2y:-8.6, bn3x:0.49, bn3y:-21.54, bn4x:-16.02, bn4y:4.96, bf1x:-34.78, bf1y:36.29, bf2x:-13.39, bf2y:0.8, bf3x:11.01, bf3y:-29.56, bf4x:-11.82, bf4y:17.18, fn4a:46.8, ff4a:-311.2, bn5a:50, bf5a:55, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0, groundReach:0, hipSquare:0.12, shoulderSquare:0, catX:0.43, catY:0.68, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:-18.7, tail0y:-6.17, tail1x:-6.5, tail1y:7.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
   sit: { headSize:1.24, headWidth:1, headX:-143.95, headY:2.23, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:1.92, legLength:1.1, tailThick:1.31, tailLen:0.88, pawW:1.03, pawFront:1.45, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:1, shoulderSpread:0.9, shoulderX:6, shoulderY:2.5, hipSpread:2, hipX:9, hipY:-2.5, hipSize:0.4, fPawX:-6, fPawY:-13, bPawX:0, bPawY:-20, fMidX:13, fMidY:-6.5, bMidX:-11, bMidY:-12.5, spineCurve:32, withers:16, withersX:27.5, neckCurve:9.5, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.64, rf3:0.697, rf4:2.36, rb2:0.54, rb3:0.82, rb4:0.66, rb5:2.236, bellyX:-17.71, bellyY:-4.03, bellyShade:51.5, bellyTilt:-7, bellyHf:0.82, bellyHr:0.55, spMx:2.17, spMy:-0.2, spTx:-20.57, spTy:-4.96, spEx:-79.61, spEy:0.49, spWnx:7.65, spWny:9.3, spWbx:7.16, spWby:1.81, spMwx:0, spMwy:0, spMtx:0, spMty:0, spTbx:0, spTby:0, spTtx:-39.46, spTty:11.11, spEtx:3.74, spEty:-8.57, spHnx:2.44, spHny:4.85, fn0x:0, fn0y:0, fn1x:-158.75, fn1y:-13.83, fn2x:-164.76, fn2y:-11.78, fn3x:-158.87, fn3y:0.87, ff0x:0, ff0y:0, ff1x:-142.55, ff1y:-13.83, ff2x:-153.9, ff2y:-11.07, ff3x:-140.48, ff3y:2.68, ff4x:-4.73, ff4y:1.18, bn1x:-161.62, bn1y:22.17, bn2x:21.67, bn2y:-35.49, bn3x:20.01, bn3y:72.49, bn4x:-172.22, bn4y:-0.77, bf1x:-175.77, bf1y:25.24, bf2x:15.12, bf2y:-34.26, bf3x:20.46, bf3y:0.16, bf4x:-188.65, bf4y:-3.76, fn4a:4, ff4a:-5.6, bn5a:60, bf5a:45, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:46.5, stp2p3x:2.5, stp2p4y:46, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:28.88, hs0p3y:32.4, hs0p3ix:15.329, hs0p3iy:-11.778, hs0p3ox:-15.329, hs0p3oy:11.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-30.88, hs0p5y:32.4, hs0p5ix:15.69, hs0p5iy:11.04, hs0p5ox:-15.69, hs0p5oy:-11.04, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.39, groundReach:9, hipSquare:0, shoulderSquare:0, catX:117.13, catY:3.27, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:-149.96, tail0y:136.03, tail1x:-129.97, tail1y:-4.57, tail2x:3.68, tail2y:-29.8, tail3x:7.25, tail3y:-70.17, chestR:1.34 },
-  lie: { headSize:1.24, headWidth:1, headX:1.22, headY:15.77, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:1.92, legLength:1.1, tailThick:1.31, tailLen:0.88, pawW:0.65, pawFront:1.45, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:15.5, withersX:4.5, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.64, rf3:0.507, rf4:0.802, rb2:0.54, rb3:0.82, rb4:0.48, rb5:0.76, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:-11.55, spMy:-26.7, spTx:-50.09, spTy:16.07, spEx:-37.76, spEy:-16.65, spWnx:0, spWny:0, spWbx:11.77, spWby:-18.89, spMwx:14.27, spMwy:0.75, spMtx:-9.27, spMty:4.25, spTbx:-5.3, spTby:-11.88, spTtx:-35.23, spTty:-35.39, spEtx:-130.08, spEty:-103.22, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-54.04, fn1y:-3.42, fn2x:-64.02, fn2y:-1.54, fn3x:-3.46, fn3y:29.52, ff0x:0, ff0y:0, ff1x:-8.92, ff1y:-3.42, ff2x:-19.34, ff2y:-6.63, ff3x:11.18, ff3y:9.5, ff4x:-4.73, ff4y:1.18, bn1x:-8.3, bn1y:7.5, bn2x:-15.08, bn2y:18.22, bn3x:-19.93, bn3y:-27.16, bn4x:34.03, bn4y:4, bf1x:1.7, bf1y:-2.5, bf2x:-7.17, bf2y:29.5, bf3x:-5.74, bf3y:-25.75, bf4x:63.73, bf4y:-11, fn4a:59.9, ff4a:-172.2, bn5a:-270, bf5a:5, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.23, groundReach:8, hipSquare:0.12, shoulderSquare:0, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-8.5, tail1y:17.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
-  stretch: { headSize:1.24, headWidth:1, headX:-21.12, headY:24.5, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:1.92, legLength:1.1, tailThick:1.31, tailLen:0.88, pawW:0.65, pawFront:1.45, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:26.523, withersX:-12.97, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.64, rf3:0.507, rf4:0.802, rb2:0.54, rb3:0.82, rb4:0.48, rb5:0.76, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:0.55, spMy:5.23, spTx:-6.11, spTy:3.18, spEx:-13.66, spEy:-84.88, spWnx:0, spWny:0, spWbx:4.45, spWby:6.19, spMwx:2.48, spMwy:7.56, spMtx:-1.92, spMty:-2.34, spTbx:14.56, spTby:-9.08, spTtx:0, spTty:0, spEtx:65.43, spEty:56.83, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-42.72, fn1y:26.03, fn2x:-43.06, fn2y:-4.55, fn3x:-28.94, fn3y:14.18, ff0x:0, ff0y:0, ff1x:-32.83, ff1y:24.07, ff2x:-6.28, ff2y:-5.28, ff3x:6.79, ff3y:3.51, ff4x:-4.73, ff4y:1.18, bn1x:-25.68, bn1y:14.96, bn2x:-12.81, bn2y:2.2, bn3x:-3.73, bn3y:-22.69, bn4x:-4.42, bn4y:-10.04, bf1x:1.7, bf1y:-2.5, bf2x:-27.07, bf2y:-3.66, bf3x:-2.06, bf3y:-26.41, bf4x:0.82, bf4y:-10.04, fn4a:22.4, ff4a:-172.2, bn5a:10, bf5a:10, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.23, groundReach:8, hipSquare:0.12, shoulderSquare:0, headRot:-12, catX:-53.88, catY:-2.46, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-8.5, tail1y:17.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
-  jump: { headSize:1.24, headWidth:1, headX:-14, headY:17.79, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:1.92, legLength:1.1, tailThick:1.31, tailLen:0.88, pawW:0.65, pawFront:1.45, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:14, withersX:8, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.64, rf3:0.612, rf4:0.992, rb2:0.54, rb3:0.82, rb4:0.58, rb5:0.94, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:2.35, spMy:-44.72, spTx:-36.94, spTy:-5.81, spEx:-31.47, spEy:-19.18, spWnx:0, spWny:0, spWbx:8.35, spWby:-13.87, spMwx:7.26, spMwy:31.42, spMtx:4.53, spMty:-7.78, spTbx:-3.2, spTby:-39.57, spTtx:7.84, spTty:6.95, spEtx:22.29, spEty:-51.5, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-65.84, fn1y:-2.14, fn2x:-70.69, fn2y:-22.92, fn3x:-56.47, fn3y:6.72, ff0x:0, ff0y:0, ff1x:-59.32, ff1y:-7.14, ff2x:-58.68, ff2y:-23.66, ff3x:-12.76, ff3y:1.05, ff4x:-4.73, ff4y:1.18, bn1x:-67.52, bn1y:23.12, bn2x:3.09, bn2y:-17.6, bn3x:12.62, bn3y:-15.66, bn4x:-29.67, bn4y:3.96, bf1x:-58.66, bf1y:14.1, bf2x:-12.91, bf2y:-15.26, bf3x:18.21, bf3y:-33.45, bf4x:-24.03, bf4y:-7.5, fn4a:22.4, ff4a:-172.2, bn5a:20, bf5a:5, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.23, groundReach:8, hipSquare:0.12, shoulderSquare:0, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-8.5, tail1y:17.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
-  front: { headSize:1.24, headWidth:1, headX:-40.12, headY:-5.15, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:0.76, legLength:1.1, tailThick:1.19, tailLen:0.88, pawW:1.8, pawFront:0.96, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:20, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:1, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:0, withersX:0, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:1.56, rf3:1.752, rf4:3, rb2:0.54, rb3:2.14, rb4:1.66, rb5:3, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:0, spMy:0, spTx:0, spTy:0, spEx:0, spEy:0, spWnx:0, spWny:0, spWbx:0, spWby:0, spMwx:0, spMwy:0, spMtx:0, spMty:0, spTbx:0, spTby:0, spTtx:0, spTty:0, spEtx:0, spEty:0, spHnx:0, spHny:0, fn0x:27.5, fn0y:5.28, fn1x:-19.36, fn1y:-15.85, fn2x:-10.17, fn2y:-25.2, fn3x:-14.7, fn3y:36.4, ff0x:-27.5, ff0y:5.28, ff1x:12.72, ff1y:-15.85, ff2x:3.07, ff2y:-24.95, ff3x:-5.94, ff3y:30.89, ff4x:-4.73, ff4y:1.18, bn1x:1.67, bn1y:11.5, bn2x:-62.46, bn2y:9.89, bn3x:10, bn3y:2.98, bn4x:12.83, bn4y:22.78, bf1x:-8.31, bf1y:11.5, bf2x:50.98, bf2y:15.14, bf3x:-15, bf3y:11.09, bf4x:-14.47, bf4y:25.18, fn4a:-170.8, ff4a:-255.5, bn5a:-50, bf5a:55, zbf:1, zff:3, zbn:2, zfn:4, zbelly:0.5, zhead:4.25, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0, groundReach:0, hipSquare:0.12, shoulderSquare:0, headFx:-3.32, fsMx:0, fsMy:-2.5, fNx:0, fNy:5, tail0x:0, tail0y:0, tail1x:-3.32, tail1y:7.3, tail2x:-26.07, tail2y:-14.48, tail3x:-17.65, tail3y:-33.85, chestR:1 },
-  spine: { headSize:1.24, headWidth:1, headX:-33.42, headY:-2.5, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:2.09, legLength:1.1, tailThick:1.31, tailLen:0.88, pawW:1.4, pawFront:1.45, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.9, shoulderX:6, shoulderY:2.5, hipSpread:2, hipX:9, hipY:-2.5, hipSize:0.4, fPawX:-6, fPawY:-13, bPawX:0, bPawY:-20, fMidX:13, fMidY:-6.5, bMidX:-11, bMidY:-12.5, spineCurve:14, withers:23.663, withersX:13.764, neckCurve:10, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.64, rf3:0.44, rf4:1.33, rb2:0.54, rb3:0.82, rb4:0.417, rb5:1.26, bellyX:-11.11, bellyY:10.96, bellyShade:51.5, bellyTilt:-7, bellyHf:0.82, bellyHr:0.55, spMx:-1.46, spMy:9.99, spTx:8.52, spTy:0.99, spEx:145.09, spEy:50.24, spWnx:-9.71, spWny:2.39, spWbx:14.91, spWby:7.25, spMwx:11.3, spMwy:-6.05, spMtx:0, spMty:0, spTbx:-2.39, spTby:6.31, spTtx:60.54, spTty:51.29, spEtx:107.64, spEty:-27.01, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-27.79, fn1y:20.64, fn2x:-49.08, fn2y:15.63, fn3x:-22.23, fn3y:-5.8, ff0x:0, ff0y:0, ff1x:3.55, ff1y:-7.86, ff2x:-19.92, ff2y:-14.7, ff3x:17.73, ff3y:-58.28, ff4x:-4.73, ff4y:1.18, bn1x:0.2, bn1y:29.69, bn2x:24.35, bn2y:-20.49, bn3x:-0.2, bn3y:42.71, bn4x:-44.59, bn4y:-7.99, bf1x:3.91, bf1y:-8.43, bf2x:26.51, bf2y:-30.18, bf3x:-8.9, bf3y:22.47, bf4x:2.8, bf4y:-36.21, fn4a:131.9, ff4a:-258.4, bn5a:20, bf5a:-15, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.25, zhead:2.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0, groundReach:0, hipSquare:0, shoulderSquare:0, headRot:-26, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-129.97, tail1y:-4.57, tail2x:-5.91, tail2y:-9.9, tail3x:14.3, tail3y:-77.52, chestR:1 },
+  lie: { headSize:1.24, headWidth:1, headX:1.22, headY:15.77, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:1.92, legLength:1.1, tailThick:1.31, tailLen:0.88, pawW:0.65, pawFront:1.45, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:15.5, withersX:4.5, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.64, rf3:0.507, rf4:0.802, rb2:0.54, rb3:0.82, rb4:0.48, rb5:0.76, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:-11.55, spMy:-26.7, spTx:-52.07, spTy:3.53, spEx:-17.76, spEy:-11.65, spWnx:0, spWny:0, spWbx:11.77, spWby:-18.89, spMwx:14.27, spMwy:0.75, spMtx:-9.27, spMty:4.25, spTbx:-5.3, spTby:-11.88, spTtx:-35.23, spTty:-35.39, spEtx:-130.08, spEty:-103.22, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-54.04, fn1y:-3.42, fn2x:-64.02, fn2y:-1.54, fn3x:-3.46, fn3y:29.52, ff0x:0, ff0y:0, ff1x:-8.92, ff1y:-3.42, ff2x:-19.34, ff2y:-6.63, ff3x:16.18, ff3y:4.5, ff4x:-4.73, ff4y:1.18, bn1x:-8.3, bn1y:7.5, bn2x:-3.18, bn2y:36.72, bn3x:-19.3, bn3y:-30, bn4x:39.03, bn4y:4, bf1x:-4.35, bf1y:2.58, bf2x:5.68, bf2y:49.91, bf3x:-14.3, bf3y:-20, bf4x:63.73, bf4y:-11, fn4a:59.9, ff4a:-183, bn5a:-350, bf5a:5, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.23, groundReach:8, hipSquare:0.12, shoulderSquare:0, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-8.5, tail1y:17.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
+  stretch: { headSize:1.24, headWidth:1, headX:-21.12, headY:24.5, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:1.92, legLength:1.1, tailThick:1.31, tailLen:0.88, pawW:0.65, pawFront:1.45, bodyW:1.25, bodyH:0.93, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:21.752, withersX:-28.044, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.64, rf3:0.507, rf4:0.802, rb2:0.54, rb3:0.82, rb4:0.48, rb5:0.76, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:10.19, spMy:19.54, spTx:9.47, spTy:-16.08, spEx:-13.66, spEy:-84.88, spWnx:0, spWny:0, spWbx:4.45, spWby:6.19, spMwx:2.48, spMwy:7.56, spMtx:-5.37, spMty:-36.91, spTbx:8.4, spTby:-3.45, spTtx:-20.68, spTty:-5.16, spEtx:45.2, spEty:43.5, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-27.72, fn1y:31.03, fn2x:-23.06, fn2y:-4.55, fn3x:-28.94, fn3y:14.18, ff0x:0, ff0y:0, ff1x:-17.83, ff1y:29.07, ff2x:-6.28, ff2y:-5.28, ff3x:6.79, ff3y:3.51, ff4x:-4.73, ff4y:1.18, bn1x:-21.05, bn1y:-0.51, bn2x:-24.44, bn2y:5.72, bn3x:-0.39, bn3y:-30.45, bn4x:-4.42, bn4y:-10.04, bf1x:-24.1, bf1y:1.5, bf2x:-38.16, bf2y:6.8, bf3x:-13.9, bf3y:-27.61, bf4x:0.82, bf4y:-10.04, fn4a:22.4, ff4a:-172.2, bn5a:10, bf5a:10, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.23, groundReach:8, hipSquare:0.12, shoulderSquare:0, headRot:-12, catX:-53.88, catY:-2.46, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-8.5, tail1y:17.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
+  jump: { headSize:1.24, headWidth:1, headX:-14, headY:17.79, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:1.92, legLength:1.1, tailThick:1.31, tailLen:0.88, pawW:0.65, pawFront:1.45, bodyW:1.25, bodyH:0.92, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:14, withersX:8, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.64, rf3:0.612, rf4:0.992, rb2:0.54, rb3:0.82, rb4:0.58, rb5:0.94, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:2.35, spMy:-44.72, spTx:-36.94, spTy:-5.81, spEx:-31.47, spEy:-19.18, spWnx:0, spWny:0, spWbx:8.35, spWby:-13.87, spMwx:7.26, spMwy:31.42, spMtx:4.53, spMty:-7.78, spTbx:-3.2, spTby:-39.57, spTtx:7.84, spTty:6.95, spEtx:22.29, spEty:-51.5, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-65.84, fn1y:-2.14, fn2x:-70.69, fn2y:-22.92, fn3x:-56.47, fn3y:6.72, ff0x:0, ff0y:0, ff1x:-59.32, ff1y:-7.14, ff2x:-58.68, ff2y:-23.66, ff3x:-12.76, ff3y:1.05, ff4x:-4.73, ff4y:1.18, bn1x:-67.52, bn1y:23.12, bn2x:3.09, bn2y:-17.6, bn3x:12.62, bn3y:-15.66, bn4x:-29.67, bn4y:3.96, bf1x:-58.66, bf1y:14.1, bf2x:-12.91, bf2y:-15.26, bf3x:18.21, bf3y:-33.45, bf4x:-24.03, bf4y:-7.5, fn4a:22.4, ff4a:-172.2, bn5a:20, bf5a:5, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.23, groundReach:8, hipSquare:0.12, shoulderSquare:0, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-8.5, tail1y:17.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
+  front: { headSize:1.24, headWidth:1, headX:-40.12, headY:-10.15, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:0.76, legLength:1.1, tailThick:1.19, tailLen:0.88, pawW:1.8, pawFront:0.96, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:20, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:1, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:0, withersX:0, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:1.56, rf3:1.752, rf4:3, rb2:0.54, rb3:2.14, rb4:1.66, rb5:3, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:0, spMy:0, spTx:0, spTy:0, spEx:0, spEy:0, spWnx:0, spWny:0, spWbx:0, spWby:0, spMwx:0, spMwy:0, spMtx:0, spMty:0, spTbx:0, spTby:0, spTtx:0, spTty:0, spEtx:0, spEty:0, spHnx:0, spHny:0, fn0x:17.5, fn0y:10.28, fn1x:-19.36, fn1y:-15.85, fn2x:-3.34, fn2y:-28.19, fn3x:-14.7, fn3y:36.4, ff0x:-17.5, ff0y:10.28, ff1x:2.72, ff1y:-15.85, ff2x:4.83, ff2y:-27.74, ff3x:-10.94, ff3y:30.98, ff4x:-4.73, ff4y:1.18, bn1x:1.67, bn1y:11.5, bn2x:-62.46, bn2y:9.89, bn3x:10, bn3y:2.98, bn4x:12.83, bn4y:22.87, bf1x:-8.31, bf1y:11.5, bf2x:81.66, bf2y:-11.5, bf3x:-5, bf3y:11.09, bf4x:-24.47, bf4y:35.27, fn4a:-170.8, ff4a:-255.5, bn5a:-50, bf5a:55, zbf:1, zff:3, zbn:2, zfn:4, zbelly:0.5, zhead:4.25, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0, groundReach:0, hipSquare:0.12, shoulderSquare:0, headFx:-3.32, fsMx:0, fsMy:-2.5, fNx:-2.5, fNy:12.5, tail0x:0, tail0y:0, tail1x:-3.32, tail1y:7.3, tail2x:-26.07, tail2y:-14.48, tail3x:-17.65, tail3y:-33.85, chestR:1 },
+  spine: { headSize:1.24, headWidth:1, headX:-33.42, headY:-2.5, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.66, toeR:0.8, legThick:2.09, legLength:1.1, tailThick:1.31, tailLen:0.88, pawW:1.4, pawFront:1.45, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.9, shoulderX:6, shoulderY:2.5, hipSpread:2, hipX:9, hipY:-2.5, hipSize:0.4, fPawX:-6, fPawY:-13, bPawX:0, bPawY:-20, fMidX:13, fMidY:-6.5, bMidX:-11, bMidY:-12.5, spineCurve:14, withers:21.139, withersX:-9.554, neckCurve:10, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.64, rf3:0.44, rf4:1.33, rb2:0.54, rb3:0.82, rb4:0.417, rb5:1.26, bellyX:-11.11, bellyY:10.96, bellyShade:51.5, bellyTilt:-7, bellyHf:0.82, bellyHr:0.55, spMx:-1.46, spMy:9.99, spTx:8.52, spTy:0.99, spEx:145.09, spEy:50.24, spWnx:-9.71, spWny:2.39, spWbx:14.91, spWby:7.25, spMwx:11.3, spMwy:-6.05, spMtx:0, spMty:0, spTbx:-2.39, spTby:6.31, spTtx:60.54, spTty:51.29, spEtx:107.64, spEty:-27.01, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-27.79, fn1y:20.64, fn2x:-49.08, fn2y:15.63, fn3x:-22.23, fn3y:-5.8, ff0x:0, ff0y:0, ff1x:-6.45, ff1y:-12.86, ff2x:-24.92, ff2y:-29.7, ff3x:12.73, ff3y:-58.28, ff4x:-4.73, ff4y:1.18, bn1x:0.2, bn1y:29.69, bn2x:9.18, bn2y:-9.21, bn3x:-15.03, bn3y:22.9, bn4x:-29.59, bn4y:-12.99, bf1x:3.91, bf1y:-8.43, bf2x:16.33, bf2y:-13.28, bf3x:-9.68, bf3y:22.15, bf4x:2.8, bf4y:-56.21, fn4a:170.9, ff4a:-251.7, bn5a:20, bf5a:-15, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.25, zhead:2.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp0p0y:35.145, stp0p0x:34.462, stp0p1y:50.514, stp0p1x:11.3, stp0p2y:51, stp0p2x:4.838, stp0p3y:7.583, stp0p3x:-44.7, stp0p4y:-2.767, stp0p4x:-9, stp0p5y:-6.917, stp0p5x:4.7, stp0p6y:44.114, stp0p6x:-19.681, stp0p7y:5.614, stp0p7x:20.831, stp2p0y:36, stp2p0x:-24, stp2p1y:34.5, stp2p1x:39, stp2p2y:45, stp2p2x:14, stp2p3y:48, stp2p3x:5.5, stp2p4y:48, stp2p4x:-6.5, stp2p5y:37, stp2p5x:-8, stp3p0y:-11, stp3p0x:-14.5, stp3p1y:-1.5, stp3p1x:5, stp3p2y:-7, stp3p2x:12, stp3p3y:-7.5, stp3p3x:13, stp3p4y:-5.5, stp3p4x:8, stp3p5y:4, stp3p5x:4, stp4p0y:-12, stp4p0x:-12, stp4p1y:-7, stp4p1x:-6, stp4p2y:-14.5, stp4p2x:11, stp4p3y:-1.5, stp4p3x:-13, stp4p4y:-13, stp4p4x:-17.5, stp4p5y:-12.5, stp4p5x:-11, stp0y:-10, stp0x:-1.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.13, hs0p0x:0.5, hs0p0y:-39.98, hs0p0ix:-19.5, hs0p0iy:-0.5, hs0p0ox:19.5, hs0p0oy:0.5, hs0p1x:25.74, hs0p1y:-31.11, hs0p1ix:-4.299, hs0p1iy:-3.431, hs0p1ox:4.299, hs0p1oy:3.431, hs0p2x:46.36, hs0p2y:-0.86, hs0p2ix:-0.973, hs0p2iy:-10.567, hs0p2ox:0.973, hs0p2oy:10.567, hs0p3x:34.88, hs0p3y:28.9, hs0p3ix:8.829, hs0p3iy:-9.778, hs0p3ox:-8.829, hs0p3oy:9.778, hs0p4x:0.813, hs0p4y:43.905, hs0p4ix:16.317, hs0p4iy:-1.386, hs0p4ox:-16.317, hs0p4oy:1.386, hs0p5x:-35.38, hs0p5y:29.4, hs0p5ix:8.69, hs0p5iy:9.54, hs0p5ox:-8.69, hs0p5oy:-9.54, hs0p6x:-47.36, hs0p6y:-1.36, hs0p6ix:-1.513, hs0p6iy:10.416, hs0p6ox:1.513, hs0p6oy:-10.416, hs0p7x:-27.24, hs0p7y:-31.11, hs0p7ix:-3.455, hs0p7iy:2.225, hs0p7ox:3.455, hs0p7oy:-2.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:13.32, hs1p3y:42.96, hs1p3ix:10.8, hs1p3iy:-7.68, hs1p3ox:-10.8, hs1p3oy:7.68, hs1p4x:-13.32, hs1p4y:42.46, hs1p4ix:6.3, hs1p4iy:7.18, hs1p4ox:-6.3, hs1p4oy:-7.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0, groundReach:0, hipSquare:0, shoulderSquare:0, headRot:-26, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-129.97, tail1y:-4.57, tail2x:-5.91, tail2y:-9.9, tail3x:14.3, tail3y:-77.52, chestR:1 },
 };
 for (const g in SHAPE_PRESET) headBottomSave(dropOldStain(SHAPE_PRESET[g]));
 for (const g in STAIN_START) SHAPE_PRESET[g] = { ...stainVals(STAIN_START[g]), ...SHAPE_PRESET[g] };   // (a tab open from before the Bézier stain saves without them)
@@ -2555,7 +2572,35 @@ let stateEdit = null, stateTr = null;   // the transition state being edited (a 
 let stateSel = null, playGhost = null, ghostVis = true, snapGhost = [], ghostOn = [];   // the state picked there (its index); ghosts (see drawGhosts)
 // opened from tools/edit_server.py: each change is also written into cat-stretch.html (and index.html)
 let toProject = false, projTimer;
-function projState(text, title, err){ const el = $('projState'); el.hidden = false; el.textContent = text; el.title = title; el.classList.toggle('err', !!err); }
+function projState(text, title, err){ savedNote('cat', err ? 'err' : text === 'Saving…' ? 'busy' : '', title); }
+// the note in the corner: one for both pages. Each says how its own saving goes ('busy', 'err' or '' for saved); the worst of them shows
+const SAVED = {};
+function savedNote(who, state, title){
+  SAVED[who] = { state, title }; const L = Object.values(SAVED), s = ['err', 'busy', ''].find(k => L.some(q => q.state === k)), el = $('saved');
+  el.className = s; el.textContent = { err:'Not saved', busy:'Saving…', '':'Saved' }[s]; el.title = (L.find(q => q.state === s) || {}).title || '';
+}
+/* Cat | Fur: the fur page (fur/index.html) in a frame over this page, at the same address (#fur: still there after a reload). It is made the first
+   time it is opened and kept; its own cat takes the project's files as it loads, so it is loaded again when this page has saved since.
+   While it is open this cat stands still under it (see frame); the fur's values reach it as they are set (gav-fur) */
+const PAGES = { open:false, el:null, at:0 };
+async function pageShow(fur){
+  PAGES.open = fur; document.documentElement.classList.toggle('furOpen', fur);
+  for (const b of $('pages').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.dataset.page === 'fur') === fur);
+  history.replaceState(null, '', location.pathname + location.search + (fur ? '#fur' : ''));
+  if (!fur){ furWake(); return; }
+  while (SAVED.cat && SAVED.cat.state === 'busy') await new Promise(r => setTimeout(r, 60));   // (what was changed here just now: written first)
+  if (!PAGES.open) return;
+  const at = S.savedAt || 0;
+  if (!PAGES.el){ PAGES.el = document.createElement('iframe'); PAGES.el.id = 'furPage'; PAGES.el.title = 'Fur'; PAGES.el.src = 'fur/'; document.body.appendChild(PAGES.el); }
+  else if (at !== PAGES.at) PAGES.el.contentWindow.location.reload();
+  PAGES.at = at;
+}
+function pagesStart(){
+  if (WALL) return;
+  $('pages').hidden = false; savedNote('cat', '', 'Every change is written into the project');
+  $('pages').onclick = e => { const b = e.target.closest('button'); if (b && (b.dataset.page === 'fur') !== PAGES.open) pageShow(b.dataset.page === 'fur'); };
+  if (location.hash === '#fur') pageShow(true);
+}
 function saveToProject(){
   clearTimeout(projTimer); projState('Saving…', 'Writing your changes into cat-stretch.html');
   projTimer = setTimeout(() => fetch('__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(S) })
@@ -2567,7 +2612,7 @@ if (location.protocol.startsWith('http')) fetch('__edit', { cache:'no-store' }).
   // the source is what gets saved, so start from it rather than from what this browser kept
   S = { ...DEFAULTS, shapes: freshShapes(), states: structuredClone(DEFAULTS.states || {}) }; syncInputs(); syncShapeInputs(); applyColors(); layout(); setLook('round', Infinity); edSelect(edId);
   if (FURPAGE) return;   // (the fur page's cat: the project's, never saved)
-  toProject = true; projState('Edit mode', 'Every change is written into cat-stretch.html'); undoReset();
+  toProject = true; pagesStart(); undoReset();
 }).catch(() => {});
 
 /* ---------- math ---------- */
@@ -3481,7 +3526,9 @@ function jumpPaws(p, J){
       p.legs[l][2] = [w[0] + (tg[0] - w[0]) * J.ws, w[1] + (tg[1] - w[1]) * J.ws];
     }
   }
-  const t0 = p.tail[0]; p.tail = p.tail.map(q => rotAbout(q, t0, J.ap * 0.6)); if (p.tailIn) p.tailIn = rotAbout(p.tailIn, t0, J.ap * 0.6);
+  const t0 = p.tail[0]; p.tail = p.tail.map(q => rotAbout(q, t0, J.ap * 0.6));
+  // (not where it starts inside the body, tailIn: that is taken from the spine, already tilted with it. Turned again it came out behind the
+  // rump, a pale stub with a flat end standing up beside the back, 2026-12-15)
 }
 // front legs while jumping: straight along the reach direction, blended with the pose's spot (the floor spot
 // when planted). The reach points along the path: up-forward a little under the spine while rising, steeply down
@@ -5626,12 +5673,20 @@ function buildCoat(){
   // (wide: the paw runs on from 4 to the toe, and facing you across (PAW_SHAPE); clipped to the lower leg and paw anyway)
   for (const k of ['ff', 'fn']) buildBand($('ptLow-' + k), 220, COAT.ramp);
   for (const k of ['bf', 'bn']) buildBand($('ptLow-' + k), 220, COAT.ramp);
-  buildBand($('ptTail'), 40, COAT.ramp);
+  // the tail's: the same fade from pale to dark as a band's, but along its curve: strokes from its root, each a little shorter and paler, laid over
+  // the one before (as one straight band, a tail curled round went dark in the wrong places and ended in a hard cut, 2026-12-15)
+  { const G = $('ptTail'); G.replaceChildren();
+    // (its colour each 1/100 of the way, from 1.2 ramps past its middle to as far before it; a step wherever it has changed by as much as the others, the last the pale itself)
+    const at = i => 1.2 - i * 0.024, col = Array.from({ length: 101 }, (_, i) => { const t = 1 / (1 + Math.exp(-5.1 * at(i))); return i === 100 ? COAT.pale : mixHex(COAT.pale, stainColor(t), stainAlpha(t)); });
+    const rgb = c => [1, 3, 5].map(j => parseInt(c.substr(j, 2), 16)), far = [0]; for (let i = 1; i < 101; i++){ const a = rgb(col[i - 1]), b = rgb(col[i]); far.push(far[i - 1] + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }
+    for (let k = 1; k <= TAIL_BAND; k++){ const i = k === TAIL_BAND ? 100 : far.findIndex(v => v >= far[100] * k / TAIL_BAND), j = far.findIndex(v => v >= far[100] * (k - 0.5) / TAIL_BAND);
+      svgEl('path', { fill:'none', 'stroke-linejoin':'round', stroke: col[i] }, G).at = COAT.ramp * at(j); } }
   buildMask($('ptFace'));
 }
 // a band's frame: origin O on the part's axis, a the unit direction from pale to point; far: how far the
 // point colour carries on past O; wide: how much it is stretched across
 // (long: how much of its length along the axis its ramp keeps)
+const TAIL_BAND = 26;   // (the tail's fade from pale to dark: in so many steps)
 function putBand(g, O, a, far, wide = 1, long = 1){
   g.setAttribute('transform', `matrix(${(a[1] * wide).toFixed(4)} ${(-a[0] * wide).toFixed(4)} ${(a[0] * long).toFixed(4)} ${(a[1] * long).toFixed(4)} ${O[0].toFixed(2)} ${O[1].toFixed(2)})`);
   if (far != null) g.fill.setAttribute('height', (g.ramp + far / long).toFixed(1));
@@ -5656,9 +5711,6 @@ function backSockAt(p, k, s = furCatValue('backSock', 0)){
   const u = [(P[0] - Q[0]) / dist(P, Q), (P[1] - Q[1]) / dist(P, Q)];
   return { O, u, far: Math.max(dist(O, ball), dist(O, toe)) + 60 };
 }
-function drawCoat(p, tailC, tailR){
-  if (S.coat !== 'siamese') return;
-  const r = COAT.ramp, sh = p.shape;
 // where a front leg's sock starts: O on its lower leg, the way down it (u), how far past O it must reach, and how much of its ramp's length it
 // keeps (long). The drawing's and the rim fur's hairs alike
 function frontSockAt(p, k){
@@ -5671,6 +5723,9 @@ function frontSockAt(p, k){
   const r3 = foldR(p, k), long = clamp((l - r3) / (1.1 * r), 0.35, 1), from = Math.max(at * l, r3 + 0.6 * r * long);
   return { O: [K[0] + u[0] * from, K[1] + u[1] * from], u, far: Math.max(l - from, 0) + 60, long };
 }
+function drawCoat(p, tailC, tailR){
+  if (S.coat !== 'siamese') return;
+  const r = COAT.ramp, sh = p.shape;
   // front legs: dark on the lower part of the lower leg and the paw; the upper leg (in the soft merge) stays pale
   for (const k of ['ff', 'fn']){ const B = frontSockAt(p, k); putBand($('ptLow-' + k), B.O, B.u, B.far, 1, B.long); }
   // back legs: dark from as high as Back leg socks (the fur page) says down to the toe; none at 0
@@ -5679,13 +5734,11 @@ function frontSockAt(p, k){
   // tail: point all along, painted pale from the root to the ramp (following its curve)
   const L = [0];
   for (let i = 1; i < tailC.length; i++) L.push(L[i-1] + dist(tailC[i], tailC[i-1]));
-  const s = L[L.length - 1] * COAT.tailAt, T = along(tailC, L, s), E = along(tailC, L, s + r + 1);
-  const paleD = 'M' + [...tailC.slice(0, E.i), E.q].map(fmt).join('L');
-  const [c0, c1] = tailC, l0 = dist(c0, c1) || 1, pre = [c0[0] - (c1[0] - c0[0]) / l0 * tailR * 2, c0[1] - (c1[1] - c0[1]) / l0 * tailR * 2];
-  $('ptTailPale').setAttribute('d', paleD);
-  $('tailTopCut').setAttribute('d', 'M' + fmt(pre) + 'L' + paleD.slice(1));   // from a little before the root (its flat end)
-  for (const e of [$('ptTailPale'), $('tailTopCut')]) e.setAttribute('stroke-width', (tailR * 4).toFixed(1));
-  putBand($('ptTail'), T.q, T.u, r + 4 + tailR * 4);   // (past where the tail's pale stroke ends, round any bend)
+  const s = L[L.length - 1] * COAT.tailAt, [c0, c1] = tailC, l0 = dist(c0, c1) || 1;
+  const pre = 'M' + fmt([c0[0] - (c1[0] - c0[0]) / l0 * tailR * 2, c0[1] - (c1[1] - c0[1]) / l0 * tailR * 2]);   // (from a little before the root: its flat end showed as a dark line on the body)
+  const upTo = v => { if (v <= 0) return ''; const E = along(tailC, L, v); return pre + 'L' + [...tailC.slice(0, E.i), E.q].map(fmt).join('L'); }, w = (tailR * 2 + 3).toFixed(1);   // (no wider than the tail: where it curls back over itself the pale lay on its dark)
+  const tailDark = [...$('ptTail').children]; for (const e of tailDark){ e.setAttribute('d', upTo(s + e.at)); e.setAttribute('stroke-width', w); }
+  $('tailTopCut').setAttribute('d', tailDark.length ? tailDark[0].getAttribute('d') : ''); $('tailTopCut').setAttribute('stroke-width', w);
   // face: the stain and the nose follow the middle of the face (between the eyes) as the head turns
   const turn = faceTurn(p);   // turning round: mirrored once past front on
   $('ptFace').setAttribute('transform', `translate(${faceX(p).toFixed(2)} 0)${turn < 0 ? ' scale(-1 1)' : ''}`);
@@ -5729,7 +5782,6 @@ function coatColors(){
   for (const e of [els.tail, els.tailFront]) e.setAttribute('fill', point);
   document.querySelectorAll('.pupil, .slit').forEach(e => e.setAttribute('fill', LASH));   // black, like the stroke
   whiskPaint(mixHex(COAT.point, PAD_LIGHT.color, WHISK.cheek), mixHex(COAT.pale, '#ffffff', WHISK.bright), WHISK.near, WHISK.far);   // the nose cheek's colour, clear → solid → the body's colour, brightened → half clear
-  $('ptTailPale').setAttribute('stroke', pale);
   for (const k in toeEls) toeEls[k].setAttribute('stroke', k[0] === 'f' ? mixHex(point, pale, TOES.on) : mixHex(pale, point, TOES.on));   // (the front paws are dark, the back ones pale)
   for (const e of ['L', 'R']){ const st = $('earGlow' + e).children; [S.coatEarBottom, S.coatEarTop, point].forEach((c, i) => st[i].setAttribute('stop-color', c)); $('ptInner' + e).setAttribute('fill', `url(#earGlow${e})`); }
   try { if (BODY_FUR.ready) earGlowShow(); } catch (e) {}   // (the fur page's inner ear colours over the coat's; at the start the fur isn't there yet)
@@ -5860,23 +5912,30 @@ function furHairs(Q, part, F, amt, dark, p, headM, polys){
    changes with each emotion are left out for now) colouring the hairs. It lies over the ears where the head is painted
    again, and the head's own fill, its outline fur and the stain step aside. Made again once the outline, the face or the
    colours have stopped changing for HEAD_FUR.wait ms. Opened from a file (fur.js can't load there), the head stays as it was. */
-const HEAD_FUR = { wait:250, fur:null, box:null, img:null, probe:null, ready:false, want:'', job:null, t:null, busy:false, again:null, url:'', side:0, cache:new Map() };
+const HEAD_FUR = { wait:250, fur:null, box:null, img:null, probe:null, ready:false, want:'', job:null, t:null, busy:false, again:null, url:'', side:0, later:null, ahead:false, cache:new Map() };
 // each head picture made is kept (its outline, stain, face place and turn, coat, colours and size on screen), so a face Gav comes back to
-// shows at once instead of being made again (a ~300 ms pause on the page each time); dropped when the head's fur values or light change
+// shows at once instead of being made again (a ~300 ms pause on the page each time; those he rests in are made ahead, see headFurAhead); dropped when the head's fur values or light change
 const HEAD_CACHE = 16;
-function headFurSide(){ const r = $('skull').getBoundingClientRect(), M = HEAD_FUR.fur.get().margin; return Math.round(clamp(Math.max(r.width, r.height) * 780 / (780 - 2 * M), 120, 1600) / 20) * 20; }
+// how many pixels a head outline d needs on screen (from its own box and scale, not its box on screen: a tilted head's is larger, so the
+// same face was made again at each tilt); grow: its head size over the one shown now
+function headFurSide(d, grow = 1){
+  const H = HEAD_FUR, M = H.fur.get().margin, m = $('skull').getScreenCTM(); H.probe.setAttribute('d', d); const b = H.probe.getBBox();
+  return Math.round(clamp(grow * Math.max(b.width * Math.hypot(m.a, m.b), b.height * Math.hypot(m.c, m.d)) * 780 / (780 - 2 * M), 120, 1600) / 20) * 20;
+}
+// a picture made before, if it is near enough the size needed
+function headFurHit(key, side){ const e = HEAD_FUR.cache.get(key); return e && side <= e.side * 1.1 && side >= e.side * 0.6 ? e : null; }
 function headFurShow(e){
   const H = HEAD_FUR;
   for (const [k, v] of [['x', e.x], ['y', e.y], ['width', e.w], ['height', e.h]]) H.img.setAttribute(k, v.toFixed(3));
   H.img.setAttribute('href', e.u);
   if (H.url && H.url !== e.u && ![...H.cache.values()].some(c => c.u === H.url)) URL.revokeObjectURL(H.url);
-  H.url = e.u; H.ready = true; furApply();   // the fur is the head now (its stains in the fur's colours), unless Fur is ticked off
+  H.url = e.u; H.shown = e; H.ready = true; furApply();   // the fur is the head now (its stains in the fur's colours), unless Fur is ticked off
 }
 function headFurKeep(key, e){
   const C = HEAD_FUR.cache; C.delete(key); C.set(key, e);
   while (C.size > HEAD_CACHE){ const [k, old] = C.entries().next().value; C.delete(k); if (old.u !== HEAD_FUR.url) URL.revokeObjectURL(old.u); }
 }
-function headFurForget(){ const H = HEAD_FUR; for (const e of H.cache.values()) if (e.u !== H.url) URL.revokeObjectURL(e.u); H.cache.clear(); }
+function headFurForget(){ const H = HEAD_FUR; H.colours?.clear(); for (const e of H.cache.values()) if (e.u !== H.url) URL.revokeObjectURL(e.u); H.cache.clear(); }
 const nextFrames = n => new Promise(res => { const f = () => --n > 0 ? requestAnimationFrame(f) : res(); requestAnimationFrame(f); });
 // each coat has its own values (headSiamese, headBlack); one missing takes the other's
 const headFurPart = () => S.coat === 'siamese' ? 'headSiamese' : 'headBlack';
@@ -5917,19 +5976,42 @@ headFurStart();
 function headFur(p){
   const H = HEAD_FUR; if (!H.fur) return;
   { const A = H.img.getCTM(), B = $('catBody').getCTM();   // the floor in the head picture's own units (it turns with the head): it is cut there
-    if (A && B){ const m = A.inverse().multiply(B), y = FLOOR_Y - (p.shape.catY || 0), pts = [[-1e4, -1e4], [1e4, -1e4], [1e4, y], [-1e4, y]].map(([x, v]) => { const q = new DOMPoint(x, v).matrixTransform(m); return q.x.toFixed(2) + ',' + q.y.toFixed(2); }).join(' ');
+    if (A && B){ const m = A.inverse().multiply(B), y = p.ground.floor - (p.shape.catY || 0), pts = [[-1e4, -1e4], [1e4, -1e4], [1e4, y], [-1e4, y]].map(([x, v]) => { const q = new DOMPoint(x, v).matrixTransform(m); return q.x.toFixed(2) + ',' + q.y.toFixed(2); }).join(' ');
       if (pts !== H.floor.getAttribute('points')) H.floor.setAttribute('points', pts); } }
+  const job = headFace(p, $('skull').getAttribute('d'));
+  if (job.key === H.want) return;
+  H.want = job.key; clearTimeout(H.t); clearTimeout(H.later);
+  job.side = headFurSide(job.d); job.unit = headFurUnit();
+  const hit = headFurHit(job.key, job.side);
+  if (hit){ headFurKeep(job.key, hit); H.job = null; H.again = null; headFurShow(hit); return; }   // (made before: shown at once)
+  H.job = job; H.t = setTimeout(() => headFurBuild(job), H.ready ? H.wait : 0);
+}
+// what the head picture of pose p is made of (d: its outline), and its key: all that changes it
+function headFace(p, d){
   const jaw = jawAt(p.shape, mouthOpenAt(p));   // (the open mouth: the chin and its stain down, as on the drawing)
-  const sia = S.coat === 'siamese', turn = faceTurn(p), fx = faceX(p), d = $('skull').getAttribute('d'), stain = sia ? faceStainD(p.shape, Math.abs(turn), jaw) : '';
+  const sia = S.coat === 'siamese', turn = faceTurn(p), fx = faceX(p), stain = sia ? faceStainD(p.shape, Math.abs(turn), jaw) : '';
   const cheeks = sia ? cheekD(p.shape, Math.abs(turn)) : [], third = sia ? stainPartD(STAIN_RECT.i, p.shape, Math.abs(turn), jaw) : '';
   const main = sia ? stainPartD(0, p.shape, Math.abs(turn), jaw) : '';
-  const want = [d, stain, ...cheeks, third, fx.toFixed(1), turn < 0, S.coat, sia ? coatKey + S.stainBlur + [S.cheekFrom, S.cheekMid, S.cheekTo, S.cheekBlur, S.mainFrom, S.mainMid, S.mainTo, S.mainMix, S.thirdFrom, S.thirdMid, S.thirdTo, S.thirdBlur, ...GRADS.map(G => S[G.key])] : S.catColor].join('|');
-  if (want === H.want) return;
-  H.want = want; clearTimeout(H.t);
-  const key = want + '|' + headFurSide(), hit = H.cache.get(key);
-  if (hit){ headFurKeep(key, hit); H.job = null; H.again = null; headFurShow(hit); return; }   // (made before: shown at once)
-  const job = H.job = { d, sia, stain, cheeks, main, third, fx, turn, key };
-  H.t = setTimeout(() => headFurBuild(job), H.ready ? H.wait : 0);
+  const key = [d, stain, ...cheeks, third, fx.toFixed(1), turn < 0, p.shape.headSize.toFixed(2), RIM_FUR.ready ? RIM_FUR.valsKey : '', S.coat, sia ? coatKey + S.stainBlur + [S.cheekFrom, S.cheekMid, S.cheekTo, S.cheekBlur, S.mainFrom, S.mainMid, S.mainTo, S.mainMix, S.thirdFrom, S.thirdMid, S.thirdTo, S.thirdBlur, ...GRADS.map(G => S[G.key])] : S.catColor].join('|');
+  return { d, sia, stain, cheeks, main, third, fx, turn, key, look: RIM_FUR.ready ? key.replace(RIM_FUR.valsKey, '') : key };
+}
+// the faces Gav rests in, each position's own, made ahead: at the start right after the first, later (new values, another coat or shape)
+// once he has rested a while, one at a time. Made when a move first came to one, each stopped the page for ~200 ms in mid-move
+const HEAD_REST = ['stand', 'sit', 'lie', 'sitFront', 'stretch', 'spine', 'jumpReady', 'standSpun'];   // (standSpun: turned round, as he sets off walking the other way)
+function headFurAhead(){
+  const H = HEAD_FUR; clearTimeout(H.later);
+  if (FURPAGE) return;   // (its cat is held in one pose)
+  H.later = setTimeout(async () => {
+    if (H.busy || H.job || (H.ahead && plan.kind !== 'idle') || PAGES.open || document.hidden || !lastShown) return headFurAhead();
+    const now = lastShown.shape.headSize;
+    for (const name of HEAD_REST){
+      const { P, T } = stateMoment([name]), q = poseAt(P, T), p = /Spun$/.test(name) ? spinPose(q) : q, job = headFace(p, headD(p.shape, +(HEAD.follow * faceX(p)).toFixed(1), jawAt(p.shape, mouthOpenAt(p)))), k = p.shape.headSize / now;
+      job.side = headFurSide(job.d, k); job.unit = headFurUnit() * k;
+      if (headFurHit(job.key, job.side)) continue;
+      await headFurBuild(job); return headFurAhead();
+    }
+    H.ahead = true;   // (all made)
+  }, H.ahead ? 1500 : 60);
 }
 // the chin's fur shorter (a kitten's chin is close furred, like its paws: the user, 2026-11-22): a soft oval round the bottom of the head
 // (the chin, wherever the open mouth has taken it), white in its middle, for fur.js's data-fur-short. CHIN_FUR: its half width and height
@@ -5940,23 +6022,46 @@ function chinShort(d, fx){
   return `<g data-fur-short=""><defs><radialGradient id="chinShortG">${[0, 0.25, 0.5, 0.75, 1].map(t => `<stop offset="${t}" stop-color="#fff" stop-opacity="${(CHIN_FUR.k * (1 - t * t * (3 - 2 * t))).toFixed(3)}"/>`).join('')}</radialGradient></defs>` +
     `<ellipse cx="${(b.x + b.width / 2).toFixed(2)}" cy="${cy.toFixed(2)}" rx="${CHIN_FUR.rx}" ry="${CHIN_FUR.ry}" fill="url(#chinShortG)"/></g>`;
 }
+// the head's picture in the rim fur's hairs (paintHead in fur/rim-fur.js), so head and body are one fur: painted a few milliseconds at a time
+const HEAD_SHORT = 0.7;   // the chin's hair this much shorter than the top of the head's, the cheeks' half that
+const HEAD_FROM = [0, -2];   // where its fur starts: between the eyes (head units from the middle of the face)
+async function headRimPaint(job, svg){   // (svg: the head as fur.js takes it)
+  const H = HEAD_FUR, { d, sia, fx } = job, o = RIM_FUR.vals, M = H.fur.get().margin, dpr = Math.min(2, window.devicePixelRatio || 1);
+  H.probe.setAttribute('d', d); const b = H.probe.getBBox(), k = job.side * (780 - 2 * M) / 780 / Math.max(b.width, b.height) * dpr, unit = FUR_UNIT / job.unit, pad = (o.len * 1.4 + 3) * unit;
+  const x = b.x - pad, y = b.y - pad, w = b.width + 2 * pad, h = b.height + 2 * pad, W = Math.ceil(w * k), Hh = Math.ceil(h * k);
+  // its colours: fur.js's own soft base of the head (its markings as soft as ever, its light from above), as the Head was tuned: kept, as only the hairs
+  // change with the Fur sliders. Painted from the markings alone, the head lost its light and looked flat
+  const C = H.colours ||= new Map(); let base = C.get(job.look);
+  if (!base){ await H.fur.setShape(svg); const q = H.box.querySelector('canvas'), cv = document.createElement('canvas'), s = Math.min((780 - 2 * M) / b.width, (780 - 2 * M) / b.height);
+    cv.width = q.width; cv.height = q.height; cv.getContext('2d').drawImage(q, 0, 0); base = { cv, x:b.x - (780 - b.width * s) / 2 / s, y:b.y - (780 - b.height * s) / 2 / s, w:780 / s }; C.set(job.look, base); if (C.size > 12) C.delete(C.keys().next().value); }
+  const colour = document.createElement('canvas'), out = document.createElement('canvas'); colour.width = out.width = W; colour.height = out.height = Hh;
+  { const q = colour.getContext('2d', { willReadFrequently:true }); q.fillStyle = sia ? COAT.pale : S.catColor; q.fillRect(0, 0, W, Hh); q.imageSmoothingQuality = 'high'; q.drawImage(base.cv, (base.x - x) * k, (base.y - y) * k, base.w * k, base.w * k); }
+  const c = out.getContext('2d'); c.save(); c.scale(k, k); c.translate(-x, -y); c.clip(new Path2D(d)); c.drawImage(colour, x, y, w, h); c.restore();   // (solid under the hairs)
+  // how much shorter its hair is at a spot: none at the top of the head, more and more round the cheeks down to the chin (HEAD_SHORT), so at any
+  // length of the Head slider the fur keeps the head's proportions
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2, short = (X, Y) => { const u = (X - cx) / b.width, v = (Y - cy) / b.height; return HEAD_SHORT * (1 + v / (Math.hypot(u, v) + 0.08)) / 2; };
+  await RIM_FUR.mod.paintHead(out, { o, d, colour, at:[x, y], k, unit, from:[[fx + HEAD_FROM[0], HEAD_FROM[1]]], short, pause:() => new Promise(r => setTimeout(r)) });
+  const u = URL.createObjectURL(await new Promise(r => out.toBlob(r))), pre = new Image(); pre.src = u; await pre.decode().catch(() => {});
+  return { u, pic:out, side:job.side, x, y, w, h };
+}
 async function headFurBuild(job){
   const H = HEAD_FUR;
   if (H.busy){ H.again = job; return; }
-  { const hit = job.key && H.cache.get(job.key); if (hit){ if (H.job === job) headFurShow(hit); return; } }   // (made meanwhile)
+  { const hit = headFurHit(job.key, job.side); if (hit){ if (H.job === job){ H.job = null; headFurShow(hit); headFurAhead(); } return; } }   // (made meanwhile)
   H.busy = true;
   try {
     // as many pixels as the head has on screen (fur.js sizes its canvas to its box)
-    const r = $('skull').getBoundingClientRect(), M = H.fur.get().margin;
-    const side = Math.round(clamp(Math.max(r.width, r.height) * 780 / (780 - 2 * M), 120, 1600) / 20) * 20;
+    const M = H.fur.get().margin, side = job.side;
     if (side !== H.side){ H.side = side; H.box.style.width = H.box.style.height = side + 'px'; await nextFrames(2); }
     const { d, sia, stain, cheeks, main, third, fx, turn } = job, part = sia ? 'headSiamese' : 'headBlack';
-    if (part !== H.part){ H.part = part; await H.fur.set(headFurValues(part)); }
-    else { const u = headFurUnit(); if (Math.abs(u / H.fur.get().unit - 1) > 0.01) await H.fur.set({ unit:u }); }   // (head size changed)   // the other coat: its own values
+    if (part !== H.part){ H.part = part; await H.fur.set({ ...headFurValues(part), unit:job.unit }); }   // the other coat: its own values
+    else if (Math.abs(job.unit / H.fur.get().unit - 1) > 0.01) await H.fur.set({ unit:job.unit });   // (head size changed)
     const svg = `<svg xmlns="http://www.w3.org/2000/svg"><defs>${sia ? ['stainMap', 'cheekGrad3', 'cheekGrad4', 'cheekSoft', 'mainGrad', 'stainGrad', 'thirdGrad', 'thirdSoft'].map(id => $(id).outerHTML).join('') : ''}</defs>` +
       `<path data-fur-shape="" fill="${sia ? COAT.pale : S.catColor}" d="${d}"/>` + (H.light || '') + chinShort(d, fx) +
       (sia ? `<g transform="translate(${fx.toFixed(2)} 0)${turn < 0 ? ' scale(-1 1)' : ''}">` + cheeks.map((c, n) => `<path fill="url(#cheekGrad${STAIN_CHEEKS[n]})" filter="url(#cheekSoft)" d="${c}"/>`).join('') +
         `<path fill="url(#thirdGrad)" filter="url(#thirdSoft)" d="${third}"/><path filter="url(#stainMap)" d="${stain}"/><path fill="url(#mainGrad)" filter="url(#stainGrad)" opacity="${S.mainMix ?? 0.5}" d="${main}"/></g>` : '') + '</svg>';
+    const e0 = RIM_FUR.ready ? await headRimPaint(job, svg) : null;   // (with the rim fur: the body's own hairs)
+    if (e0){ headFurKeep(job.key, e0); if (H.job === job || !H.ready){ H.job = null; headFurShow(e0); headFurAhead(); } H.busy = false; if (H.again){ const j = H.again; H.again = null; headFurBuild(j); } return; }
     await H.fur.setShape(svg);
     // fur.js's soft base and its hairs as one picture, at once (the hairs' canvas keeps its drawing only until the page is shown)
     const [base, hair] = H.box.querySelectorAll('canvas'), out = document.createElement('canvas');
@@ -5968,9 +6073,9 @@ async function headFurBuild(job){
     const tx = (780 - b.width * s) / 2 - b.x * s, ty = (780 - b.height * s) / 2 - b.y * s;
     const blob = await new Promise(res => out.toBlob(res)), u = URL.createObjectURL(blob);
     const pre = new Image(); pre.src = u; await pre.decode().catch(() => {});
-    const e = { u, x:-tx / s, y:-ty / s, w:780 / s, h:780 / s };
-    if (job.key) headFurKeep(job.key, e);
-    if (H.job === job || !H.ready) headFurShow(e);   // (the face moved on meanwhile: kept, not shown)
+    const e = { u, side, x:-tx / s, y:-ty / s, w:780 / s, h:780 / s };
+    headFurKeep(job.key, e);
+    if (H.job === job || !H.ready){ H.job = null; headFurShow(e); headFurAhead(); }   // (the face moved on meanwhile, or it was made ahead: kept, not shown)
   } catch (e) { console.warn('head fur:', e); }
   H.busy = false;
   if (H.again){ const j = H.again; H.again = null; headFurBuild(j); }
@@ -5993,6 +6098,9 @@ function furApply(){
   const off = FUR_OFF, B = BODY_FUR, H = HEAD_FUR;
   if (B.layer) B.layer.style.display = off ? 'none' : '';
   if (B.top) B.top.style.display = off ? 'none' : '';
+  if (RIM_FUR.fur) RIM_FUR.fur.canvas.style.display = off ? 'none' : '';
+  if (off) whiskersOverFur(false);
+  els.bellyShade.style.visibility = RIM_FUR.ready && !off ? 'hidden' : '';   // (the fur has its own shade underneath, in its hairs: the drawing's lay under them as a grey patch)
   if (B.ready) document.querySelectorAll('[data-fur-hidden]').forEach(e => e.style.opacity = off ? '' : 0);
   $('bg').style.fillOpacity = (refState.on && refState.src) || (B.ready && !off) ? 0 : '';
   if (H.img && H.ready){
@@ -6230,7 +6338,7 @@ const furHidden = () => [els.body, $('bellyBlob'), $('bellyShade'), els.massRib,
   $('edgeFurG'), $('edgeFurTail'), ...document.querySelectorAll('[id^="legTop-"]')].filter(e => e && e.id !== 'catBody');
 const furUnhide = g => { g.querySelectorAll('.furFO').forEach(e => e.remove()); g.querySelectorAll('[data-fur-hidden]').forEach(e => e.style.opacity = ''); };
 async function bodyFurStart(){
-  if (!location.protocol.startsWith('http')) return;
+  if (!location.protocol.startsWith('http') || RIM_FUR.on) return;   // (only with ?oldfur, or where the rim fur couldn't start: see rimFurStart)
   try {
     const [mod, parts, cfg, glow] = await Promise.all([import('./fur/fur.js'), import('./fur/gav-parts.js'), fetch('fur/settings.json', { cache:'no-store' }).then(r => r.json()), import('./fur/ear-glow.js')]);
     const F = BODY_FUR; F.gav = parts.GAV; F.cfg = cfg; F.coat = furCoat(); F.earGlow = glow.earGlow; F.glowOf = glow.glowOf; F.glowAttrs = glow.glowAttrs;
@@ -6286,6 +6394,135 @@ async function bodyFurStart(){
   } catch (e) { console.warn('body fur: not loaded', e); BODY_FUR.groups = null; }
 }
 bodyFurStart();
+/* ---------- rim fur (2026-12-15): hairs on the outlines as drawn, see fur/rim-fur.js ----------
+   The drawing is the cat, painted as it is with Fur ticked off; over it one canvas grows hairs on each part's outline as the SVG has it
+   this frame (each hair at its own share of the way round, so it is carried along and never crawls), and lays a fixed fur texture over
+   the inside. Which hairs show: the layers as the drawing paints them now (the soft merge's parts are one shape: only its outer border
+   gets fur, as only that is drawn; a part painted over another shows its border on it). The head keeps its fur.js picture */
+async function rimFurStart(){
+  if (!RIM_FUR.on) return;
+  try {
+    const [mod, cfg, glow] = await Promise.all([import('./fur/rim-fur.js'), fetch('fur/settings.json', { cache:'no-store' }).then(r => r.json()).catch(() => ({})), import('./fur/ear-glow.js')]);
+    const F = RIM_FUR, B = BODY_FUR; F.mod = mod; B.cfg = cfg; B.glowOf = glow.glowOf; B.glowAttrs = glow.glowAttrs;   // (the fur page's values: this fur's own, rimSiamese / rimBlack, and the drawing's: Back leg socks, the inner ears' gradients)
+    F.fur = mod.createRimFur($('stage')); F.fur.still = FURPAGE; rimFurCoat(); F.ready = true; furApply(); furWake();
+    // the fur page sends values as they change: shown at once
+    if ('BroadcastChannel' in window) new BroadcastChannel('gav-fur').onmessage = e => {
+      const m = /^(rim|legs|innerEars)(Siamese|Black)$/.exec((e.data && e.data.part) || ''); if (!m) return;
+      B.cfg[e.data.part] = e.data.settings; if (m[2] === B.coat) rimFurCoat(); furWake();
+    };
+  } catch (e) { console.warn('rim fur: not loaded, fur.js instead', e); RIM_FUR.on = RIM_FUR.ready = false; if (RIM_FUR.fur) RIM_FUR.fur.canvas.remove(); RIM_FUR.fur = null; bodyFurStart(); }
+}
+// the coat's values (the fur page's, else the module's own)
+function rimFurCoat(){
+  const F = RIM_FUR, B = BODY_FUR; B.coat = furCoat();
+  F.vals = { ...F.mod.RIM_DEFAULTS, ...(B.cfg['rim' + B.coat] || {}) }; F.fur.set(F.vals); F.valsKey = JSON.stringify(F.vals);   // (the head's picture goes by them too)
+  if (B.coat === 'Siamese' || B.cfg['innerEars' + B.coat]) earGlowShow();
+}
+rimFurStart();
+/* the skeleton and the handles over the fur: its canvas lies on the drawing, and they are in the drawing, so the tail's fur covered a handle.
+   With this fur they go into an svg of their own above the canvas, placed as the cat is (catBody); without it they are back in the drawing */
+let skelSvg = null;
+function skelOverFur(on){
+  const h = $('skelHome'), B = $('catBody');
+  if (!on){ if (h.parentNode !== B){ h.removeAttribute('transform'); $('ghosts').after(h); } return; }
+  if (!skelSvg) skelSvg = svgEl('svg', { style:'position:absolute;inset:0;z-index:2;pointer-events:none;overflow:visible' }, $('stage'));
+  if (h.parentNode !== skelSvg) skelSvg.appendChild(h);
+  const A = skelSvg.getScreenCTM(), C = B.getScreenCTM(); if (!A || !C) return;
+  const m = A.inverse().multiply(C); h.setAttribute('transform', `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map(v => v.toFixed(4)).join(' ')})`);
+}
+// the whiskers over the fur: its canvas lies on the drawing, and the head's fluff over the neck cut them short. In an svg of their own above it, placed
+// as the face is; with a leg over the head they go back into the drawing, under it
+let whiskSvg = null;
+function whiskersOverFur(on){
+  const W = [$('whiskers'), $('whiskers2')], f = $('face');
+  if (!on){ if (W[0].parentNode !== f) $('tongueG').after(...W); return; }
+  if (!whiskSvg){ whiskSvg = svgEl('svg', { style:'position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible' }, $('stage')); whiskSvg.g = svgEl('g', {}, whiskSvg); }
+  if (W[0].parentNode !== whiskSvg.g) whiskSvg.g.append(...W);
+  const A = whiskSvg.getScreenCTM(), C = f.getScreenCTM(); if (!A || !C) return;
+  const m = A.inverse().multiply(C); whiskSvg.g.setAttribute('transform', `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map(v => v.toFixed(4)).join(' ')})`);
+}
+function rimFur(p){
+  if (BODY_FUR.coat !== furCoat()) rimFurCoat();
+  const F = RIM_FUR, V = F.vals, sia = S.coat === 'siamese', pale = sia ? COAT.pale : S.catColor, point = sia ? COAT.point : S.catColor;
+  // (the markings' fade from pale to dark, as the bands have it: buildBand; the black cat has none)
+  const rk = sia && coatKey; if (F.rampKey !== rk){ F.rampKey = rk; F.ramp = sia ? Array.from({ length: 65 }, (_, i) => [stainColor(i / 64), stainAlpha(i / 64)]) : null; }
+  const shownEl = e => !!e && e.isConnected && !e.closest('[display="none"]') && e.style.display !== 'none';
+  // the layers, in the order the drawing paints them now: each one's place is its z (the soft merge's parts are all one)
+  const tops = Object.fromEntries(['bf', 'bn', 'ff', 'fn'].map(k => [k, $('legTop-' + k)])), tailL = $('tailLayer'), hoe = $('headOverEars'), tip = $('tailTip');
+  const order = [tailL, els.silhouette, ...Object.values(els.low), els.earL, els.earR, hoe, ...Object.values(tops).filter(shownEl), tip].filter(Boolean)
+    .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+  const Z = new Map(order.map((e, i) => [e, i + 1])), goo = Z.get(els.silhouette), melt = { lo: goo, hi: goo };
+  const parts = [], add = (key, el, o) => { if (shownEl(el) && (el.tagName !== 'path' || el.getAttribute('d'))) parts.push({ key, el, pale, ...o }); };
+  const down = (v, g = 0.6) => { const x = v[0] * 0.8, y = v[1] * 0.8 + g, l = Math.hypot(x, y) || 1; return [x / l, y / l]; };   // (its way, and gravity)
+  const toRump = down(unit2([p.head.x, p.head.y], p.tail[0])), ramp = COAT.ramp * V.fade;   // (ramp: the markings' fade in the fur, longer than the drawing's under it: those parts are solid)
+  // the tail: its outline runs root → tip on one side, round the tip, back on the other (taperPath); its dark point and its tip, which the
+  // drawing paints again over everything (tailTip), by how far along it each point is
+  const tailOut = F.mod.outlinesOf(els.tail), TL = tailOut.length === 1 ? tailOut[0] : null, tn = TL ? (TL.length - 7) / 2 : 0;
+  let tailAux = null, tailShade = null, tipShade = null, tipLoops = null;
+  if (TL && tn >= 2 && tn % 1 === 0){
+    const left = TL.slice(0, tn), right = TL.slice(tn + 7).reverse();   // (both root → tip)
+    const way = (Q, i) => unit2(Q[Math.max(0, i - 1)], Q[Math.min(Q.length - 1, i + 1)]);
+    // (how dark: −1 pale … 1 dark over the fade each side of tailAt, by how far along the tail's middle line it is, the same for both sides. As the
+    // drawing's straight band across it (drawCoat), the inside of a tight bend, the tail swung away from the cursor, was dark well before it)
+    const mid = left.map((q, i) => [(q[0] + right[i][0]) / 2, (q[1] + right[i][1]) / 2]), cl = [0]; for (let i = 1; i < tn; i++) cl.push(cl[i - 1] + dist(mid[i], mid[i - 1]));
+    const sc = i => cl[i] / (cl[tn - 1] || 1);   // (how far along: by the middle line too, as the drawing's tip: by each side's own, its inner side's hairs stood off it in a bend)
+    const ds = cl[tn - 1] * COAT.tailAt, dark = (q, i) => clamp((cl[i] - ds) / ramp, -2, 2);
+    // (on the tip's layer from a hair's length before it: those rooted just below it were cut off along its start)
+    const val = (d, s, f) => [sia ? d : -2, smooth(clamp((s - TAIL_TIP.from) * (TAIL_TIP.len || 100) / 6 + 1.5, 0, 1)), f[0], f[1]];
+    const A = [...left.map((q, i) => val(dark(q, i), sc(i), way(left, i))), ...TL.slice(tn, tn + 7).map(() => val(2, 1, way(left, tn - 1))), ...right.map((q, i) => val(dark(q, i), sc(i), way(right, i))).reverse()];
+    tailAux = () => [A];
+    // (for the fixed fur, whose strands go with the colour under them: how dark each stretch of the tail is, a quad between its two sides at each
+    // step. As one straight band, a tail curling round had pale strands on its dark part and dark ones on its pale, 2026-12-15)
+    if (sia) tailShade = left.slice(1).map((q, i) => [[left[i], i], [q, i + 1], [right[i + 1], i + 1], [right[i], i]].map(([w, j]) => [...w, dark(w, j)])).concat([[left[tn - 1], ...TL.slice(tn, tn + 7), right[tn - 1]].map(q => [...q, 2])]);
+    // (the tip as pieces, a quad between the two sides at each step and the round end, each filled by itself: as one outline, a tail curled
+    // tight folded it over itself and its fill cancelled out in the middle, the pale fur behind showing through a hole in the dark tip)
+    const at = mid.findIndex((q, i) => sc(i) >= TAIL_TIP.from);
+    if (at >= 0 && at < tn - 1){ tipLoops = []; tipShade = tailShade && tailShade.slice(Math.max(0, at - 1)); for (let i = Math.max(0, at - 1); i < tn - 1; i++) tipLoops.push([left[i], left[i + 1], right[i + 1], right[i]]);
+      tipLoops.push([left[tn - 1], ...TL.slice(tn, tn + 7), right[tn - 1]]); }
+  }
+  // where each part's fixed fur goes with it (frame): the body with its back, hips → withers, the neck with its line to the head, each half of
+  // a leg with its bone, the tail with its root and its tip. (In the body's own units all over, the texture stood still while the body
+  // sat down and the legs walked through it)
+  const spine = (p.skel && p.skel.spine) || [p.tail[0], [p.head.x, p.head.y]], hip = spine[0], wit = spine[spine.length - 1], tl = p.tail.length;
+  const back = { key: 'body', at: [(hip[0] + wit[0]) / 2, (hip[1] + wit[1]) / 2], to: wit };
+  // (hair length: the body's where a tail or a lower leg grows out of it, easing to its own along it: all of a lower leg had its paw's short hair,
+  // so the long hair stopped at the elbow and the hock)
+  const ease = (a, b, k) => (x, y) => { const d = [b[0] - a[0], b[1] - a[1]], t = ((x - a[0]) * d[0] + (y - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1] || 1); return 1 + (k - 1) * smooth(clamp(t, 0, 1)); };
+  const tileK = k => clamp(Math.sqrt(k), 0.6, 1.2);
+  add('tail', els.tail, { frame: { at: p.tail[0], to: p.tail[1], along: true }, z: Z.get(tailL), zTop: Z.get(tip), lenAt: (x, y) => 1 + (V.lenTail - 1) * smooth(clamp(Math.hypot(x - p.tail[0][0], y - p.tail[0][1]) / 40, 0, 1)), tileK: tileK(V.lenTail), aux: tailAux, shade: tailShade, solid: true, flow: toRump });
+  if (tipLoops) add('tailTip', els.tail, { frame: { at: p.tail[tl - 2], to: p.tail[tl - 1], along: true }, z: Z.get(tip), hairs: false, loops: tipLoops, union: true, dark: true, shade: tipShade, solid: true });   // (as dark as the tail is there: all dark, it began with a hard edge where the fade reaches it)
+  // the soft merge's parts: one shape
+  for (const [key, el] of [['body', els.body], ['belly', els.belly], ['massPel', els.massPel], ['massRib', els.massRib], ['waistR', els.massW.waistR], ['waistL', els.massW.waistL], ...els.vol.map((e, i) => ['vol' + i, e])])
+    add(key, el, { z: goo, ...melt, frame: back, flow: toRump });
+  add('neck', els.neck, { z: goo, ...melt, frame: { at: wit, to: [p.head.x, p.head.y + HEAD_DROP] }, flow: down(unit2([p.head.x, p.head.y], p.neck || p.tail[0])) });
+  for (const k of ['bf', 'bn', 'ff', 'fn']){
+    const L = p.legs[k], n = L.length;
+    // (in the leg's own colour as drawn: the far back leg's is darker (FAR_LEG_SHADE), and pale hairs made a light rim round it)
+    const legC = els.low[k].getAttribute('fill') || pale, own = { pale: legC };
+    // (and its own lower part, also where that is painted under it, as the far legs' side on: its round end grew a fringe across it at 3)
+    add('leg-' + k, els.legs[k], { ...own, z: shownEl(tops[k]) ? Z.get(tops[k]) : goo, ...melt, lo: Math.min(goo, Z.get(els.low[k]) ?? goo), frame: { at: L[0], to: L[1], along: true }, flow: down(unit2(L[0], L[1]), 0.3) });   // (over the head when its layer is: legsTop)
+    // the lower legs: each its own layer, melting into the soft merge's shape (no ring of hair where it leaves the leg above, none over the
+    // body, which is the same colour); its sock from where the drawing's starts
+    // (exactly the drawing's band, drawCoat's: it was half a fade lower, and without Back leg socks: pale hairs on the dark sock, 2026-12-15)
+    let band = null;
+    if (sia && k[0] === 'f'){ const Q = frontSockAt(p, k); band = { at: Q.O, u: Q.u, ramp: ramp * Q.long }; }
+    else if (sia){ const Q = backSockAt(p, k); if (Q) band = { at: Q.O, u: Q.u, ramp }; }
+    add('low-' + k, els.low[k], { ...own, z: Z.get(els.low[k]), ...melt, lenAt: ease(L[n - 3], L[n - 2], V.lenLegs), tileK: tileK(V.lenLegs), band, solid: true, frame: { at: L[n - 3], to: L[n - 2], along: true }, flow: down(unit2(L[n - 3], L[n - 2]), 0.3) });
+  }
+  // the ears (behind the head, painted again over them: headOverEars), and the head itself only as a shape (its fur is fur.js's picture)
+  // (the head's fluff lies over the ears' feet: their hairs fade out toward the head, and no fixed fur on them, which lay on the fluff as grey)
+  const skD = F.mod.outlinesOf($('skull'))[0] || [], skM = $('skull').getScreenCTM(), step = Math.max(1, Math.floor(skD.length / 48));
+  for (const e of ['earL', 'earR']){ const eM = els[e].getScreenCTM(), M = eM && skM && eM.inverse().multiply(skM);
+    const sk = M ? skD.filter((q, i) => i % step === 0).map(([x, y]) => [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f]) : [];
+    add(e, els[e], { z: Z.get(els[e]), pale: point, lenK: V.lenEars, depthK: 0, flow: [0, -1], tile: 0,
+      hideAt: (x, y) => { let d = 1e9; for (const q of sk) d = Math.min(d, (q[0] - x) ** 2 + (q[1] - y) ** 2); return 1 - smooth(clamp((Math.sqrt(d) - 5) / 11, 0, 1)); } }); }
+  add('skull', $('skull'), { z: Z.get(hoe), hairs: false, tile: 0, head: true });
+  const B = catBody.getScreenCTM(); if (!B) return;
+  parts.sort((a, b) => a.z - b.z || (a.el === b.el ? 0 : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));   // (back to front, the soft merge's parts too: the one on top has its fixed fur there)
+  whiskersOverFur(!FUR_OFF && !Object.values(tops).some(shownEl));
+  const hs = HEAD_FUR.ready && HEAD_FUR.shown && HEAD_FUR.shown.pic ? HEAD_FUR.shown : null, hm = hs && HEAD_FUR.img.getScreenCTM();
+  F.fur.frame(parts, { head: hm ? { pic: hs.pic, x: hs.x, y: hs.y, w: hs.w, h: hs.h, m: hm } : null, unit: Math.hypot(B.a, B.b), floor: p.ground.floor, body: B, ramp: F.ramp, solid: !sia });   // (solid: the black cat's drawing came out a little green in its middle; on the Siamese it shows through, his whiskers with it)   // (the floor where the drawing is cut: aboveFloor)
+}
 // the parts' snapshot (fur/gav-parts.js) made again: looked for every few seconds; each part whose drawing changed is made again
 function bodyFurWatch(){
   const F = BODY_FUR; let seen = null;
@@ -6377,7 +6614,7 @@ function furUnder(F, p){
     const [s0, s1] = g.children; s0.setAttribute('stop-color', COAT.pale); s1.setAttribute('stop-color', COAT.point);
   }
   const Ri = R.inverse();
-  { const B = $('catBody').getScreenCTM(), y = B && p ? new DOMPoint(0, FLOOR_Y - (p.shape.catY || 0) - FUR_UNDER_LIFT).matrixTransform(Ri.multiply(B)).y : 1e5;   // a little above the floor: the fur's own ragged edge is the cat's there
+  { const B = $('catBody').getScreenCTM(), y = B && p ? new DOMPoint(0, (p.ground ? p.ground.floor : FLOOR_Y) - (p.shape.catY || 0) - FUR_UNDER_LIFT).matrixTransform(Ri.multiply(B)).y : 1e5;   // a little above the floor: the fur's own ragged edge is the cat's there
     const h = (y + 1e5).toFixed(2); if (F.underFloor.getAttribute('height') !== h) F.underFloor.setAttribute('height', h); }
   for (const u of F.under){
     const { src, el } = u, shown = src.isConnected && getComputedStyle(src).display !== 'none' && (src.closest('[display="none"]') === null);
@@ -6494,7 +6731,7 @@ function bodyFur(p){
     if (g.box.style.visibility !== 'visible') g.box.style.visibility = 'visible';
     // (z: which part's fur lies over which where they cross, from the layer controls: the body at the belly's layer, each leg at its own)
     const zs = Z, zl = { bf: zs.zbf ?? 1, bn: zs.zbn ?? 4, ff: zs.zff ?? 2, fn: zs.zfn ?? 3 }, z = g.part === 'legs' ? LEG_PIECES.map(([k, kind]) => legPieceZ(zl, k, kind)) : undefined;
-    try { g.fur.bend(sp, { x:vx, y:vy, width:g.side, height:g.side }, FLOOR_Y - (p.shape.catY || 0), z, show ? sp.map((P, i) => !show.includes(i)) : undefined, g.part === 'legs' ? LEG_PIECES.map(([k, kind]) => kind === 'leg' ? LEG_OVER[['bf', 'bn', 'ff', 'fn'].indexOf(k)] : 0) : undefined); } catch (e) {}
+    try { g.fur.bend(sp, { x:vx, y:vy, width:g.side, height:g.side }, (p.ground ? p.ground.floor : FLOOR_Y) - (p.shape.catY || 0), z, show ? sp.map((P, i) => !show.includes(i)) : undefined, g.part === 'legs' ? LEG_PIECES.map(([k, kind]) => kind === 'leg' ? LEG_OVER[['bf', 'bn', 'ff', 'fn'].indexOf(k)] : 0) : undefined); } catch (e) {}
     if (g.part === 'tail') tailTipFur(F, g, p, sp[0], vx, vy);
     if (g.part === 'legs' && PAW_TOP.on) pawTopFur(g, p, sp, show, vx, vy);   // (the legs it doesn't show: not drawn at all)   // (the floor: fur pressed flat on it)   // (between two drawings, while the coat changes)
   }
@@ -6581,6 +6818,7 @@ function pawTopFur(g, p, sp, show, vx, vy){
   y.globalCompositeOperation = 'destination-in'; y.drawImage(M, 0, 0, W, H);
 }
 function drawEdgeFur(p){
+  if (RIM_FUR.on){ for (const x of [$('edgeFurG'), $('edgeFurTail')]) if (x.style.display !== 'none') x.style.display = 'none'; return; }   // (the rim fur has its own hairs on the outlines)
   if (!furParts) buildFur();
   const g = $('edgeFurG'), amt = OUTLINE_FUR * (S.furLen ?? 1), on = (S.furDens ?? 1) > 0, disp = on ? '' : 'none';   // Hair length, Fur density
   for (const x of [g, $('edgeFurTail')]) if (x.style.display !== disp) x.style.display = disp;
@@ -6627,9 +6865,20 @@ function tailTipCuts(C, ext, at = TAIL_TIP.from){
 let legLayerAt = '', bellyLayerAt = '';
 let furLayers = null;   // this frame's layers as the drawing has them (see draw), for the fur (see bodyFur)   // the order the lower legs are stacked in now; the belly's among the upper legs
 // dt: seconds since the last frame (paused: 0); left out for a still drawn for the panel
+// where the tail comes out of him (its share of the length): from there on it lies over the body (the rim fur; by a fixed share, a tail swung round over him
+// as he lies, away from the cursor, dived under him in its middle). What it comes out of: the body and the back legs' tops, as drawn this frame
+function tailOutAt(C){
+  const O = RIM_FUR.mod.outlinesOf, In = (L, x, y) => { let n = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++){ const a = L[i], b = L[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) n = !n; } return n; };
+  const polys = [els.body, els.belly, els.legs.bf, els.legs.bn].flatMap(e => e.getAttribute('d') ? O(e) : []), L = [0]; for (let i = 1; i < C.length; i++) L.push(L[i - 1] + dist(C[i], C[i - 1]));
+  const tot = L[L.length - 1] || 1, i = C.findIndex(q => !polys.some(P => In(P, q[0], q[1])));
+  return i < 0 ? 0.5 : clamp(L[i] / tot, 0.04, 0.5);
+}
 function draw(p, ht, dt){
   if ((S.openFace || S.openFaceHalf) && p.mouth){ const o = mouthOpenAt(p); if (o > 0) p.shape = openFace(p.shape, o); }   // (the open mouth's own face, see openFace)
   p = spinPose(p); p.legX = {}; p.ground = groundOf(p, ht);
+  // (the drawing is cut at the floor in its own units, and those go up with the cat: the cut stays on the floor. It went up too, and in a big
+  // jump the legs stretched down behind ended on a straight line, 2026-12-15)
+  { const R = $('aboveFloor').firstElementChild, h = (1000 + p.ground.floor).toFixed(1); if (R.getAttribute('height') !== h) R.setAttribute('height', h); }
   catBody.setAttribute('transform', `translate(0 ${(-ht).toFixed(1)})`);
   const bandB = p.fx.chest < 0.5 && (p.skel ? pressedBody(p, p.ground) : p.body), belly = bandB && p.skel ? bellyShape(p, bandB) : null;
   if (bandB && p.skel && p.skel.ctl && (p.skel.view || 0) < 1) bandB.back = p.skel.ctl;
@@ -6650,6 +6899,7 @@ function draw(p, ht, dt){
   const tailD = taperPath(tailC, LIMB.tail[0] * p.shape.tailThick, LIMB.tail[1] * p.shape.tailThick, false), fr = clamp(p.fx.front, 0, 1);
   // the tail always melts into the body (soft-merge layer), also when it lies wrapped along the body
   els.tail.setAttribute('d', tailD); els.tail.setAttribute('opacity', 1);
+  if (RIM_FUR.ready && !FUR_OFF){ const at = tailOutAt(tailC); TAIL_TIP.from = dt === undefined ? at : TAIL_TIP.from + (at - TAIL_TIP.from) * 0.5; TAIL_TIP.len = tailC.reduce((t, q, i) => i ? t + dist(q, tailC[i - 1]) : 0, 0); } else TAIL_TIP.from = 0.5;
   { const G = $('tailTipStrokes'), cuts = tailTipCuts(tailC, tailR + TAIL_TIP.hair), w = (2 * (tailR + TAIL_TIP.hair)).toFixed(1);
     while (G.children.length < cuts.length) svgEl('path', {}, G);
     [...G.children].forEach((e, k) => { const c = cuts[k]; e.setAttribute('d', c ? 'M' + c.pts.map(fmt).join('L') : ''); if (c){ e.setAttribute('stroke-opacity', +c.a.toFixed(3)); e.setAttribute('stroke-width', w); } }); }
@@ -6700,7 +6950,7 @@ function draw(p, ht, dt){
   if (key !== legLayerAt){
     legLayerAt = key;
     // the tail is over the lower legs under its layer: its copy is cut to them, between them and the legs above it (over the head, it covers all it passes)
-    const placeTail = () => wrapping ? $('face').before(tailTop) : (zt > zh ? $('legsTop') : $('lowerLegs')).appendChild(tailTop);
+    const placeTail = () => wrapping ? $('ears').before(tailTop) : (zt > zh ? $('legsTop') : $('lowerLegs')).appendChild(tailTop);
     let tailPlaced = false;
     for (const u of $('cpTailOver').children){ const k = u.getAttribute('href').slice(5); u.setAttribute('display', Z['z' + k] < zt && !under(k) ? 'inline' : 'none'); }
     if (zt > zh || wrapping) tailTop.removeAttribute('clip-path'); else tailTop.setAttribute('clip-path', 'url(#cpTailOver)');
@@ -6731,7 +6981,8 @@ function draw(p, ht, dt){
   // body's own colour, fading into it: the hip stays the body's, no cut), easing down to a touch darker by where the lower leg's round
   // top starts; the lower leg is that colour, so no edge shows
   for (const k in els.legs){
-    const d = k === 'bf' ? hz : k === 'bn' ? -hz : 0, top = mixHex(coatC, '#000000', FAR_LEG_SHADE * clamp(d, 0, 1) * side), low = mixHex(top, '#000000', LEG_SHADE);
+    const d = RIM_FUR.ready && !FUR_OFF ? 0 : k === 'bf' ? hz : k === 'bn' ? -hz : 0,   // (under the rim fur none: it showed between the hairs as a grey patch by the belly)
+      top = mixHex(coatC, '#000000', FAR_LEG_SHADE * clamp(d, 0, 1) * side), low = mixHex(top, '#000000', LEG_SHADE);
     const L = p.legs[k], hind = L.length > 4, h = L[0], K = L[hind ? 2 : 1], gr = $('legFill-' + k), url = `url(#legFill-${k})`;   // (back legs: down to the hock)
     if (gr.children.length < 3) gr.insertBefore(document.createElementNS('http://www.w3.org/2000/svg', 'stop'), gr.children[1]);
     const [s0, sm, s1] = gr.children, jc = p.skel && p.skel.joints[LEG_JOINT[k]], jr = jc ? (jc[3] || jc[2]) : 0;
@@ -6941,6 +7192,8 @@ function draw(p, ht, dt){
   drawEdgeFur(p);
   headFur(p);
   if (dt !== undefined) bodyFur(p);   // (only the live cat: previews of other moments draw with two arguments)
+  if (dt !== undefined && RIM_FUR.ready && !FUR_OFF) rimFur(p);
+  if (dt !== undefined) skelOverFur(skelShown && RIM_FUR.ready && !FUR_OFF);
   if (skelShown) drawSkel(dt !== undefined && skelPose ? ((skelPose.fx.spin || 0) > 0.0005 ? spinPose(structuredClone(skelPose)) : skelPose) : p);   // (turning: drawn turned, as the cat is)
   // the soft merge only draws inside its filter region: round the editing grid (states and ghosts are drawn there) and,
   // fitted every frame, wherever the parts reach beyond it (a jump, a stretch, the tail), with room for the blur
@@ -7950,7 +8203,7 @@ let playing = true, life = 0, last = performance.now(), lastShown = null;
 // coat, fur values, a new drawing, the window's size) draws it again at once
 const FUR_STILL = { key:'', gen:0, t:null };
 function furStill(shown, lifted, x){
-  const key = JSON.stringify([shown, lifted, x, +editView.toFixed(4), FUR_EDIT, S.coat, innerWidth, innerHeight, devicePixelRatio, FUR_STILL.gen, BODY_FUR.ready, HEAD_FUR.ready, playing, planT]);
+  const key = JSON.stringify([shown, lifted, x, +editView.toFixed(4), FUR_EDIT, S.coat, innerWidth, innerHeight, devicePixelRatio, FUR_STILL.gen, BODY_FUR.ready, RIM_FUR.ready, HEAD_FUR.ready, playing, planT]);
   if (key !== FUR_STILL.key){ FUR_STILL.key = key; return false; }
   FUR_STILL.t = setTimeout(() => { FUR_STILL.t = null; requestAnimationFrame(frame); }, 250);
   return true;
@@ -7993,6 +8246,7 @@ function shapeStep(lived, step, T){
   return shaped;
 }
 function frame(now){
+  if (PAGES.open || (FURPAGE && !innerWidth)){ last = now; setTimeout(() => requestAnimationFrame(frame), 250); return; }   // (the fur page is over it, or it is the fur page's cat and that is closed: nothing to draw)
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   refreshShapes();
   if (playing){
@@ -9790,8 +10044,8 @@ window.catDebug = {
   legPieces: LEG_PIECES,   // (the fur page: which leg each of the legs' spines is a piece of, for its named sources)
   setCoat(c){ S.coat = c; applyColors(); furWake(); },
   furMap(){
-    const F = BODY_FUR, p = lastShown; if (!F.ready || !p) return null;
-    const parts = F.groups.filter(g => g.fur.stats().lines).map(g => ({ part: g.part, fit: g.fur.fit(), rest: g.rest, now: FUR_SPINES[g.part](p), show: g.show || null, points: g.fur.get().points }));
+    const F = BODY_FUR, p = lastShown; if (!(F.ready || RIM_FUR.ready) || !p) return null;   // (the rim fur: no parts bent, only the head's picture and the inner ears)
+    const parts = (F.groups || []).filter(g => g.fur.stats().lines).map(g => ({ part: g.part, fit: g.fur.fit(), rest: g.rest, now: FUR_SPINES[g.part](p), show: g.show || null, points: g.fur.get().points }));
     const H = HEAD_FUR, sk = $('skull');
     const head = H.fur && H.ready ? { fit: H.fur.fit(), points: H.fur.get().points, ctm: sk.getScreenCTM() } : null;
     return { parts, head, coat: F.coat, body: $('catBody').getScreenCTM(), inner: ['L', 'R'].map(e => { const el = $('ptInner' + e); return el ? { b: el.getBBox(), ctm: el.getScreenCTM() } : null; }) };
