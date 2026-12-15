@@ -24,11 +24,10 @@ else if (!location.search.includes('alone')) fetch('__edit', { cache: 'no-store'
   /* Gav himself, as the project has him (the cat page in its fur page mode): only looked at, the overlay takes the pointer */
   #cat{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
   #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  #overlay.place{pointer-events:all;cursor:crosshair}
+  #overlay.place{pointer-events:all;cursor:crosshair}   /* (the inner ears: a click puts a gradient's middle there) */
   #overlay.off{display:none}
   .modes{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
   button,select{font:inherit;padding:6px 10px;border:1px solid var(--line);background:var(--panel);border-radius:8px;color:var(--text)}
-  button.on{background:var(--accent);color:#2a2530;border-color:var(--accent)}
   #info{color:var(--dim);font-size:12px;text-align:center}
   #panel{width:100%;display:flex;flex-direction:column;gap:6px}
   details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
@@ -54,29 +53,22 @@ else if (!location.search.includes('alone')) fetch('__edit', { cache: 'no-store'
     <svg id="overlay"></svg>
   </div>
   <div class="modes">
-    <button data-mode="move" class="on">Move</button>
-    <button data-mode="source">+ Source point</button>
-    <button data-mode="remove">Remove point</button>
-    <button data-mode="glow" id="glowMode" hidden>Move gradient</button>
-    <label class="bend"><input type="checkbox" id="showCtl" style="width:auto" checked>Controls</label>
+    <label class="bend" id="ctlRow" hidden><input type="checkbox" id="showCtl" style="width:auto" checked>Show the gradients' handles</label>
   </div>
   <div id="info">loading…</div>
  </div>
  <div id="split" title="Drag to resize"></div>
  <div id="side">
   <div id="panel">
-    <div class="row"><label class="bend">Fur <select id="kind"><option value="rim">New: edges only</option><option value="old">Old: all over</option></select></label></div>
     <div class="row"><select id="target"></select><select id="coat"></select>
       <label class="bend">Pose <select id="pose"></select></label>
       <span id="saveErr" class="err"></span></div>
-    <div id="rim" hidden></div>
-    <div id="groups"></div>
+    <div id="rim"></div>
     <div id="inner" hidden>
       <details open><summary>Colour</summary>
         <div class="row"><label class="sw"><input type="color" id="gc0">Middle</label><label class="sw"><input type="color" id="gc1">Outer</label><label class="sw"><input type="color" id="gc2">Edge</label></div>
       </details>
       <details open id="innerShape"><summary>Gradient</summary></details>
-      <details open id="innerEdge"><summary>Edge with the ear</summary></details>
     </div>
     <details>
       <summary>Copy &amp; load</summary>
@@ -103,92 +95,40 @@ else if (!location.search.includes('alone')) fetch('__edit', { cache: 'no-store'
 })();
 </script>
 <script type="module">
-import { DEFAULTS } from './fur.js';
 import { RIM_DEFAULTS } from './rim-fur.js';
-import { GAV } from './gav-parts.js';
 import { glowOf, glowEdge, GLOW } from './ear-glow.js';   // the inner ears' gradients
-const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
 
-/* ---------- the whole cat: Gav in the frame is what the cat page shows (the same page, drawing, values and fur.js), held in a pose.
-   The sliders set a value on every part of what is chosen at once: the cat (head, body, legs, tail), or the ears, or the inner ears,
-   each with its own values (the inner ears' fur lies in the other way, see ear-glow.js) ---------- */
-const PARTS = ['head', 'ears', 'innerEars', 'body', 'legs', 'tail'];   // (every part with its points)
-/* which fur: the new one (2026-12-15: hairs on the drawing's outlines only, a fixed texture inside: rim-fur.js), which the cat has, or
-   the old (fur.js, all over, bent). Remembered in this browser; the cat itself shows the old one only with ?oldfur. The new fur's values
-   are one set a coat (rimSiamese, rimBlack in settings.json); the head keeps its own fur.js fur, with the old sliders */
-let RIM = true; try { RIM = localStorage.getItem('furKind') !== 'old'; } catch (e) {}
-$('kind').value = RIM ? 'rim' : 'old';
-$('kind').onchange = () => { try { localStorage.setItem('furKind', $('kind').value); } catch (e) {} location.reload(); };
-$('cat').src = '../?wallpaper&furpage' + (RIM ? '' : '&oldfur');
-const TARGETS = RIM ? { Cat: ['rim'], 'Inner ears': ['innerEars'] } : { Cat: ['head', 'body', 'legs', 'tail'], Ears: ['ears'], 'Inner ears': ['innerEars'] };
+/* ---------- the whole cat: Gav in the frame is what the cat page shows (the same page, drawing, values and fur), held in a pose.
+   What is set here is kept in settings.json, a set a coat: the fur's own (rimSiamese, rimBlack: see RIM_DEFAULTS in rim-fur.js), and
+   what is the drawing's: the back legs' socks (legs…: backSock) and the inner ears' gradients (innerEars…: see ear-glow.js) ---------- */
+$('cat').src = '../?wallpaper&furpage';
+const TARGETS = { Cat: 'rim', 'Inner ears': 'innerEars' }, PARTS = ['rim', 'legs', 'innerEars'];
 let target = 'Cat';
 const COATS = { Siamese: 'siamese', Black: 'black' };
 const all = await fetch('settings.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 let coat = 'Siamese';
-// a part's values as the cat takes them (one not tuned yet in this coat: the ones it falls back on, with its own flow points)
-// (flow points saved for another layout of a part's drawing (the legs before their pieces, 2026-12-14) are not on it: its own instead)
-const valuesOf = (part, c = coat) => named(part, valuesOf0(part, c));
-const valuesOf0 = (part, c = coat) => {
-  if (part === 'rim') return { ...RIM_DEFAULTS, ...(all['rim' + c] || {}) };
-  const v = all[part + c], lay = GAV[part] && GAV[part].layout;
-  if (v) return v.points && (v.pointsLayout || null) !== (lay || null) ? { ...v, points: GAV[part].points || [], pointsLayout: lay } : v;
-  const from = (part === 'innerEars' && all['ears' + c]) || all['head' + c] || all.headSiamese || DEFAULTS;
-  return { ...from, points: (GAV[part] && GAV[part].points) || [] };
-};
-// the source points (2026-12-14): the body, the tail and each leg have one, named, which steers only its own part's fur (the cat page's
-// FUR_SOURCES / furSources); none can be added or removed, only moved. Saved without names: their defaults (gav-parts.js)
-const SOURCE_NAMES = { body: { body: 'body' }, tail: { tail: 'tail' }, legs: { bf: 'leg back far', bn: 'leg back close', ff: 'leg front far', fn: 'leg front close' } };
-function named(part, v) {
-  const N = SOURCE_NAMES[part]; if (!N) return v;
-  const pts = v.points || [], D = (GAV[part] && GAV[part].points) || [];
-  return { ...v, points: Object.keys(N).map(k => pts.find(q => q.name === k && q.type !== 'swirl') || D.find(q => q.name === k)).filter(Boolean) };
-}
-// which leg a spine of the legs' drawing is a piece of (its own source's name)
-const legOfSpine = j => { const L = cd() && cd().legPieces; return L && L[j] ? L[j][0] : null; };
-const mainPart = () => target === 'Cat' && !RIM ? 'body' : TARGETS[target][0];   // (the sliders show its values)
+const valuesOf = part => ({ ...(part === 'rim' ? RIM_DEFAULTS : {}), ...(all[part + coat] || {}) });
 
-/* ---------- saving: each part into fur/settings.json (the edit server), and sent to every open cat page (the one here too) ---------- */
+/* ---------- a value changed: on every open cat page at once (the one here too), into fur/settings.json (the edit server) a moment after ---------- */
 const chan = new BroadcastChannel('gav-fur');
 // how the saving goes, in the corner's note on the cat page this is in (Saving… from the first change until it is written)
-let saving = 0, waiting = false, failed = false;
-const note = () => { try { if (parent !== window) parent.savedNote('fur', failed ? 'err' : waiting || saving ? 'busy' : '', failed ? 'Could not write fur/settings.json. Is tools/edit_server.py still running?' : 'The fur is in fur/settings.json, and on the cat'); } catch (e) {} };
-function savePart(key, settings) {
-  const part = key.replace(/(Siamese|Black)$/, ''), lay = GAV[part] && GAV[part].layout;
-  if (lay) settings = { ...settings, pointsLayout: lay };   // (which layout of the drawing its flow points are on)
-  all[key] = settings;
+let saving = 0, failed = false, waitT = null; const waiting = new Set();
+const note = () => { try { if (parent !== window) parent.savedNote('fur', failed ? 'err' : waiting.size || saving ? 'busy' : '', failed ? 'Could not write fur/settings.json. Is tools/edit_server.py still running?' : 'The fur is in fur/settings.json, and on the cat'); } catch (e) {} };
+function save(key) {
   saving++; note();
-  fetch('__save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: key, settings }) })
+  fetch('__save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: key, settings: all[key] }) })
     .then(r => { if (!r.ok) throw r.status; failed = false; $('saveErr').textContent = ''; }).catch(() => { failed = true; $('saveErr').textContent = 'Not saved'; }).finally(() => { saving--; note(); });
-  chan.postMessage({ part: key, settings });
+}
+function put(part, patch, c = coat) {
+  const key = part + c; all[key] = c === coat ? { ...valuesOf(part), ...patch } : { ...(all[key] || {}), ...patch };
+  chan.postMessage({ part: key, settings: all[key] });
+  waiting.add(key); note(); clearTimeout(waitT); waitT = setTimeout(() => { const K = [...waiting]; waiting.clear(); K.forEach(save); }, 400);
 }
 
-/* ---------- the sliders: no numbers, a scale round what looks right on Gav. The middle (0) is that value, set for the cat, the ears and the
-   inner ears each; left is less, right more, up to what still looks like fur. Where the middle sits at an end of what the fur can take,
-   or a slider has no right value (a direction, soft to crisp), it runs evenly from end to end. Moved by the arrows, a step at a time ---------- */
+/* ---------- the sliders: no numbers, a scale round the fur's own default (the middle, 0): left is less, right more, up to what still looks
+   like fur. Where the middle sits at an end of what the fur can take, or a slider has no right value, it runs evenly from end to end ---------- */
 // [key, label, lo, hi, left word, right word, decimals, centred]
-const GROUPS = {
-  'Fur': [
-    // (the edge's length first: no hair is longer, and the inside's is a share of it, so it only changes the inside: fur.js edgeHair)
-    ['edgeHair', 'Edge hair length', 8, 120, 'tighter outline', 'fluffier outline', 0, true],
-    ['hairInner', 'Hair length inside', 0, 1, 'shorter', 'as long as the edge', 2, true],
-    // (one density all over a part: the cat page gives the inside the edge's. Gone 2026-12-14, with Hair length near edge and Edge band
-    // width: the fur is the same all over, the edge hairs only a fringe as deep as they are long, see furLen in the cat page)
-    ['edgeDensity', 'Density', 0.5, 6, 'thinner', 'thicker', 1, true],
-    ['crisp', 'Sharp inner hairs', 0, 1, 'soft', 'crisp', 2, false], ['variation', 'Strand variation', 0, 0.5, 'even colour', 'streaky', 2, true],
-    ['rim', 'Top edge brightness', 0, 0.6, 'none', 'glowing top', 2, true], ['rimSpread', 'Top light spread', 0, 150, 'edge only', 'over the body', 0, true],
-    ['backSock', 'Back leg socks', 0, 1, 'none', 'up the leg', 2, false],
-  ],
-  'Shape blur': [['blur', 'Shape blur', 0, 100, 'sharper', 'softer', 0, true], ['hairInset', 'Fur outset', 0, 15, 'slimmer', 'fatter', 1, true]],
-  'Color': [['colorBlur', 'Color blur', 0, 60, 'crisp markings', 'soft markings', 0, true], ['shading', 'Shading', 0, 1, 'flat', 'rounder', 2, true]],
-};
-// the middles: what looked right on 2026-11-20 (Fur outset as shown: how far outside the outline the fur starts)
-const MID = {
-  Cat: { rimSpread: 50, edgeHair: 58, hairInner: 0.42, hairNear: 0.4, innerDensity: 1, edgeDensity: 2.9, edgeBand: 120, variation: 0.25, rim: 0.05, blur: 17, hairInset: 2, waviness: 0.43, colorBlur: 20, shading: 0.1 },
-  Ears: { edgeHair: 20, hairInner: 0.2, hairNear: 0.5, innerDensity: 1, edgeDensity: 3.9, edgeBand: 101, variation: 0.22, rim: 0, blur: 5, hairInset: 0, waviness: 0.41, colorBlur: 12, shading: 0 },
-  'Inner ears': { hairMin: 3, hairMax: 5, edgeLength: 0.5, innerDensity: 0.25, edgeDensity: 1.9, edgeBand: 25, variation: 0.14, rim: 0, blur: 1, hairInset: 0, waviness: 0.24, colorBlur: 0, shading: 0 },
-};
-MID.Head = MID.Cat;
-// the new fur's sliders (rim-fur.js has what each does); the middle: its own default
 const RIM_GROUPS = {
   'Fur': [   // (the edge's hairs; the fur inside is made of the same ones, see rim-fur.js)
     ['len', 'Fur behind', 2, 24, 'shorter', 'longer', 1, true], ['lenOver', 'Fur over the edge', 0.4, 1.6, 'shorter', 'longer', 2, true], ['lenTail', 'Tail', 0.2, 2.2, 'shorter', 'longer', 2, true],
@@ -197,111 +137,57 @@ const RIM_GROUPS = {
     ['lenLegs', 'Lower legs & paws', 0.1, 1.6, 'shorter', 'longer', 2, true], ['lenEars', 'Ears', 0.1, 1.4, 'shorter', 'longer', 2, true],
     ['reach', 'Edge fade', 0.1, 1, 'edge only', 'from the middle', 2, true],
     ['per', 'Density', 2, 16, 'thinner', 'thicker', 1, true], ['width', 'Hair thickness', 0.15, 1.2, 'finer', 'thicker', 2, true],
-    ['out', 'Stands out', 0, 2, 'lies flat', 'stands out', 2, true], ['variation', 'Strand variation', 0, 0.5, 'even colour', 'streaky', 2, true],
+    ['out', 'Stands out', 0, 2, 'lies flat', 'stands out', 2, true], ['variation', 'Strand variation', 0, 0.5, 'even colour', 'streaky', 3, true],
     ['rim', 'Top edge brightness', 0, 0.8, 'none', 'glowing top', 2, true], ['shade', 'Underside shade', 0, 0.5, 'none', 'darker', 3, true],
   ],
   'Dark parts': [['fade', 'Fade from pale to dark', 0.6, 2.6, 'short', 'long', 2, true], ['streak', 'Strands on dark fur', 0, 1, 'solid dark', 'lighter strands', 2, true], ['backSock', 'Back leg socks', 0, 1, 'none', 'up the leg', 2, false]],
 };
-if (RIM) MID.Cat = RIM_DEFAULTS;
-// hair length: one length for the edge and the rest as shares of it; a part saved before that: from its old three (as the cat page does, see furLen there)
-const LEN_KEYS = ['edgeHair', 'hairInner'];
-const furLen = v => { v = v || {}; const num = x => typeof x === 'number', c = x => Math.min(1, Math.max(0, x)), eh = num(v.edgeHair) ? v.edgeHair : (v.hairMax ?? 18) * (1 + (v.edgeLength ?? 1.8)) * 1.25;
-  return { edgeHair: eh, hairInner: num(v.hairInner) ? v.hairInner : c((v.hairMin ?? 5) / (eh || 1)) }; };
-// shown the other way round: Fur outset is how far outside Gav's outline the fur starts (fur.js's hairInset below 0)
-const FLIP = new Set(['hairInset']);
-// one light over the whole cat: set only with the cat's values (the ears take it from them)
-const CAT_ONLY = ['rim', 'rimSpread'];
-const inputs = {};
+const INNER = [['glowMid', 'Middle colour reaches', 0.05, 0.95, 'less', 'further', 2, true]];   // (where, how big, how long and which way: on the ear itself)
+const MID = { ...RIM_DEFAULTS, glowMid: GLOW.glowMid };
 // the scale (-1 … 1) ↔ a value: through the middle, or evenly from end to end
-const midOf = ([key, , lo, hi, , , , centred]) => { const m = centred && MID[target][key]; return m === undefined || m === false || m - lo < 0.03 * (hi - lo) || hi - m < 0.03 * (hi - lo) ? (lo + hi) / 2 : m; };
+const midOf = ([key, , lo, hi, , , , centred]) => { const m = centred && MID[key]; return m === undefined || m === false || m - lo < 0.03 * (hi - lo) || hi - m < 0.03 * (hi - lo) ? (lo + hi) / 2 : m; };
 const toValue = (d, s) => { const [, , lo, hi, , , dec] = d, m = midOf(d), v = s < 0 ? m + s * (m - lo) : m + s * (hi - m); return +v.toFixed(dec); };
 const toScale = (d, v) => { const [, , lo, hi] = d, m = midOf(d); v = Math.min(hi, Math.max(lo, v)); return v < m ? (v - m) / (m - lo || 1) : (v - m) / (hi - m || 1); };
 // a bar is moved by its arrows, a step at a time (the user, 2026-12-14: steps, not dragging): the bar itself only shows where the value is.
 // Held down, an arrow keeps stepping. Double-click the name: back to the middle
 const STEP = 0.05;   // (of the scale -1 … 1: 20 steps each side of the middle)
-let held = false;   // (an arrow is down: the fur is made again when it is let go, not between its steps)
 const barRow = (label, left, right) => `<span title="Double-click: back to the middle">${label}</span><div><div class="bar"><button class="st" data-d="-1" title="One step ${left}">◀</button>` +
   `<input type="range" min="-1" max="1" step="0.01" list="mid" tabindex="-1"><button class="st" data-d="1" title="One step ${right}">▶</button></div><div class="ends"><i>${left}</i><i>${right}</i></div></div>`;
 function stepper(row, inp) {
   // (to the next step's mark that way, so a value saved between two marks lands on one)
   const step = d => { const c = +inp.value / STEP, n = Math.min(1, Math.max(-1, (d > 0 ? Math.floor(c + 1e-6) + 1 : Math.ceil(c - 1e-6) - 1) * STEP)); if (n === +inp.value) return; inp.value = n; inp.oninput(); };
   for (const b of row.querySelectorAll('.st')) { const d = +b.dataset.d; let wait, rep;
-    const stop = () => { clearTimeout(wait); clearInterval(rep); if (held) { held = false; queue({}); } };
-    b.onpointerdown = e => { if (e.button) return; stop(); held = true; step(d); wait = setTimeout(() => rep = setInterval(() => step(d), 110), 420); };
+    const stop = () => { clearTimeout(wait); clearInterval(rep); };
+    b.onpointerdown = e => { if (e.button) return; stop(); step(d); wait = setTimeout(() => rep = setInterval(() => step(d), 110), 420); };
     b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
     b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); step(d); } }; }
   row.querySelector('span').ondblclick = () => { inp.value = 0; inp.oninput(); };
 }
-for (const [name, list] of Object.entries(GROUPS)) {
-  const det = document.createElement('details'); det.open = name === 'Fur' || name === 'Shape blur';
-  det.innerHTML = `<summary>${name}</summary>`;
-  for (const d of list) {
-    const [key, label, , , left, right] = d, row = document.createElement('div'); row.className = 'ctl';
-    row.innerHTML = barRow(label, left, right);
-    const inp = row.querySelector('input');
-    inp.oninput = () => { const v = toValue(d, +inp.value); queue({ [key]: FLIP.has(key) ? -v : v }); };
-    stepper(row, inp);
-    inputs[key] = { inp, d };
-    det.appendChild(row);
-  }
-  $('groups').appendChild(det);
+const inputs = {};
+function slider(box, d, part) {
+  const [key, label, , , left, right] = d, row = document.createElement('div'); row.className = 'ctl'; row.innerHTML = barRow(label, left, right);
+  const inp = row.querySelector('input'); inp.oninput = () => put(part, { [key]: toValue(d, +inp.value) });
+  stepper(row, inp); inputs[key] = { inp, d, part }; box.appendChild(row);
 }
-// the new fur's: shown on the cat at every step (cheap: no picture to make again), saved a moment after. Back leg socks: the drawing's own, kept
-// with the legs' values as before
-const rimInputs = {}; let rimPend = {}, rimT;
-function rimQueue(key, v) {
-  const part = key === 'backSock' ? 'legs' : 'rim';
-  all[part + coat] = { ...valuesOf(part), [key]: v }; chan.postMessage({ part: part + coat, settings: all[part + coat] });
-  waiting = true; note();
-  rimPend[part] = coat; clearTimeout(rimT); rimT = setTimeout(() => { const p = rimPend; rimPend = {}; waiting = false; for (const [k, c] of Object.entries(p)) savePart(k + c, all[k + c]); }, 400);
-}
-if (RIM) for (const [name, list] of Object.entries(RIM_GROUPS)) {
+for (const [name, list] of Object.entries(RIM_GROUPS)) {
   const det = document.createElement('details'); det.open = true; det.innerHTML = `<summary>${name}</summary>`;
-  for (const d of list) {
-    const [key, label, , , left, right] = d, row = document.createElement('div'); row.className = 'ctl'; row.innerHTML = barRow(label, left, right);
-    const inp = row.querySelector('input'); inp.oninput = () => rimQueue(key, toValue(d, +inp.value));
-    stepper(row, inp); rimInputs[key] = { inp, d }; det.appendChild(row);
-  }
+  for (const d of list) slider(det, d, d[0] === 'backSock' ? 'legs' : 'rim');
+  if (name === 'Dark parts') { det.insertAdjacentHTML('beforeend', '<div class="row"><label class="sw"><input type="color" id="sheen">Light strands</label></div>'); }
   $('rim').appendChild(det);
 }
-$('groups').insertAdjacentHTML('beforeend', '<datalist id="mid"><option value="0"></option></datalist>');   // (the middle's mark)
-// the inner ears: their colour (a gradient each, its middle dragged on the ear with Move gradient) and how their edge melts into the ear
-const INNER = {
-  innerShape: [['glowMid', 'Middle colour reaches', 0.05, 0.95, 'less', 'further', 2, true]],   // (where, how big, how long and which way: on the ear itself, Move gradient)
-  innerEdge: [['blur', 'Edge melt', 0, 30, 'sharp', 'soft', 0, true], ['edgeLength', 'Ear hairs over it', 0, 3, 'shorter', 'longer', 1, true]],
-};
-Object.assign(MID['Inner ears'], { glowMid: 0.5 });
-for (const [box, list] of Object.entries(INNER)) for (const d of list) {
-  const [key, label, , , left, right] = d, row = document.createElement('div'); row.className = 'ctl';
-  row.innerHTML = barRow(label, left, right);
-  const inp = row.querySelector('input');
-  inp.oninput = () => queue({ [key]: toValue(d, +inp.value) });
-  stepper(row, inp);
-  inputs['inner.' + key] = { inp, d, key };
-  $(box).appendChild(row);
-}
-// the colours: the inner ears' own, else what the cat shows now (its Inner ear middle / outer and the points' dark)
-const innerColors = () => valuesOf('innerEars').glowColors || (() => { try { return [...frame.contentDocument.getElementById('earGlowL').children].map(e => e.getAttribute('stop-color')); } catch (e) { return ['#bf776c', '#a9756d', '#312526']; } })();
-[0, 1, 2].forEach(k => $('gc' + k).oninput = () => { const c = innerColors().slice(); c[k] = $('gc' + k).value; queue({ glowColors: c }); });
+$('sheen').oninput = () => put('rim', { sheen: $('sheen').value });
+for (const d of INNER) slider($('innerShape'), d, 'innerEars');
+$('rim').insertAdjacentHTML('beforeend', '<datalist id="mid"><option value="0"></option></datalist>');   // (the middle's mark)
+// the inner ears' colours: their own, else what the cat shows now (its Inner ear middle / outer and the points' dark)
+const innerColors = () => valuesOf('innerEars').glowColors || (() => { try { return [...$('cat').contentDocument.getElementById('earGlowL').children].map(e => e.getAttribute('stop-color')); } catch (e) { return ['#bf776c', '#a9756d', '#312526']; } })();
+[0, 1, 2].forEach(k => $('gc' + k).oninput = () => { const c = innerColors().slice(); c[k] = $('gc' + k).value; put('innerEars', { glowColors: c }); });
 function syncControls() {
-  const rim = RIM && target === 'Cat'; $('rim').hidden = !rim;
-  // (the new fur: no spines, no source points of its own; the head's points with the head, the gradients with the inner ears)
-  for (const b of document.querySelectorAll('[data-mode]')) if (b.id !== 'glowMode') b.hidden = RIM && target !== 'Head';
-  if (rim) { $('groups').hidden = $('inner').hidden = true; const s = { ...valuesOf('rim'), backSock: valuesOf('legs').backSock || 0 }; for (const [k, { inp, d }] of Object.entries(rimInputs)) inp.value = toScale(d, s[k]); return; }
-  const inner = target === 'Inner ears', raw = valuesOf(mainPart()), s = { ...DEFAULTS, ...GLOW, backSock: 0, ...raw, ...(inner ? {} : furLen(raw)) };
-  $('groups').hidden = inner; $('inner').hidden = !inner;
-  for (const [key, { inp, d }] of Object.entries(inputs)) { const k = d[0]; inp.value = toScale(d, FLIP.has(k) ? Math.max(0, -s[k]) : s[k]); }
-  $('innerEdge').hidden = RIM;   // (the old fur's edge)
-  for (const k of CAT_ONLY) inputs[k].inp.closest('.ctl').hidden = target !== 'Cat' && target !== 'Head';   // (the light: the cat's, the ears take it)
-  for (const k of ['backSock']) inputs[k].inp.closest('.ctl').hidden = target !== 'Cat';   // (Gav's own, on his back legs)
-  if (inner) innerColors().forEach((c, k) => { if (c) $('gc' + k).value = c; });
-}
-// a value moved: every part of this coat takes it (a moment after the slider stops: each part's fur is made again)
-let pending = {}, timer;
-function queue(patch) {
-  Object.assign(pending, patch); clearTimeout(timer); if (Object.keys(pending).length) { waiting = true; note(); } if (held || !Object.keys(pending).length) return;
-  // (a length moved: the part's two lengths are saved together, so one saved before they were shares keeps the other two as they look)
-  timer = setTimeout(() => { const p = pending; pending = {}; waiting = false; for (const part of TARGETS[target]) { const v = valuesOf(part); savePart(part + coat, { ...v, ...(LEN_KEYS.some(k => k in p) ? furLen(v) : {}), ...p }); } }, 300);
+  const ears = target === 'Inner ears';
+  $('rim').hidden = ears; $('inner').hidden = $('ctlRow').hidden = !ears;
+  for (const [k, { inp, d, part }] of Object.entries(inputs)) inp.value = toScale(d, { backSock: 0, ...(part === 'innerEars' ? GLOW : {}), ...valuesOf(part) }[k]);
+  $('sheen').value = valuesOf('rim').sheen;
+  innerColors().forEach((c, k) => { if (c) $('gc' + k).value = c; });
+  showCtl(); wake();
 }
 
 /* ---------- the cat in the frame ---------- */
@@ -317,236 +203,84 @@ async function catReady() {
 const POSE_NAMES = { stand: 'As drawn', sit: 'Sit', sitMid: 'Sitting down', lie: 'Lie', lieMid: 'Lying down', stretch: 'Stretch', reach: 'Reach',
   jumpReady: 'Ready to jump', jumpPush: 'Jump', jumpFly: 'In the air', jumpAbsorb: 'Landing' };
 let pose = 'stand';
-function setPose(name) { pose = name; $('pose').value = name; if (!cd()) return; cd().furEdit = null; cd().pose(name); wake(); }
+function setPose(name) { pose = name; $('pose').value = name; if (cd()) cd().pose(name); wake(); }
 $('pose').replaceChildren(...Object.entries(POSE_NAMES).map(([k, v]) => new Option(v, k)));
 $('pose').onchange = () => setPose($('pose').value);
-
 for (const k of Object.keys(COATS)) $('coat').append(new Option(k, k));
 for (const k of Object.keys(TARGETS)) $('target').append(new Option(k, k));
-// (the inner ears' gradients only with the ears)
-const earTarget = () => target === 'Inner ears';
-$('target').onchange = () => { target = $('target').value; syncControls();
-  $('glowMode').hidden = !earTarget(); if (RIM ? (mode === 'glow') !== earTarget() : mode === 'glow' && !earTarget()) document.querySelector(RIM && earTarget() ? '[data-mode=glow]' : '[data-mode=move]').click(); };
+$('target').onchange = () => { target = $('target').value; if (target === 'Inner ears' && pose !== 'stand') setPose('stand'); syncControls(); };   // (the gradients go on the cat as drawn)
 $('coat').onchange = () => { coat = $('coat').value; cd()?.setCoat(COATS[coat]); syncControls(); };
 
-/* ---------- where things are: the cat's body units ↔ this page (the overlay's pixels) ---------- */
-const wrapRect = () => $('wrap').getBoundingClientRect();
-const fromClient = (M, x, y) => { const q = new DOMPoint(x, y).matrixTransform(M); return [q.x, q.y]; };   // (frame client px → this page, via M = the frame's CTM)
+/* ---------- the inner ears' gradients, set on the ears themselves: each one's middle at 0–1 of its ear's box ---------- */
 const toPage = (M, x, y) => { const q = new W.DOMPoint(x, y).matrixTransform(M); return [q.x, q.y]; };   // a point in M's units → the overlay's px (the frame fills the box)
 const toUnits = (M, px, py) => { const q = new W.DOMPoint(px, py).matrixTransform(M.inverse()); return [q.x, q.y]; };
-const mouse = e => { const r = wrapRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-
-/* each part's flow points (0–1 of its own fur's stage) on the cat as it is now: a drawing's spot rides its nearest line, as the fur
-   does (fur.js bend): as far along that line and as far to its side, on the line where it is now, so a point stays on its part
-   through every position. (Until 2026-12-14 it only moved as far as the line's first point had, without turning or bending with it:
-   off the pose as drawn, a point on the neck stood in the air beside the cat. The user: a point has to stay on the cat's part) */
-const segDist = (P, x, y) => { let d = Infinity; for (let i = 0; i + 1 < P.length; i++) { const [a, b] = [P[i], P[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t)); } return d; };
-// a spot against a line: the segment it is nearest, how far along it (t; past the line's ends, beyond 0 / 1), then what is left: along (u) and across (n)
-const onLine = (P, x, y) => { let b = null;
-  for (let i = 0; i + 1 < P.length; i++) { const A = P[i], B = P[i + 1], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, raw = ((x - A[0]) * dx + (y - A[1]) * dy) / (l * l);
-    const t = Math.max(0, Math.min(1, raw)), ox = x - A[0] - dx * t, oy = y - A[1] - dy * t, d = Math.hypot(ox, oy);
-    if (!b || d < b.d) b = { i, t, d, u: (ox * dx + oy * dy) / l, n: (oy * dx - ox * dy) / l }; }
-  return b; };
-// … and from there on another line with as many points (w: how wide the part is there against as drawn, a line's third value)
-const offLine = (P, { i, t, u, n }, wide) => { const A = P[i], B = P[i + 1], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, w = wide ? (A[2] ?? 1) * (1 - t) + (B[2] ?? 1) * t : 1;
-  return [A[0] + dx * t + (dx * u - dy * n * w) / l, A[1] + dy * t + (dy * u + dx * n * w) / l]; };
-const widthAt = (P, { i, t }) => ((P[i][2] ?? 1) * (1 - t) + (P[i + 1][2] ?? 1) * t) || 1;
-const nearest = (L, x, y) => { let j = 0, b = Infinity; L.forEach((P, i) => { if (!P) return; const d = segDist(P, x, y); if (d < b) { b = d; j = i; } }); return [j, b]; };
-function maps() {
-  const M = cd()?.furMap(); if (!M) return null;
-  const byPart = {};
-  for (const g of M.parts) if (!byPart[g.part]) byPart[g.part] = g;   // (the legs' two groups: one drawing)
-  const out = [];
-  for (const g of Object.values(byPart)) {
-    const { fit } = g;
-    out.push({ part: g.part, lines: g.now,
-      toBody: (sx, sy) => { const x = (sx * 780 - fit.tx) / fit.s, y = (sy * 780 - fit.ty) / fit.s, [j] = nearest(g.rest, x, y); return offLine(g.now[j], onLine(g.rest[j], x, y), true); },
-      // (only: the spines it may land on, a leg's source on its own leg's pieces; it gives which it landed on as its third)
-      toStage: (bx, by, only) => { const L = only ? g.now.map((P, i) => only(i) ? P : null) : g.now, [j] = nearest(L, bx, by), at = onLine(g.now[j], bx, by), [x, y] = offLine(g.rest[j], { ...at, n: at.n / widthAt(g.now[j], at) }); return [(x * fit.s + fit.tx) / 780, (y * fit.s + fit.ty) / 780, j]; } });
-  }
-  if (M.head) { const { fit, ctm } = M.head;
-    out.push({ part: 'head', head: true,
-      toPagePt: (sx, sy) => toPage(ctm, (sx * 780 - fit.tx) / fit.s, (sy * 780 - fit.ty) / fit.s),
-      toStageFromPage: (px, py) => { const [x, y] = toUnits(ctm, px, py); return [(x * fit.s + fit.tx) / 780, (y * fit.s + fit.ty) / 780]; } }); }
-  return { body: M.body, list: out, inner: M.inner };
-}
-// every point shown: [part, index, x, y (overlay px)]
-function shownPoints(m) {
-  const P = [];
-  for (const it of m.list) {
-    if (RIM && target !== 'Head') continue;
-    const pts = valuesOf(it.part).points || [];
-    pts.forEach((q, i) => { const [x, y] = it.head ? it.toPagePt(q.x, q.y) : toPage(m.body, ...it.toBody(q.x, q.y)); P.push([it.part, i, x, y]); });
-  }
-  return P;
-}
-// the part a spot of the cat belongs to: the head or an ear if it is on its drawing, else the body's part whose line is nearest
-function partAt(m, px, py) {
-  const doc = frame.contentDocument, on = id => { const el = doc.getElementById(id); if (!el || !el.isPointInFill) return false; const [x, y] = toUnits(el.getScreenCTM(), px, py); return el.isPointInFill(new W.DOMPoint(x, y)); };
-  if (on('skull')) return m.list.find(it => it.head) || null;
-  if (on('earL') || on('earR')) return m.list.find(it => it.part === 'ears') || null;
-  const [bx, by] = toUnits(m.body, px, py); let best = null, bd = Infinity;
-  for (const it of m.list) if (!it.head && it.part !== 'ears' && it.part !== 'innerEars') { const [, d] = nearest(it.lines, bx, by); if (d < bd) { bd = d; best = it; } }
-  return best;
-}
-
-/* ---------- modes: Move (drag a spine's dot, only to look; or a flow point), + Source point, Remove point, Move gradient ---------- */
-let mode = 'move';
-document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
-  mode = b.dataset.mode;
-  if (mode === 'glow' && pose !== 'stand') setPose('stand');   // (the gradients go on the cat as drawn; a point in any position: it rides its part, see maps)
-  document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b));
-  $('overlay').classList.toggle('place', mode !== 'move');
-});
-
-// the inner ears' gradients (G): each one's middle at 0–1 of its ear's box
-let G = glowOf(all['innerEars' + coat]);   // (the middles as they are dragged; the rest is saved through the sliders)
-const saveGlow = () => savePart('innerEars' + coat, { ...valuesOf('innerEars'), glow: G.glow });
-let glowT = null; const glowSoon = () => { clearTimeout(glowT); glowT = setTimeout(saveGlow, 150); };
-function glowAt(m, px, py, pick) {
-  if (pick == null) G = glowOf(valuesOf('innerEars'));
-  const E = m.inner.map(e => e && { ...e, mid: toPage(e.ctm, e.b.x + e.b.width / 2, e.b.y + e.b.height / 2) });
-  // (a click picks the inner ear it is on or near, within half the ear's size round it; anywhere else it does nothing)
-  let i = pick; if (i == null) { let bd = Infinity; E.forEach((e, k) => { if (!e) return; const [x, y] = toUnits(e.ctm, px, py), u = (x - e.b.x) / e.b.width, v = (y - e.b.y) / e.b.height;
-    if (u < -0.5 || u > 1.5 || v < -0.5 || v > 1.5) return; const d = Math.hypot(e.mid[0] - px, e.mid[1] - py); if (d < bd) { bd = d; i = k; } }); }
-  if (i == null) return null;
-  const { b, ctm } = E[i], [x, y] = toUnits(ctm, px, py), r = v => +Math.min(1.5, Math.max(-0.5, v)).toFixed(3);
-  G = { ...G, glow: G.glow.map((g, k) => k === i ? { ...g, x: r((x - b.x) / b.width), y: r((y - b.y) / b.height) } : g) };
-  glowSoon(); return i;
-}
-
-// dragging: a spine's dot (FUR_EDIT in the cat: shown, never saved), a flow point (saved when let go), an ear's gradient
-let drag = null;
-const LINE = { body: 'body', legs: 'legs', tail: 'tail' };
-function carried(P, H, Hb) {   // P moved as far as the spot of the body nearest its root moved (H before → Hb after); it doesn't turn
-  let best = null;
-  for (let k = 0; k < H.length - 1; k++) {
-    const A = H[k], B = H[k + 1], dx = B[0] - A[0], dy = B[1] - A[1], t = Math.max(0, Math.min(1, ((P[0][0] - A[0]) * dx + (P[0][1] - A[1]) * dy) / (dx * dx + dy * dy || 1)));
-    const d = Math.hypot(P[0][0] - A[0] - dx * t, P[0][1] - A[1] - dy * t); if (!best || d < best.d) best = { k, t, d };
-  }
-  const { k, t } = best, mx = (Hb[k][0] - H[k][0]) * (1 - t) + (Hb[k + 1][0] - H[k + 1][0]) * t, my = (Hb[k][1] - H[k][1]) * (1 - t) + (Hb[k + 1][1] - H[k + 1][1]) * t;
-  return P.map(q => [q[0] + mx, q[1] + my]);
-}
+const mouse = e => { const r = $('wrap').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const inner = () => { const m = cd()?.furMap(); return m ? m.inner : null; };
+const clamp = (v, a, z) => +Math.min(z, Math.max(a, v)).toFixed(3);
+const inEar = (e, px, py) => { const [x, y] = toUnits(e.ctm, px, py); return [(x - e.b.x) / e.b.width, (y - e.b.y) / e.b.height]; };
+const setGlow = (i, q) => put('innerEars', { glow: glowOf(valuesOf('innerEars')).glow.map((g, k) => k === i ? { ...g, ...q } : g) });
+let drag = null;   // { i: which ear, h: c its middle, len its length and turn, wid its width }
 $('overlay').addEventListener('pointerdown', e => {
-  const m = maps(); if (!m) return;
-  const [px, py] = mouse(e), t = e.target.closest('[data-pt],[data-sp],[data-gh]');
-  e.preventDefault();
-  if (t && t.dataset.gh) { const [i, h] = t.dataset.gh.split(','); G = glowOf(valuesOf('innerEars')); drag = { kind: 'gh', i: +i, h }; return; }   // a gradient's handle
-  if (t && t.dataset.sp && mode === 'move') {   // a spine's dot
-    const [line, j, i] = t.dataset.sp.split(',');
-    if (!cd().furEdit) cd().furEdit = JSON.parse(JSON.stringify(cd().furSpines()));
-    drag = { kind: 'spine', line, j: +j, i: +i }; return;
-  }
-  if (t && t.dataset.pt) {   // a flow point
-    const [part, i] = t.dataset.pt.split(','), it = m.list.find(x => x.part === part), pts = JSON.parse(JSON.stringify(valuesOf(part).points || []));
-    if (mode === 'remove') { if (SOURCE_NAMES[part]) return; pts.splice(+i, 1); savePart(part + coat, { ...valuesOf(part), points: pts }); return; }   // (the body's and the legs' own sources stay)
-    if (mode !== 'glow') { drag = { kind: 'point', it, i: +i, pts, at: [px, py] }; return; }
-  }
-  if (mode === 'source') {
-    const it = partAt(m, px, py); if (!it) return;
-    const [sx, sy, j] = it.head ? it.toStageFromPage(px, py) : it.toStage(...toUnits(m.body, px, py));
-    // (the body, the tail and a leg have one source each: placing one there moves it, the leg's the one of the leg clicked on)
-    if (SOURCE_NAMES[it.part]) { const name = it.part === 'legs' ? legOfSpine(j) : it.part, pts = valuesOf(it.part).points.map(q => q.name === name ? { ...q, x: +sx.toFixed(4), y: +sy.toFixed(4), on: j } : q);
-      if (name) savePart(it.part + coat, { ...valuesOf(it.part), points: pts }); return; }
-    const pts = [...(valuesOf(it.part).points || []), { x: +sx.toFixed(4), y: +sy.toFixed(4), type: 'source', strength: 1 }];
-    savePart(it.part + coat, { ...valuesOf(it.part), points: pts });
-  } else if (mode === 'remove') {   // the nearest point within reach
-    let best = null, bd = 24; for (const [part, i, x, y] of shownPoints(m)) { if (SOURCE_NAMES[part]) continue; const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = [part, i]; } }
-    if (best) { const pts = [...valuesOf(best[0]).points]; pts.splice(best[1], 1); savePart(best[0] + coat, { ...valuesOf(best[0]), points: pts }); }
-  } else if (mode === 'glow') { const i = glowAt(m, px, py, null); if (i != null) drag = { kind: 'glow', i }; }
+  const E = inner(); if (!E) return; e.preventDefault();
+  const t = e.target.closest('[data-gh]'); if (t) { const [i, h] = t.dataset.gh.split(','); drag = { i: +i, h }; return; }
+  // (a click puts the middle there, of the inner ear it is on or near, within half the ear's size round it; anywhere else it does nothing)
+  const [px, py] = mouse(e); let i = null, bd = Infinity;
+  E.forEach((q, k) => { if (!q) return; const [u, v] = inEar(q, px, py), d = Math.hypot(u - 0.5, v - 0.5); if (u > -0.5 && u < 1.5 && v > -0.5 && v < 1.5 && d < bd) { bd = d; i = k; } });
+  if (i !== null) { drag = { i, h: 'c' }; moved(E, px, py); }
 });
-addEventListener('pointermove', e => {
-  if (!drag) return;
-  const m = maps(); if (!m) return;
-  const [px, py] = mouse(e);
-  if (drag.kind === 'spine') {
-    const E = cd().furEdit, q = toUnits(m.body, px, py), L = E[drag.line][drag.j], before = E.body[0].map(p => [...p]);
-    L[drag.i] = [q[0], q[1]];
-    if (drag.line === 'body') { E.legs = E.legs.map(P => carried(P, before, E.body[0])); E.tail = E.tail.map(P => carried(P, before, E.body[0])); }   // (the legs and tail go with the body)
-    cd().furEdit = E;
-  } else if (drag.kind === 'point') drag.at = [px, py];
-  else if (drag.kind === 'glow') glowAt(m, px, py, drag.i);
-  else if (drag.kind === 'gh') {   // its middle moved, its length turned round it or its width: as in a drawing program
-    const e2 = m.inner[drag.i]; if (!e2) return;
-    const { b, ctm } = e2, [x, y] = toUnits(ctm, px, py), u = (x - b.x) / b.width, v = (y - b.y) / b.height, q = { ...G.glow[drag.i] }, cl = (v, a, z) => +Math.min(z, Math.max(a, v)).toFixed(3);
-    if (drag.h === 'c') { q.x = cl(u, -0.5, 1.5); q.y = cl(v, -0.5, 1.5); }
-    else if (drag.h === 'len') { const dx = u - q.x, dy = v - q.y; q.turn = +(Math.atan2(-dx, dy) * 180 / Math.PI).toFixed(1); q.oval = cl(Math.hypot(dx, dy) / q.r, 0.2, 5); }
-    else { const L = q.r * q.oval, a = q.turn * Math.PI / 180, w = Math.abs((u - q.x) * Math.cos(a) + (v - q.y) * Math.sin(a)); q.r = cl(w, 0.03, 1.5); q.oval = cl(L / q.r, 0.2, 5); }
-    G = { ...G, glow: G.glow.map((g, k) => k === drag.i ? q : g) }; glowSoon();
-  }
-});
-addEventListener('pointerup', () => {
-  const d = drag; drag = null; if (!d || d.kind !== 'point') return;
-  const m = maps(); if (!m) return;
-  const it = d.it, [px, py] = d.at, q0 = d.pts[d.i], leg = it.part === 'legs' && q0.name;
-  const [sx, sy, j] = it.head ? it.toStageFromPage(px, py) : it.toStage(...toUnits(m.body, px, py), leg ? i => legOfSpine(i) === leg : undefined);
-  d.pts[d.i] = { ...q0, x: +sx.toFixed(4), y: +sy.toFixed(4), ...(leg ? { on: j } : {}) };
-  savePart(it.part + coat, { ...valuesOf(it.part), points: d.pts });
-});
-
-/* ---------- the overlay, drawn from where the cat is: every frame while something is dragged or just after the page was used,
-   else a few times a second (the cat is still then; see FUR_STILL in the cat page) ---------- */
-// the controls on the cat (spine dots, flow points, gradients): shown or not, remembered in this browser
-try { $('showCtl').checked = localStorage.getItem('furShowCtl') !== '0'; } catch (e) {}
-const showCtl = () => $('overlay').classList.toggle('off', !$('showCtl').checked);
-$('showCtl').onchange = () => { showCtl(); try { localStorage.setItem('furShowCtl', $('showCtl').checked ? '1' : '0'); } catch (e) {} };
-showCtl();
-let awakeUntil = 0, overlayT = null;
-function wake() {
-  awakeUntil = performance.now() + 1500;
-  if (overlayT) { clearTimeout(overlayT); overlayT = null; requestAnimationFrame(drawOverlay); }
+function moved(E, px, py) {   // its middle moved, its length turned round it or its width: as in a drawing program
+  const e = E[drag.i]; if (!e) return;
+  const [u, v] = inEar(e, px, py), q = glowOf(valuesOf('innerEars')).glow[drag.i];
+  if (drag.h === 'c') setGlow(drag.i, { x: clamp(u, -0.5, 1.5), y: clamp(v, -0.5, 1.5) });
+  else if (drag.h === 'len') { const dx = u - q.x, dy = v - q.y; setGlow(drag.i, { turn: +(Math.atan2(-dx, dy) * 180 / Math.PI).toFixed(1), oval: clamp(Math.hypot(dx, dy) / q.r, 0.2, 5) }); }
+  else { const L = q.r * q.oval, a = q.turn * Math.PI / 180, r = clamp(Math.abs((u - q.x) * Math.cos(a) + (v - q.y) * Math.sin(a)), 0.03, 1.5); setGlow(drag.i, { r, oval: clamp(L / r, 0.2, 5) }); }
 }
+addEventListener('pointermove', e => { if (!drag) return; const E = inner(); if (E) moved(E, ...mouse(e)); });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { drag = null; });
+
+/* ---------- the overlay, drawn from where the ears are: every frame while something is dragged or just after the page was used,
+   else a few times a second. Its handles shown or not, remembered in this browser ---------- */
+try { $('showCtl').checked = localStorage.getItem('furShowCtl') !== '0'; } catch (e) {}
+function showCtl() { const on = target === 'Inner ears' && $('showCtl').checked; $('overlay').classList.toggle('off', !on); $('overlay').classList.toggle('place', on); }
+$('showCtl').onchange = () => { showCtl(); try { localStorage.setItem('furShowCtl', $('showCtl').checked ? '1' : '0'); } catch (e) {} };
+let awakeUntil = 0, overlayT = null, drawn = '';
+function wake() { awakeUntil = performance.now() + 1500; if (overlayT) { clearTimeout(overlayT); overlayT = null; requestAnimationFrame(drawOverlay); } }
 for (const ev of ['pointerdown', 'pointermove', 'input', 'change', 'keydown']) addEventListener(ev, wake, true);
 function drawOverlay() {
   if (drag || performance.now() < awakeUntil) requestAnimationFrame(drawOverlay);
   else overlayT = setTimeout(() => { overlayT = null; requestAnimationFrame(drawOverlay); }, 300);
-  const m = W && maps(); if (!m) return;
-  const r = wrapRect(), sp = cd().furSpines(); let h = '';
+  if ($('overlay').classList.contains('off')) return;
+  const E = inner(); if (!E) return;
+  const r = $('wrap').getBoundingClientRect(), G = glowOf(valuesOf('innerEars')); let h = '';
   $('overlay').setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
-  for (const [part, i, x0, y0] of shownPoints(m)) {   // the flow points, each on its part in whatever position (they were shown only as drawn, and gone once a spine dot was dragged)
-    const [x, y] = drag && drag.kind === 'point' && drag.it.part === part && drag.i === i ? drag.at : [x0, y0];
-    h += `<circle data-pt="${part},${i}" cx="${x}" cy="${y}" r="9" fill="none" stroke="#fff" stroke-width="2" style="pointer-events:all;cursor:${mode === 'remove' ? 'pointer' : 'move'}"/><circle cx="${x}" cy="${y}" r="2.5" fill="#fff"/>`;
-    const nm = SOURCE_NAMES[part] && SOURCE_NAMES[part][(valuesOf(part).points[i] || {}).name];   // (the body's and legs' sources: their names)
-    const far = / far$|^tail$/.test(nm || '');   // (a far leg's name (and the tail's) up to the left, a near one's down to the right: standing they are at one place)
-    if (nm) h += `<text x="${far ? x - 12 : x + 12}" y="${far ? y - 10 : y + 20}" text-anchor="${far ? 'end' : 'start'}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-size="12" font-family="system-ui" style="pointer-events:none">${nm}</text>`;
-  }
-  // (the spines' dots after the flow points, so over them: a leg's source lies on its hip / shoulder dot, which still has to take the drag in Move.
-  // The point is dragged by its ring round the dot, or all of it in + Source point, where no dots are shown)
-  if (sp && mode === 'move' && !RIM) for (const line of ['tail', 'legs', 'body']) (sp[line] || []).forEach((P, j) => {   // the spines' dots
-    const Q = P.map(q => toPage(m.body, q[0], q[1]));
-    h += `<polyline points="${Q.map(q => q.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="1.5"/>`;
-    h += Q.map((q, i) => `<circle data-sp="${line},${j},${i}" cx="${q[0]}" cy="${q[1]}" r="6" fill="#c9b9e8" fill-opacity="0.85" stroke="#3d3846" stroke-width="1.5" style="pointer-events:all;cursor:move"/>`).join('');
-  });
-  if (mode === 'glow') m.inner.forEach((e, i) => {   // each ear's gradient: its edge, where the middle colour reaches, its middle and its two handles
+  E.forEach((e, i) => {   // each ear's gradient: its edge, where the middle colour reaches, its middle and its two handles
     if (!e) return; const q = G.glow[i], at = (a, k) => { const [u, v] = glowEdge(q, a, k); return toPage(e.ctm, e.b.x + u * e.b.width, e.b.y + v * e.b.height); };
     const ring = k => 'M' + Array.from({ length: 49 }, (_, n) => at(n / 48 * 2 * Math.PI, k).map(v => v.toFixed(1)).join(' ')).join('L');
     const [cx, cy] = toPage(e.ctm, e.b.x + q.x * e.b.width, e.b.y + q.y * e.b.height), [lx, ly] = at(Math.PI / 2, 1), [wx, wy] = at(0, 1);
-    h += `<path d="${ring(1)}" fill="none" stroke="#fff" stroke-width="1.5"/><path d="${ring(glowOf(valuesOf('innerEars')).glowMid)}" fill="none" stroke="#fff" stroke-opacity="0.6" stroke-dasharray="3 3"/>` +
+    h += `<path d="${ring(1)}" fill="none" stroke="#fff" stroke-width="1.5"/><path d="${ring(G.glowMid)}" fill="none" stroke="#fff" stroke-opacity="0.6" stroke-dasharray="3 3"/>` +
       `<line x1="${cx}" y1="${cy}" x2="${lx}" y2="${ly}" stroke="#fff" stroke-width="1.5"/>` +
       `<circle data-gh="${i},c" cx="${cx}" cy="${cy}" r="6" fill="#fff" stroke="#3d3846" stroke-width="1.5" style="pointer-events:all;cursor:move"/>` +
       `<rect data-gh="${i},len" x="${lx - 5}" y="${ly - 5}" width="10" height="10" fill="#c9b9e8" stroke="#3d3846" stroke-width="1.5" style="pointer-events:all;cursor:grab"/>` +
       `<rect data-gh="${i},wid" x="${wx - 5}" y="${wy - 5}" width="10" height="10" fill="#fff" stroke="#3d3846" stroke-width="1.5" style="pointer-events:all;cursor:ew-resize"/>`;
   });
-  if (h !== drawOverlay.last) { $('overlay').innerHTML = h; drawOverlay.last = h; }
+  if (h !== drawn) { $('overlay').innerHTML = h; drawn = h; }
 }
 
-/* ---------- copy & load: this coat's values for every part ---------- */
+/* ---------- copy & load: this coat's values ---------- */
 $('copy').onclick = async () => {
-  $('json').value = JSON.stringify(Object.fromEntries([...(RIM ? ['rim'] : []), ...PARTS].map(p => [p + coat, valuesOf(p)])), null, 1);
+  $('json').value = JSON.stringify(Object.fromEntries(PARTS.filter(p => p === 'rim' || all[p + coat]).map(p => [p + coat, valuesOf(p)])), null, 1);
   try { await navigator.clipboard.writeText($('json').value); $('copyMsg').textContent = 'Copied'; }
   catch { $('json').select(); $('copyMsg').textContent = 'Select & copy from the box'; }
 };
 $('load').onclick = () => {
-  try { const j = JSON.parse($('json').value); for (const [k, v] of Object.entries(j)) if (/^(rim|head|ears|innerEars|body|legs|tail)(Siamese|Black)$/.test(k)) savePart(k, v); syncControls(); $('copyMsg').textContent = 'Loaded'; }
+  try { const j = JSON.parse($('json').value); for (const [k, v] of Object.entries(j)) { const m = /^(rim|legs|innerEars)(Siamese|Black)$/.exec(k); if (m) put(m[1], v, m[2]); } syncControls(); $('copyMsg').textContent = 'Loaded'; }
   catch (e) { $('copyMsg').textContent = 'Invalid JSON'; }
 };
 
 /* ---------- start ---------- */
 syncControls();
-$('info').textContent = 'loading…';
 await catReady();
 coat = cd().settings.coat === 'siamese' ? 'Siamese' : 'Black'; $('coat').value = coat; syncControls();
-G = glowOf(all['innerEars' + coat]);
 setPose('stand');
 $('info').textContent = '';
 drawOverlay();

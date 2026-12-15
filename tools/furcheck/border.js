@@ -2,7 +2,7 @@
 // the fur and with Fur ticked off (the plain drawing), on green (no fur is near it: on white the pale fur's tips counted as background), and compared: how much fur lies more than TOL units outside the drawing
 // (stray: smears, lumps, a fatter cat) and how much of the drawing the fur leaves bare more than TOL units in from its outline (bare: a
 // thinner cat, the drawing showing beside the fur), in square units, and how far out the fur reaches (its 99th percentile, units).
-// Works with the rim fur and with fur.js's (CAT_URL=…?wallpaper&oldfur). Default: a few transitions; names from SCENARIOS
+// Default: a few transitions; names from SCENARIOS
 const { open, SCENARIOS, OUT } = require('./common'), fs = require('fs'), { PNG } = require('pngjs');
 const args = process.argv.slice(2), every = +((args.find(a => a.startsWith('--every=')) || '').split('=')[1] || 4), DT = 1000 / 60, TOL = 3;
 const names = args.filter(a => !a.startsWith('--')), pick = names.length ? SCENARIOS.filter(s => names.includes(s[0])) : SCENARIOS.filter(s => ['stand>sit', 'sit>lie', 'lie>stand', 'turn(sit)', 'turn(stand)', 'walk'].includes(s[0]));

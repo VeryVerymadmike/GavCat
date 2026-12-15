@@ -5,7 +5,8 @@ SVG + JS cat animation in one file.
 - `cat-stretch.html` — source. Open in Safari/any browser.
 - `index.html` — GitHub Pages copy. Rebuild: `./build.sh`
 - Tuning: `python3 tools/edit_server.py`, open `http://127.0.0.1:8766/` and use the panel. Every change is written into `cat-stretch.html` and `index.html` (the panel shows **Saved**), so it shows up in git and in the app.
-- `tools/` — Python Playwright test scripts (smoke, gait/jump checks, `bake_in.py`). They expect the page served at `http://127.0.0.1:8765/`.
+- `fur/` — his fur: `rim-fur.js` (drawn over the cat, on web pages only), its values `settings.json`, and the fur page (**Fur** in the cat page's top right corner). One set of values a coat; saved as you change them.
+- `tools/` — Python Playwright test scripts (smoke, gait/jump checks, `bake_in.py`). They expect the page served at `http://127.0.0.1:8765/`. `tools/furcheck/` — Node checks of the fur.
 
 ## App (iPhone, iPad, Mac)
 

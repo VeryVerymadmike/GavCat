@@ -1324,12 +1324,7 @@ const TOE_AT = {};   // each leg's toe tip circle as last drawn ({ c, r }: for t
    front × 4's ring either side and height × it high (so wider than the leg's foot). Both are the hull of two circles: side on 4's and
    5's rings, facing you two of one size side by side; through a turn the circles slide from one to the other. All four legs alike
    (a front leg's 4 and 5 are its wrist and toe: the page's 3 and 4). It replaces the dome of PAW_DOME, which was on the back legs only */
-// hair: its fur's hair length (× the edge's, as LEG_HAIR): longer than the leg's foot so it rounds over like the tail's tip (at the leg's
-// own 0.2–0.3 it was a flat dark block with a hard top edge)
-const PAW_SHAPE = { front:1.45, height:0.8, dome:0.7, crown:0.3, reach:0.7 };   // (its fur's hair: the leg's at 4 and the toe, LEG_HAIR; 0.55 until 2026-12-14; dome: how much its fur narrows to its ends facing you)
-// how a paw's fur fades in at its top, in rings at the ankle (4 / the wrist) along the leg: full from this far below it, none from this far above
-// (see fadePaw in fur/make-parts.js: the sock's fur runs on into the paw, no shoe's top round it)
-const PAW_FADE = [0.15, 0.9];
+const PAW_SHAPE = { front:1.45, height:0.8, crown:0.3 };
 // [heel circle, toe circle] ([x, y, r, 0], as circlesHull takes them), and .toe: the side-on toe circle (the ring at 5 in the editor).
 // A: the leg's point before 4, B: 4, T: 5, rw: 4's ring, rT: 5's (toeTipR)
 function pawCircles(p, A, B, T, rw, rT){
@@ -2128,9 +2123,8 @@ const WALL = document.documentElement.classList.contains('wallpaper') || new URL
 // shown inside the fur page (fur/index.html: ?wallpaper&furpage): the cat as the project has him, zoomed in like the Shape tab; it never saves
 const FURPAGE = new URLSearchParams(location.search).has('furpage');
 // the cat's fur (2026-12-15): the drawing is the cat, and fur/rim-fur.js grows hairs on its outlines as drawn each frame, with a fixed fur
-// texture inside (see rimFur). The head keeps its fur.js picture. ?oldfur in the address: the fur before it, fur.js's all over the body, bent
-// from a standing snapshot (bodyFur). Opened as a file there is neither: the drawing's own edge hairs (drawEdgeFur)
-const RIM_FUR = { on: location.protocol.startsWith('http') && !new URLSearchParams(location.search).has('oldfur'), fur:null, mod:null, ready:false };
+// texture inside (see rimFur); the head has a picture of its own (headFur). Opened as a file, or with no WebGL2: the drawing's own edge hairs (drawEdgeFur)
+const RIM_FUR = { on: location.protocol.startsWith('http'), fur:null, mod:null, ready:false, cfg:null, coat:'' };   // (cfg: fur/settings.json, as the fur page saves it)
 document.documentElement.classList.toggle('wallpaper', WALL);
 const DEFAULTS = {
   speed:1, idleTime:5, postureTime:1.0, turnTime:1.0, trans:0.9, holdStretch:2.4, watchTime:4, licks:6, lickFriction:0.6, napTime:10,
@@ -4866,7 +4860,7 @@ function refShow(){
   im.setAttribute('width', w); im.setAttribute('height', h);
   g.setAttribute('display', shown ? 'inline' : 'none');
   catBody.style.opacity = shown ? 1 - refState.fade : '';
-  $('bg').style.fillOpacity = shown || (BODY_FUR.ready && !FUR_OFF) ? 0 : '';   // (the wall made clear, so the picture shows: the page behind has its colour)
+  $('bg').style.fillOpacity = shown ? 0 : '';   // (the wall made clear, so the picture shows: the page behind has its colour)
   for (const id of ['refChips', 'refFadeRow']) $(id).hidden = !refState.src;
   $('refOn').checked = refState.on; $('refFade').value = refState.fade; document.querySelector('output[for="refFade"]').textContent = Math.round(refState.fade * 100) + '%';
 }
@@ -5125,7 +5119,6 @@ function hullsUnion(A, B){
   return out;
 }
 const KNEE_ROUND = 1.7;
-const UPPER_SPLIT = {};   // (each back leg's top and shin, as upperLeg last drew them)
 function upperLeg(p, k){
   // the upper leg: lines tangent to its top (a front leg's shoulder blade, a back leg's haunch) and the first fold's circle, nothing else. A back
   // leg's is a chain round each of its circles in turn: the thigh from the hip circle to the knee (2), the shin from the
@@ -5142,7 +5135,7 @@ function upperLeg(p, k){
   const hs = k[0] === 'b' && haunchShape(p, k), hp = hs ? hs.map(q => [q[0], q[1], 0.01]) : null;   // (a back leg's top: its haunch, see HAUNCH)
   // a front leg's top: its whole shoulder blade (see BLADE), as a back leg's is its haunch, so the leg wraps the bone from the withers down
   // (the user, 2026-11-22: its round top at leg point 1 showed as a knob): the blade's round end here; the closer leg's drawing has the
-  // blade itself too, added at the end, so its fur runs up the blade (fading out toward the withers: see fur/make-parts.js fadeTop);
+  // blade itself too, added at the end, so its fur runs up the blade;
   // the shoulder circle growing back in only as the cat turns to face you
   const bl = k[0] === 'f' && p.skel && p.skel.blade && p.skel.blade[k === 'fn' ? 0 : 1], vw = clamp((p.skel && p.skel.view) || 0, 0, 1);
   const bp = bl ? [...bl.filter((q, i) => Math.hypot(BLADE[i][0], BLADE[i][1]) <= BLADE_LEG).map(q => [q[0], q[1], 0.01]), ...(vw > 0.01 ? [[anchor[0], anchor[1], anchor[2] * vw, corners]] : [])] : null;
@@ -5157,10 +5150,6 @@ function upperLeg(p, k){
   // filled the whole bend as a big block, 2026-11-23. Then it is the haunch to the knee and the knee to the hock, joined)
   const areaOf = Q => Math.abs(Q.reduce((t, a, i) => { const b = Q[(i + 1) % Q.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
   const one = hp && p.legs[k].length > 4 ? circlesHull([...hp, fold, hk], p.ground) : null, h1 = one && circlesHull([...hp, fold], p.ground), h2 = one && circlesHull([fold, hk], p.ground);
-  // (for the fur, a back leg's top and its shin apart: the top piece's fur is its haunch to the knee only, the shin goes with the lower
-  // leg's, along knee → hock (see fur/make-parts.js; the user, 2026-12-14: with the shin in the top's picture, bent along hip → knee
-  // alone, it stuck out behind the hips as a pale wedge wherever the hock was not where it is standing, as stretching))
-  UPPER_SPLIT[k] = p.legs[k].length > 4 ? { top: h1 || thigh, shin: h2 || circlesHull([fold, hk], p.ground) } : null;
   const P = one ? (areaOf(one) > FOLD_FILL * (areaOf(h1) + areaOf(h2)) ? hullsUnion(h1, h2) : one) : p.legs[k].length > 4 ? hullsUnion(hullsUnion(thigh, circlesHull([fold, hk], p.ground)), circlesHull(hp ? [...hp, hk] : [[anchor[0], anchor[1], anchor[2] * BACK_FILL, 0], hk], p.ground)) : thigh;
   let bladeD = '';   // (the closer front leg: its blade too, round the same way as the leg, so they fill as one)
   if (bl && k === 'fn'){ const ar = Q => Q.reduce((t, a, i) => { const b = Q[(i + 1) % Q.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0);
@@ -5788,7 +5777,7 @@ function coatColors(){
   whiskPaint(mixHex(COAT.point, PAD_LIGHT.color, WHISK.cheek), mixHex(COAT.pale, '#ffffff', WHISK.bright), WHISK.near, WHISK.far);   // the nose cheek's colour, clear → solid → the body's colour, brightened → half clear
   for (const k in toeEls) toeEls[k].setAttribute('stroke', k[0] === 'f' ? mixHex(point, pale, TOES.on) : mixHex(pale, point, TOES.on));   // (the front paws are dark, the back ones pale)
   for (const e of ['L', 'R']){ const st = $('earGlow' + e).children; [S.coatEarBottom, S.coatEarTop, point].forEach((c, i) => st[i].setAttribute('stop-color', c)); $('ptInner' + e).setAttribute('fill', `url(#earGlow${e})`); }
-  try { if (BODY_FUR.ready) earGlowShow(); } catch (e) {}   // (the fur page's inner ear colours over the coat's; at the start the fur isn't there yet)
+  try { if (RIM_FUR.ready) earGlowShow(); } catch (e) {}   // (the fur page's inner ear colours over the coat's; at the start the fur isn't there yet)
   setStainBlur(); stainPaint();
   if (!coatBuilt){ setStainMap(); buildCoat(); coatBuilt = true; }   // the markings are made once for each set of colours
 }
@@ -5911,20 +5900,20 @@ function furHairs(Q, part, F, amt, dark, p, headM, polys){
   }
   return out;
 }
-/* ---------- the head's fur, made by fur/fur.js (the user's own fur module) with the values set on the fur page (fur/settings.json) ----------
-   One picture of the head: its outline as it is, on the Siamese the face stain (where the face is, as the head sits; its
-   changes with each emotion are left out for now) colouring the hairs. It lies over the ears where the head is painted
-   again, and the head's own fill, its outline fur and the stain step aside. Made again once the outline, the face or the
-   colours have stopped changing for HEAD_FUR.wait ms. Opened from a file (fur.js can't load there), the head stays as it was. */
-const HEAD_FUR = { wait:250, fur:null, box:null, img:null, probe:null, ready:false, want:'', job:null, t:null, busy:false, again:null, url:'', side:0, later:null, ahead:false, cache:new Map() };
+/* ---------- the head's fur: one picture of it, in the rim fur's hairs ----------
+   Its outline as it is, on the Siamese the face stain (where the face is, as the head sits; its changes with each emotion are left out for
+   now) colouring the hairs. It lies over the ears where the head is painted again, and the head's own fill, its outline fur and the stain
+   step aside. Made again once the outline, the face or the colours have stopped changing for HEAD_FUR.wait ms. Opened from a file (no
+   module loads there), the head stays as it was. */
+const HEAD_FUR = { wait:250, img:null, probe:null, ready:false, want:'', job:null, t:null, busy:false, again:null, url:'', later:null, ahead:false, cache:new Map() };
 // each head picture made is kept (its outline, stain, face place and turn, coat, colours and size on screen), so a face Gav comes back to
-// shows at once instead of being made again (a ~300 ms pause on the page each time; those he rests in are made ahead, see headFurAhead); dropped when the head's fur values or light change
+// shows at once instead of being made again (a ~300 ms pause on the page each time; those he rests in are made ahead, see headFurAhead); the oldest dropped
 const HEAD_CACHE = 16;
-// how many pixels a head outline d needs on screen (from its own box and scale, not its box on screen: a tilted head's is larger, so the
+// how many pixels (CSS) the longer side of a head outline d has on screen (from its own box and scale, not its box on screen: a tilted head's is larger, so the
 // same face was made again at each tilt); grow: its head size over the one shown now
 function headFurSide(d, grow = 1){
-  const H = HEAD_FUR, M = H.fur.get().margin, m = $('skull').getScreenCTM(); H.probe.setAttribute('d', d); const b = H.probe.getBBox();
-  return Math.round(clamp(grow * Math.max(b.width * Math.hypot(m.a, m.b), b.height * Math.hypot(m.c, m.d)) * 780 / (780 - 2 * M), 120, 1600) / 20) * 20;
+  const H = HEAD_FUR, m = $('skull').getScreenCTM(); H.probe.setAttribute('d', d); const b = H.probe.getBBox();
+  return Math.round(clamp(grow * Math.max(b.width * Math.hypot(m.a, m.b), b.height * Math.hypot(m.c, m.d)), 90, 1150) / 15) * 15;
 }
 // a picture made before, if it is near enough the size needed
 function headFurHit(key, side){ const e = HEAD_FUR.cache.get(key); return e && side <= e.side * 1.1 && side >= e.side * 0.6 ? e : null; }
@@ -5939,53 +5928,25 @@ function headFurKeep(key, e){
   const C = HEAD_FUR.cache; C.delete(key); C.set(key, e);
   while (C.size > HEAD_CACHE){ const [k, old] = C.entries().next().value; C.delete(k); if (old.u !== HEAD_FUR.url) URL.revokeObjectURL(old.u); }
 }
-function headFurForget(){ const H = HEAD_FUR; H.colours?.clear(); for (const e of H.cache.values()) if (e.u !== H.url) URL.revokeObjectURL(e.u); H.cache.clear(); }
-const nextFrames = n => new Promise(res => { const f = () => --n > 0 ? requestAnimationFrame(f) : res(); requestAnimationFrame(f); });
-// each coat has its own values (headSiamese, headBlack); one missing takes the other's
-const headFurPart = () => S.coat === 'siamese' ? 'headSiamese' : 'headBlack';
-const fur_keep = v => 0;   // the soft base is solid right at the drawn outline, softened outward by Shape blur (no inset: the shape is the cat's own); edgeInset 0 with it
-// the fur's sizes (hair length and width, insets, blurs) mean the same on every part: fur.js units per body unit they are meant at
-// (the head's fit when the head was tuned; the fur page has the same), each part's fit in fur.js scaled to it (fur.js unit)
-const FUR_UNIT = 5.05;
-const headFurUnit = () => { const sc = el => { const m = el && el.getCTM(); return m ? Math.hypot(m.a, m.b) : 0; }, a = sc($('skull')), b = sc($('catBody')); return FUR_UNIT * (a && b ? a / b : 1); };
-const headFurValues = part => ({ ...(HEAD_FUR.cfg[part] || HEAD_FUR.cfg.headSiamese || HEAD_FUR.cfg.headBlack), ...furLen(HEAD_FUR.cfg[part] || HEAD_FUR.cfg.headSiamese || HEAD_FUR.cfg.headBlack), pet:false, keepShape:fur_keep(HEAD_FUR.cfg[part]), edgeInset:0, unit:headFurUnit(), rimTop:1 });   // (keepShape: how far inside the drawn head it may end, see fur_keep)
-async function headFurStart(){
-  if (!location.protocol.startsWith('http')) return;
-  try {
-    const [mod, cfg, parts] = await Promise.all([import('./fur/fur.js'), fetch('fur/settings.json', { cache:'no-store' }).then(r => r.json()), import('./fur/gav-parts.js').catch(() => null)]);
-    if (!cfg.headSiamese && !cfg.headBlack) return;
-    HEAD_FUR.light = (parts && parts.GAV.head && parts.GAV.head.light) || '';   // (the head's share of the one light over the whole cat, see fur/make-parts.js)
-    const box = document.createElement('div');   // fur.js draws here, out of sight; its picture is copied into the head
-    box.style.cssText = 'position:fixed;left:-20000px;top:0;width:300px;height:300px;pointer-events:none;visibility:hidden';
-    document.body.appendChild(box);
-    HEAD_FUR.cfg = cfg; HEAD_FUR.part = headFurPart();
-    HEAD_FUR.fur = furWatched(mod.createFur(box, headFurValues(HEAD_FUR.part)));
-    HEAD_FUR.box = box;
-    HEAD_FUR.img = svgEl('image', { id:'headFur', preserveAspectRatio:'none', 'pointer-events':'none', display:'none' });
-    HEAD_FUR.floor = svgEl('polygon', {}, svgEl('clipPath', { id:'headFurFloor', clipPathUnits:'userSpaceOnUse' }, $('art').querySelector('defs') || svgEl('defs', {}, $('art'))));   // (nothing of it below the floor: see headFur)
-    HEAD_FUR.img.setAttribute('clip-path', 'url(#headFurFloor)');
-    HEAD_FUR.probe = svgEl('path', { visibility:'hidden' });   // measures the outline's box, as fur.js does
-    $('headOverEars').before(HEAD_FUR.img, HEAD_FUR.probe);
-    // the fur page (same server) sends a coat's head values as they change: kept, and if they are this coat's the fur is made again at once
-    if ('BroadcastChannel' in window) new BroadcastChannel('gav-fur').onmessage = async e => {
-      if (!e.data || !/^head(Siamese|Black)$/.test(e.data.part) || !HEAD_FUR.fur) return;
-      HEAD_FUR.cfg[e.data.part] = e.data.settings;
-      if (e.data.part !== HEAD_FUR.part) return;
-      await HEAD_FUR.fur.set(headFurValues(e.data.part));
-      headFurForget(); HEAD_FUR.want = '';   // (made again for the face it shows, at the next frame)
-    };
-  } catch (e) { console.warn('head fur: fur.js not loaded', e); }
+// how many of the head's units one of the body's is: the fur's sizes are the body's
+const headUnit = () => { const sc = el => { const m = el && el.getCTM(); return m ? Math.hypot(m.a, m.b) : 0; }, a = sc($('skull')), b = sc($('catBody')); return a && b ? b / a : 1; };
+function headFurStart(){
+  const H = HEAD_FUR;
+  H.img = svgEl('image', { id:'headFur', preserveAspectRatio:'none', 'pointer-events':'none', display:'none' });
+  H.floor = svgEl('polygon', {}, svgEl('clipPath', { id:'headFurFloor', clipPathUnits:'userSpaceOnUse' }, $('art').querySelector('defs') || svgEl('defs', {}, $('art'))));   // (nothing of it below the floor: see headFur)
+  H.img.setAttribute('clip-path', 'url(#headFurFloor)');
+  H.probe = svgEl('path', { visibility:'hidden' });   // measures an outline's box
+  $('headOverEars').before(H.img, H.probe);
 }
-headFurStart();
 function headFur(p){
-  const H = HEAD_FUR; if (!H.fur) return;
+  const H = HEAD_FUR; if (!RIM_FUR.ready) return;
   { const A = H.img.getCTM(), B = $('catBody').getCTM();   // the floor in the head picture's own units (it turns with the head): it is cut there
     if (A && B){ const m = A.inverse().multiply(B), y = p.ground.floor - (p.shape.catY || 0), pts = [[-1e4, -1e4], [1e4, -1e4], [1e4, y], [-1e4, y]].map(([x, v]) => { const q = new DOMPoint(x, v).matrixTransform(m); return q.x.toFixed(2) + ',' + q.y.toFixed(2); }).join(' ');
       if (pts !== H.floor.getAttribute('points')) H.floor.setAttribute('points', pts); } }
   const job = headFace(p, $('skull').getAttribute('d'));
   if (job.key === H.want) return;
   H.want = job.key; clearTimeout(H.t); clearTimeout(H.later);
-  job.side = headFurSide(job.d); job.unit = headFurUnit();
+  job.side = headFurSide(job.d); job.unit = headUnit();
   const hit = headFurHit(job.key, job.side);
   if (hit){ headFurKeep(job.key, hit); H.job = null; H.again = null; headFurShow(hit); return; }   // (made before: shown at once)
   H.job = job; H.t = setTimeout(() => headFurBuild(job), H.ready ? H.wait : 0);
@@ -5996,8 +5957,8 @@ function headFace(p, d){
   const sia = S.coat === 'siamese', turn = faceTurn(p), fx = faceX(p), stain = sia ? faceStainD(p.shape, Math.abs(turn), jaw) : '';
   const cheeks = sia ? cheekD(p.shape, Math.abs(turn)) : [], third = sia ? stainPartD(STAIN_RECT.i, p.shape, Math.abs(turn), jaw) : '';
   const main = sia ? stainPartD(0, p.shape, Math.abs(turn), jaw) : '';
-  const key = [d, stain, ...cheeks, third, fx.toFixed(1), turn < 0, p.shape.headSize.toFixed(2), RIM_FUR.ready ? RIM_FUR.valsKey : '', S.coat, sia ? coatKey + S.stainBlur + [S.cheekFrom, S.cheekMid, S.cheekTo, S.cheekBlur, S.mainFrom, S.mainMid, S.mainTo, S.mainMix, S.thirdFrom, S.thirdMid, S.thirdTo, S.thirdBlur, ...GRADS.map(G => S[G.key])] : S.catColor].join('|');
-  return { d, sia, stain, cheeks, main, third, fx, turn, key, look: RIM_FUR.ready ? key.replace(RIM_FUR.valsKey, '') : key };
+  const key = [d, stain, ...cheeks, third, fx.toFixed(1), turn < 0, p.shape.headSize.toFixed(2), RIM_FUR.valsKey, S.coat, sia ? coatKey + S.stainBlur + [S.cheekFrom, S.cheekMid, S.cheekTo, S.cheekBlur, S.mainFrom, S.mainMid, S.mainTo, S.mainMix, S.thirdFrom, S.thirdMid, S.thirdTo, S.thirdBlur, ...GRADS.map(G => S[G.key])] : S.catColor].join('|');
+  return { d, sia, stain, cheeks, main, third, fx, turn, key, look: key.replace(RIM_FUR.valsKey, [RIM_FUR.vals.rim, RIM_FUR.vals.shade].join()) };   // (look: its colours alone)
 }
 // the faces Gav rests in, each position's own, made ahead: at the start right after the first, later (new values, another coat or shape)
 // once he has rested a while, one at a time. Made when a move first came to one, each stopped the page for ~200 ms in mid-move
@@ -6010,41 +5971,37 @@ function headFurAhead(){
     const now = lastShown.shape.headSize;
     for (const name of HEAD_REST){
       const { P, T } = stateMoment([name]), q = poseAt(P, T), p = /Spun$/.test(name) ? spinPose(q) : q, job = headFace(p, headD(p.shape, +(HEAD.follow * faceX(p)).toFixed(1), jawAt(p.shape, mouthOpenAt(p)))), k = p.shape.headSize / now;
-      job.side = headFurSide(job.d, k); job.unit = headFurUnit() * k;
+      job.side = headFurSide(job.d, k); job.unit = headUnit() / k;
       if (headFurHit(job.key, job.side)) continue;
       await headFurBuild(job); return headFurAhead();
     }
     H.ahead = true;   // (all made)
   }, H.ahead ? 1500 : 60);
 }
-// the chin's fur shorter (a kitten's chin is close furred, like its paws: the user, 2026-11-22): a soft oval round the bottom of the head
-// (the chin, wherever the open mouth has taken it), white in its middle, for fur.js's data-fur-short. CHIN_FUR: its half width and height
-// (head units) and how far its middle sits above the head's lowest point
-const CHIN_FUR = { rx:30, ry:16, up:5, k:0.65 };   // (k: how much of fur.js's shortening it asks for at most)
-function chinShort(d, fx){
-  const H = HEAD_FUR; H.probe.setAttribute('d', d); const b = H.probe.getBBox(), cy = b.y + b.height - CHIN_FUR.up;
-  return `<g data-fur-short=""><defs><radialGradient id="chinShortG">${[0, 0.25, 0.5, 0.75, 1].map(t => `<stop offset="${t}" stop-color="#fff" stop-opacity="${(CHIN_FUR.k * (1 - t * t * (3 - 2 * t))).toFixed(3)}"/>`).join('')}</radialGradient></defs>` +
-    `<ellipse cx="${(b.x + b.width / 2).toFixed(2)}" cy="${cy.toFixed(2)}" rx="${CHIN_FUR.rx}" ry="${CHIN_FUR.ry}" fill="url(#chinShortG)"/></g>`;
-}
 // the head's picture in the rim fur's hairs (paintHead in fur/rim-fur.js), so head and body are one fur: painted a few milliseconds at a time
 const HEAD_SHORT = 0.7;   // the chin's hair this much shorter than the top of the head's, the cheeks' half that
 const HEAD_FROM = [0, -2];   // where its fur starts: between the eyes (head units from the middle of the face)
-async function headRimPaint(job, svg){   // (svg: the head as fur.js takes it)
-  const H = HEAD_FUR, { d, sia, fx } = job, o = RIM_FUR.vals, M = H.fur.get().margin, dpr = Math.min(2, window.devicePixelRatio || 1);
-  H.probe.setAttribute('d', d); const b = H.probe.getBBox(), k = job.side * (780 - 2 * M) / 780 / Math.max(b.width, b.height) * dpr, unit = FUR_UNIT / job.unit, pad = (o.len * 1.4 + 3) * unit;
-  const x = b.x - pad, y = b.y - pad, w = b.width + 2 * pad, h = b.height + 2 * pad, W = Math.ceil(w * k), Hh = Math.ceil(h * k);
-  // its colours: fur.js's own soft base of the head (its markings as soft as ever, its light from above), as the Head was tuned: kept, as only the hairs
-  // change with the Fur sliders. Painted from the markings alone, the head lost its light and looked flat
+const HEAD_BLUR = 4.75;   // how soft its markings' edges are before they go into the hairs (body units)
+async function headRimPaint(job){
+  const H = HEAD_FUR, { d, sia, stain, cheeks, main, third, fx, turn, unit } = job, o = RIM_FUR.vals, M = RIM_FUR.mod, dpr = Math.min(2, window.devicePixelRatio || 1);
+  H.probe.setAttribute('d', d); const b = H.probe.getBBox(), k = job.side / Math.max(b.width, b.height) * dpr, pad = (o.len * 1.4 + 3) * unit;
+  const x = b.x - pad, y = b.y - pad, w = b.width + 2 * pad, h = b.height + 2 * pad, W = Math.ceil(w * k), Hh = Math.ceil(h * k), pale = sia ? COAT.pale : S.catColor;
+  // its colours: the markings, soft, and the light from above. Kept, as only the hairs change with most of the Fur sliders
   const C = H.colours ||= new Map(); let base = C.get(job.look);
-  if (!base){ await H.fur.setShape(svg); const q = H.box.querySelector('canvas'), cv = document.createElement('canvas'), s = Math.min((780 - 2 * M) / b.width, (780 - 2 * M) / b.height);
-    cv.width = q.width; cv.height = q.height; cv.getContext('2d').drawImage(q, 0, 0); base = { cv, x:b.x - (780 - b.width * s) / 2 / s, y:b.y - (780 - b.height * s) / 2 / s, w:780 / s }; C.set(job.look, base); if (C.size > 12) C.delete(C.keys().next().value); }
+  if (!base){
+    const marks = sia ? `<defs>${['stainMap', 'cheekGrad3', 'cheekGrad4', 'cheekSoft', 'mainGrad', 'stainGrad', 'thirdGrad', 'thirdSoft'].map(id => $(id).outerHTML).join('')}</defs>` +
+      `<g transform="translate(${fx.toFixed(2)} 0)${turn < 0 ? ' scale(-1 1)' : ''}">` + cheeks.map((c, n) => `<path fill="url(#cheekGrad${STAIN_CHEEKS[n]})" filter="url(#cheekSoft)" d="${c}"/>`).join('') +
+      `<path fill="url(#thirdGrad)" filter="url(#thirdSoft)" d="${third}"/><path filter="url(#stainMap)" d="${stain}"/><path fill="url(#mainGrad)" filter="url(#stainGrad)" opacity="${S.mainMix ?? 0.5}" d="${main}"/></g>` : '';
+    base = await M.headColours({ d, pale, marks, box:[b.x - 2 * unit, b.y - 2 * unit, b.width + 4 * unit, b.height + 4 * unit], unit, blur:HEAD_BLUR, o });
+    C.set(job.look, base); if (C.size > 12) C.delete(C.keys().next().value);
+  }
   const colour = document.createElement('canvas'), out = document.createElement('canvas'); colour.width = out.width = W; colour.height = out.height = Hh;
-  { const q = colour.getContext('2d', { willReadFrequently:true }); q.fillStyle = sia ? COAT.pale : S.catColor; q.fillRect(0, 0, W, Hh); q.imageSmoothingQuality = 'high'; q.drawImage(base.cv, (base.x - x) * k, (base.y - y) * k, base.w * k, base.w * k); }
+  { const q = colour.getContext('2d', { willReadFrequently:true }); q.fillStyle = pale; q.fillRect(0, 0, W, Hh); q.imageSmoothingQuality = 'high'; q.drawImage(base.cv, (base.x - x) * k, (base.y - y) * k, base.w * k, base.h * k); }
   const c = out.getContext('2d'); c.save(); c.scale(k, k); c.translate(-x, -y); c.clip(new Path2D(d)); c.drawImage(colour, x, y, w, h); c.restore();   // (solid under the hairs)
   // how much shorter its hair is at a spot: none at the top of the head, more and more round the cheeks down to the chin (HEAD_SHORT), so at any
   // length of the Head slider the fur keeps the head's proportions
   const cx = b.x + b.width / 2, cy = b.y + b.height / 2, short = (X, Y) => { const u = (X - cx) / b.width, v = (Y - cy) / b.height; return HEAD_SHORT * (1 + v / (Math.hypot(u, v) + 0.08)) / 2; };
-  await RIM_FUR.mod.paintHead(out, { o, d, colour, at:[x, y], k, unit, from:[[fx + HEAD_FROM[0], HEAD_FROM[1]]], short, marks: sia ? { pale:COAT.pale, ramp:Array.from({ length:65 }, (_, i) => [stainColor(i / 64), stainAlpha(i / 64)]) } : null, pause:() => new Promise(r => setTimeout(r)) });
+  await M.paintHead(out, { o, d, colour, at:[x, y], k, unit, from:[[fx + HEAD_FROM[0], HEAD_FROM[1]]], short, marks: sia ? { pale:COAT.pale, ramp:Array.from({ length:65 }, (_, i) => [stainColor(i / 64), stainAlpha(i / 64)]) } : null, pause:() => new Promise(r => setTimeout(r)) });
   const u = URL.createObjectURL(await new Promise(r => out.toBlob(r))), pre = new Image(); pre.src = u; await pre.decode().catch(() => {});
   return { u, pic:out, side:job.side, x, y, w, h };
 }
@@ -6054,59 +6011,21 @@ async function headFurBuild(job){
   { const hit = headFurHit(job.key, job.side); if (hit){ if (H.job === job){ H.job = null; headFurShow(hit); headFurAhead(); } return; } }   // (made meanwhile)
   H.busy = true;
   try {
-    // as many pixels as the head has on screen (fur.js sizes its canvas to its box)
-    const M = H.fur.get().margin, side = job.side;
-    if (side !== H.side){ H.side = side; H.box.style.width = H.box.style.height = side + 'px'; await nextFrames(2); }
-    const { d, sia, stain, cheeks, main, third, fx, turn } = job, part = sia ? 'headSiamese' : 'headBlack';
-    if (part !== H.part){ H.part = part; await H.fur.set({ ...headFurValues(part), unit:job.unit }); }   // the other coat: its own values
-    else if (Math.abs(job.unit / H.fur.get().unit - 1) > 0.01) await H.fur.set({ unit:job.unit });   // (head size changed)
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><defs>${sia ? ['stainMap', 'cheekGrad3', 'cheekGrad4', 'cheekSoft', 'mainGrad', 'stainGrad', 'thirdGrad', 'thirdSoft'].map(id => $(id).outerHTML).join('') : ''}</defs>` +
-      `<path data-fur-shape="" fill="${sia ? COAT.pale : S.catColor}" d="${d}"/>` + (H.light || '') + chinShort(d, fx) +
-      (sia ? `<g transform="translate(${fx.toFixed(2)} 0)${turn < 0 ? ' scale(-1 1)' : ''}">` + cheeks.map((c, n) => `<path fill="url(#cheekGrad${STAIN_CHEEKS[n]})" filter="url(#cheekSoft)" d="${c}"/>`).join('') +
-        `<path fill="url(#thirdGrad)" filter="url(#thirdSoft)" d="${third}"/><path filter="url(#stainMap)" d="${stain}"/><path fill="url(#mainGrad)" filter="url(#stainGrad)" opacity="${S.mainMix ?? 0.5}" d="${main}"/></g>` : '') + '</svg>';
-    const e0 = RIM_FUR.ready ? await headRimPaint(job, svg) : null;   // (with the rim fur: the body's own hairs)
-    if (e0){ headFurKeep(job.key, e0); if (H.job === job || !H.ready){ H.job = null; headFurShow(e0); headFurAhead(); } H.busy = false; if (H.again){ const j = H.again; H.again = null; headFurBuild(j); } return; }
-    await H.fur.setShape(svg);
-    // fur.js's soft base and its hairs as one picture, at once (the hairs' canvas keeps its drawing only until the page is shown)
-    const [base, hair] = H.box.querySelectorAll('canvas'), out = document.createElement('canvas');
-    out.width = hair.width; out.height = hair.height;
-    const c = out.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(base, 0, 0, out.width, out.height); c.drawImage(hair, 0, 0);
-    // where fur.js put the outline in its 780 square: its box fitted in, margin all round
-    H.probe.setAttribute('d', d);
-    const b = H.probe.getBBox(), s = Math.min((780 - 2 * M) / b.width, (780 - 2 * M) / b.height);
-    const tx = (780 - b.width * s) / 2 - b.x * s, ty = (780 - b.height * s) / 2 - b.y * s;
-    const blob = await new Promise(res => out.toBlob(res)), u = URL.createObjectURL(blob);
-    const pre = new Image(); pre.src = u; await pre.decode().catch(() => {});
-    const e = { u, side, x:-tx / s, y:-ty / s, w:780 / s, h:780 / s };
+    const e = await headRimPaint(job);
     headFurKeep(job.key, e);
     if (H.job === job || !H.ready){ H.job = null; headFurShow(e); headFurAhead(); }   // (the face moved on meanwhile, or it was made ahead: kept, not shown)
   } catch (e) { console.warn('head fur:', e); }
   H.busy = false;
   if (H.again){ const j = H.again; H.again = null; headFurBuild(j); }
 }
-/* ---------- the rest of the fur, by fur.js too: ears, neck, body + belly, legs, tail ----------
-   Each group is fur.js drawing one of the parts in fur/gav-parts.js (as tuned on the fur page), live: its canvas lies in
-   the fur layer behind the SVG (WebKit paints no GPU canvas inside an SVG), put over Gav each frame by a CSS transform,
-   and bend() carries the fur along the part's spine as Gav moves (no rebuild). Above it the SVG goes on drawing the head,
-   face, whiskers and toes; its wall is made clear (the page behind has the same colour) and the floor shadow is drawn in
-   the fur layer instead. The parts' own paint, their old outline fur and the Siamese bands step aside once all are ready.
-   The legs are two groups of the same drawing: the farther pair behind the body, the closer pair in front of it (each
-   sends the other pair's spines far away). The ears are two layers on the same spines: the dark ear, then its pink inner
-   part on top (Siamese only), its fur inverted (the dark ear's hairs lie in over it) and its gradient placed on the fur page.
-   A part not tuned yet looks as it does on the fur page: the head's values (inner ears: the ears'). */
-const BODY_FUR = { groups:null, gav:null, cfg:null, coat:'', ready:false, busy:false };
-// Fur ticked off (Shape tab, this browser only, never the wallpaper): Gav's plain drawing shows instead of fur.js's fur, to shape him by
+// Fur ticked off (Shape tab, this browser only, never the wallpaper): Gav's plain drawing shows instead of the fur, to shape him by
 // what is drawn. The fur is still kept up to date behind it, so ticking it back on shows it at once
 let FUR_OFF = false;
 function furApply(){
-  const off = FUR_OFF, B = BODY_FUR, H = HEAD_FUR;
-  if (B.layer) B.layer.style.display = off ? 'none' : '';
-  if (B.top) B.top.style.display = off ? 'none' : '';
+  const off = FUR_OFF, H = HEAD_FUR;
   if (RIM_FUR.fur) RIM_FUR.fur.canvas.style.display = off ? 'none' : '';
   if (off) whiskersOverFur(false);
   els.bellyShade.style.visibility = RIM_FUR.ready && !off ? 'hidden' : '';   // (the fur has its own shade underneath, in its hairs: the drawing's lay under them as a grey patch)
-  if (B.ready) document.querySelectorAll('[data-fur-hidden]').forEach(e => e.style.opacity = off ? '' : 0);
-  $('bg').style.fillOpacity = (refState.on && refState.src) || (B.ready && !off) ? 0 : '';
   if (H.img && H.ready){
     if (off) H.img.setAttribute('display', 'none'); else H.img.removeAttribute('display');
     $('skull').style.fillOpacity = off ? '' : 0;
@@ -6114,44 +6033,6 @@ function furApply(){
     if (F.stain) for (const e of [F.stain, F.mainG, F.third, ...(F.cheeks || [])]) e.style.display = sia && !off ? 'none' : '';   // (the stains are in the fur's colours)
   }
 }
-const FUR_GROUPS = [   // back to front; show: which of the part's spines it draws; pad: room round the spines for the fur (body units)
-  { part:'tail', pad:60 }, { part:'legs', show:[0, 2], pad:55 }, { part:'body', pad:75 }, { part:'legs', show:[1, 3], pad:55 }, { part:'ears', pad:40 }, { part:'innerEars', pad:40 },
-];
-// a leg's fur line: one point above its hip / shoulder (the body's up, as far as the circle's size), then the leg's own points, so the
-// round top of the leg goes with the body and the leg folds under it (from the leg's first point it would swing round with the thigh)
-// Each point carries how wide the fur is there against the standing drawing it is made from (its circle's size now ÷ standing), so a
-// circle sized on the skeleton, or a leg made thicker in a position, is as wide in the fur as in the drawing
-function furLegSpine(p, k){
-  const L = p.legs[k], j = p.skel && p.skel.joints[LEG_JOINT[k]], up = (p.skel && (k[0] === 'b' ? p.skel.hipUp : p.skel.up)) || [0, -1], r = j ? (j[3] || j[2]) : 10;
-  const w = furLegWidths(p, k);
-  // the closer front leg, side on: its line starts at the withers (point 1), up its shoulder blade (in its drawing, see upperLeg), its fur
-  // fading out toward there (fur/make-parts.js fadeTop), so the shoulder isn't round and nothing grows past the spine (the user, 2026-11-22)
-  const C = k === 'fn' && p.skel && p.skel.ctl, kS = 1 - clamp((p.skel && p.skel.view) || 0, 0, 1);
-  // a back leg facing you: the hips' up lies sideways across the picture there (the pelvis seen end on), the same way for both legs, so
-  // one leg's line ran straight on from its top and the other's doubled back at the hip: its top goes up the picture as the cat turns to
-  // you, the same for both (2026-12-14)
-  let u = up;
-  if (k[0] === 'b' && kS < 1){ const m = [up[0] * kS, up[1] * kS - (1 - kS)], l = Math.hypot(m[0], m[1]); if (l > 1e-3) u = [m[0] / l, m[1] / l]; }
-  let top = [L[0][0] + u[0] * r, L[0][1] + u[1] * r];
-  if (C && C.W && kS > 0) top = [top[0] + (C.W[0] - top[0]) * kS, top[1] + (C.W[1] - top[1]) * kS];
-  return [[top[0], top[1], w[0]], ...L.map((q, i) => [q[0], q[1], w[Math.min(i, w.length - 1)]])];
-}
-function furLegWidths(p, k){
-  const st = S.shapes && S.shapes.stand; if (!st) return [1];
-  const ps = { shape: { ...SHAPE_DEFAULT, ...st } }, sh = p.shape, rt = (a, b) => b > 1e-6 ? a / b : 1;
-  // a back leg's top and knee: its haunch, which is one shape sized by the hip → knee length (see haunchShape), so as much wider across
-  // than in the fur's snapshot as that length is longer (the fur's own line stretches it along). (It went by Leg thickness × Hip size,
-  // which the haunch no longer follows: facing you the fur's haunch was 0.89 as wide while the drawn one was 1.15, and the drawn haunch
-  // stood bare round the fur, 2026-12-14)
-  const hk = k[0] === 'b' ? (() => { const R = !HAUNCH_REF.busy && haunchRef(k), G = BODY_FUR.gav && BODY_FUR.gav.legs, r = G && G.spines[LEG_PIECES.findIndex(q => q[0] === k)], L = p.legs[k];   // (its first piece: a back leg's haunch, top → hip → knee)
-    if (!R || !r || !L) return 1; const d = Math.hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]), d0 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]);
-    return rt(Math.min(d, R.d), Math.min(d0, R.d)); })() : 1;
-  const top = k[0] === 'b' ? hk : rt(sh.bladeSize ?? 1, ps.shape.bladeSize ?? 1);   // (a front leg's top is its shoulder blade)
-  const r2 = k[0] === 'b' ? hk : rt(foldR(p, k), foldR(ps, k)), ank = rt(ankleR(p, k), ankleR(ps, k));   // (a back knee: inside its haunch, no ring of its own)
-  const toe = rt(toeTipR(p, k), toeTipR(ps, k));   // (the toe: its ring, against the fur's template's)
-  return k[0] === 'b' ? [top, r2, rt(hockR(p), hockR(ps)), ank, toe] : [top, r2, ank, toe];
-}
-// each part's spines as Gav has them now (body units), in its drawing's order (see fur/make-parts.js)
 // the neck from a (its base) to b (the head), bent by Neck curve: its middle moves across it by p.neckBow, toward the cat's
 // back for + (the chest's up); neckLine samples the smooth curve through that middle
 // the neck's head end: the head's middle, or under it when the neck hangs under the spine (p.neckOff)
@@ -6168,259 +6049,42 @@ function neckLine(p, a, b){
   const m = neckMid(p, a, b), c = [2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2];
   return Array.from({ length: 9 }, (_, i) => { const t = i / 8, u = 1 - t; return [u*u*a[0] + 2*u*t*c[0] + t*t*b[0], u*u*a[1] + 2*u*t*c[1] + t*t*b[1]]; });
 }
-// the fur page (furpage) can hold the body's, legs' and tail's lines where they were dragged (body units; only to look, never saved)
-let FUR_EDIT = null;
-/* facing you the body's fur would lie all to one side of the spine (2026-11-23, Front: the neck and chest bulged out to the right): it is the
-   side-on picture, its back on the line and its belly all to one side. So as the cat turns to you the line moves back by half the
-   picture's depth at each point (Stand's body, which the picture is made from: its depth below each spine point; the neck: its
-   thickness), and the fur lies across the middle. FUR_DEPTH: those depths, measured once from Stand (again when Stand changes) */
-const FUR_DEPTH = { key:null, d:null, busy:false };
-const FUR_FACE_K = 1.35;   // (the picture is that much deeper than Stand's outline: its chest and hips reach past it; measured on the fur, 2026-11-23)
-// the chest and the neck (measured on the fur facing you, its left and right edge at each height, 2026-12-14: with the neck moved by its
-// whole radius and the withers by the body's whole depth, the fur's middle lay 5 to 9 units to one side of the spine from the chest up,
-// a step in the body's edge on the other side; with these it is within 5 of it all the way up)
-const FUR_FACE_NECK = 0.8, FUR_FACE_WITHERS = 0.4;
-function furDepths(){
-  const key = JSON.stringify(S.shapes && S.shapes.stand);
-  if (FUR_DEPTH.key !== key && !FUR_DEPTH.busy){
-    FUR_DEPTH.busy = true;
-    try {
-      const { P, T } = stateMoment(['stand']), ps = poseAt(P, T), sp = ps.skel.spine, B = ps.body, out = [];
-      const edge = []; B.forEach((a, i) => { const b = B[(i + 1) % B.length]; for (let k = 0; k < 12; k++) edge.push([a[0] + (b[0] - a[0]) * k / 12, a[1] + (b[1] - a[1]) * k / 12]); });
-      sp.forEach((q, i) => {
-        const a = sp[Math.max(0, i - 1)], b = sp[Math.min(sp.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-t[1], t[0]];
-        let d = 0; for (const r of edge){ const x = r[0] - q[0], y = r[1] - q[1]; if (Math.abs(x * t[0] + y * t[1]) < 10) d = Math.max(d, x * n[0] + y * n[1]); }
-        out.push(d);
-      });
-      for (let i = 0; i < out.length; i++) if (!out[i]) out[i] = out[i - 1] || out[i + 1] || 0;
-      FUR_DEPTH.d = out; FUR_DEPTH.key = key;
-    } catch (err) { console.warn('fur: Stand not measured', err); }
-    finally { FUR_DEPTH.busy = false; }
-  }
-  return FUR_DEPTH.d;
-}
-function furFacing(p, L){
-  const v = clamp((p.skel && p.skel.view) || 0, 0, 1); if (v < 0.001 || FUR_DEPTH.busy) return L;
-  const D = furDepths(); if (!D) return L;
-  const nb = D.length, nr = NECK_R * p.shape.neckW * FUR_FACE_NECK;
-  return L.map((q, i) => {
-    const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];   // (n: the belly's side)
-    // (the withers: there the picture narrows from the body's depth to the neck's, so part of the way from one to the other, FUR_FACE_WITHERS)
-    const body = i < nb ? D[i] / 2 * FUR_FACE_K : 0, half = (i === nb - 1 ? body + (nr - body) * FUR_FACE_WITHERS : i < nb ? body : nr * (i === L.length - 1 ? 0.9 : 1)) * v;   // (the neck: its whole thickness, two radii, hangs under its line)
-    return [q[0] - n[0] * half, q[1] - n[1] * half, ...q.slice(2)];
-  });
-}
-const FUR_SPINES = {
-  tail: p => (FUR_EDIT && FUR_EDIT.tail || [p.tailIn ? [p.tailIn, ...p.tail] : [p.tail[0], ...p.tail]]).map(tailFurOn),   // (from inside the body, where it is drawn from: its root follows the spine's way)
-  legs: p => FUR_EDIT && FUR_EDIT.legs || LEG_PIECES.map(([k, kind]) => furLegPiece(p, k, kind)),   // (see LEG_PIECES)
-  // the body with its neck: one line from the hips along the back to the withers, then the neck's top (the skeleton's spine) to the head
-  body: p => { if (FUR_EDIT && FUR_EDIT.body) return FUR_EDIT.body; const sk = p.skel; if (!sk || !sk.spine) return null; const e = sk.spine[sk.spine.length - 1], h = [p.head.x, p.head.y + HEAD_DROP], nH = p.neckH; const bH = 1 + ((p.shape.bodyH ?? 1) - 1) * (1 - clamp(p.fx.view, 0, 1)), back = bH === 1 ? sk.spine : sk.spine.map(q => [q[0], q[1], bH]);   // (Body height: the fur across its back line, × it, as the drawn belly; the neck as it is)
-    return [furSpinStraight(p, furFacing(p, [...back, nH ? bez3(e, [e[0] + nH[0][0], e[1] + nH[0][1]], [h[0] + nH[1][0], h[1] + nH[1][1]], h, 0.5) : neckMid(p, e, h), h]))]; },
-  ears: p => {   // each ear's spine (drawn in the head's frame), six points of it, as the drawing took them
-    const sh = p.shape, hs = HEAD_SCALE * sh.headSize, sx = hs * sh.headWidth, a = p.head.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), hx = p.head.x, hy = p.head.y + HEAD_DROP;
-    const E = ['L', 'R'].map(e => EAR_NOW[e] && EAR_NOW[e].S);
-    return E.every(Boolean) ? E.map(S => Array.from({ length: 6 }, (_, i) => { const q = S[Math.round(i * (S.length - 1) / 5)]; return [hx + c * q[0] * sx - s * q[1] * hs, hy + s * q[0] * sx + c * q[1] * hs]; })) : null;
-  },
-  innerEars: p => FUR_SPINES.ears(p),
-};
 const furCoat = () => S.coat === 'siamese' ? 'Siamese' : 'Black';
-// the light on top (Top edge brightness, Top light spread): one for the whole cat, set with the cat's values; the ears take it from there
-const FUR_LIGHT = ['rim', 'rimSpread'];
-// the legs' hair gets shorter down the leg (the user, 2026-12-14): round the hips and shoulders as long as the body's, shorter toward the
-// paw, the paw's very short. × the coat's hair length at each point of the leg's line (above the top, 1, 2, …; see FUR_SPINES.legs): Gav's
-// own, so fur.js never takes it as a value. (Until then one value for the paw alone, the fur page's Paw fur: gone)
-// a leg's foot lies over the rest of the same leg where the leg folds (sitting, lying, facing you: the paw and its sock in front of the
-// haunch, as the drawing has its lower legs over the upper ones; the user, 2026-12-14): from this point of each leg's line on (3: a back
-// leg's hock, a front leg's wrist; see fur.js bend's over)
-const LEG_OVER = [3, 3, 3, 3];
-const LEG_HAIR = { b: [1, 1, 0.85, 0.55, 0.3, 0.22], f: [1, 1, 0.8, 0.42, 0.22] };
-// a value set on the fur page with the cat's (Gav's own, not fur.js's: Back leg socks), this coat's; make-parts.js, which has no
-// fur loaded, hands the settings in as window.__FURCFG
-const furCatValue = (key, dflt) => { const C = BODY_FUR.cfg || window.__FURCFG || {}, c = BODY_FUR.coat || furCoat();
-  const v = (C['legs' + c] || {})[key]; return typeof v === 'number' ? v : dflt; };
-// the tail's the same way (the user, 2026-12-14): as long as the body's where it leaves the body, shorter toward its tip (its line: from
-// inside the body, then the tail's six points)
-const TAIL_HAIR = [1, 1, 0.95, 0.85, 0.72, 0.58, 0.45];
-const tailFurOn = P => P.map((q, i) => [q[0], q[1], q[2] ?? 1, TAIL_HAIR[Math.min(i, TAIL_HAIR.length - 1)]]);
-const pawFurOn = (P, k) => { const H = LEG_HAIR[k[0]]; return P.map((q, i) => [q[0], q[1], q[2] ?? 1, H[Math.min(i, H.length - 1)]]); };
-/* the legs' fur in pieces (the user, 2026-12-14): a leg's fur was one picture of the standing leg bent along its whole line, and sitting
-   facing you, where its line turns back on itself at the knee, that picture folded over itself: stretched into streaks round the knee,
-   squashed inside it, ragged at the crease; its paw was the side-on paw squeezed onto a toe line a few pixels long. Now every leg is three
-   pieces, as the drawing has it: its top (a back leg's haunch: above the hip → hip → knee; a front leg's: above the shoulder → shoulder →
-   elbow), its lower leg (one point more above: knee / shoulder → hock / elbow → 4) and its paw (along its two circles, PAW_SHAPE), each
-   bent only along its own bones and laid over the one before (the lower leg over the top, the paw over both). Front and back alike.
-   The lower leg's picture fades in from above 3 (fur/make-parts.js fadeLow; the user, the same day): its own edge's fringe of hairs drew
-   its ring at 3 across the leg, a part apart from the haunch. (Tried instead: one line from the top to 4 over one picture: facing you,
-   sitting, the haunch's round below the knee went with the shin's line, flat pale flaps; the top and the lower leg as one picture with
-   both lines over it: where the leg folds, the two lines pulled its hairs apart into streaks.)
-   [leg, piece], in the legs drawing's order (fur/make-parts.js makes the drawing from the same list) */
-const LEG_PIECES = ['bf', 'bn', 'ff', 'fn'].flatMap(k => [[k, k[0] === 'b' ? 'haunch' : 'upper'], [k, 'low'], [k, 'paw']]);
-const LEG_PIECE_Z = { haunch:0, upper:0, low:0.01, paw:0.02, leg:0 };   // (within its leg: over its leg's pieces before it)
-// a haunch is the hips' mass, under both front legs whatever its leg's layer (the user's Layers put the closer back leg over the front
-// ones for its foot: its whole haunch, drawn in full now, lay over the closer front leg sitting side on and hid it)
-const legPieceZ = (zl, k, kind) => kind === 'haunch' ? Math.min(zl[k], Math.min(zl.ff, zl.fn) - 0.5) : zl[k] + LEG_PIECE_Z[kind];
-// which pieces make legs (show: the legs' numbers in bf bn ff fn)
-const legPiecesOf = show => LEG_PIECES.flatMap(([k], j) => show.includes(['bf', 'bn', 'ff', 'fn'].indexOf(k)) ? [j] : []);
-// one piece's line: its points of the leg's whole line (each with its width and hair length), the paw's along its two circles
-function furLegPiece(p, k, kind){
-  const F = pawFurOn(furLegSpine(p, k), k), n = F.length;
-  if (kind === 'leg') return F.slice(0, n - 1);   // (the leg without its paw: down to 4)
-  // (the haunch: top → hip → knee. On to the hock its round below the knee went with the shin, and facing you the haunches stood as thin
-  // pale slivers. Lying down its lower half reaches the floor under the tail, a thin pale strip)
-  if (kind === 'haunch' || kind === 'upper') return F.slice(0, 3);
-  if (kind === 'low') return F.slice(n - 4, n - 1);
-  // the paw: heel circle → toe circle; its width: each circle against the fur's template's (standing, side on, see pawCircles)
-  const st = S.shapes && S.shapes.stand, r0 = st ? ankleR({ shape: { ...SHAPE_DEFAULT, ...st } }, k) : ankleR(p, k);
-  let [C0, C1] = pawCircles(p, F[n - 3], F[n - 2], F[n - 1], ankleR(p, k), toeTipR(p, k)), h0 = F[n - 2][3], h1 = F[n - 1][3];   // (its hair as the leg's at 4 and the toe, LEG_HAIR: PAW_SHAPE.hair's 0.55, nearly twice the ankle's, made it a shaggy lump unlike the leg)
-  // (five points: facing you it narrows toward its ends, so its fur is a dome like the drawn paw; straight across, as wide all along, it
-  // was a flat-topped bar, the four paws one dark slab on the floor)
-  const f = smooth(clamp((p.fx && p.fx.view) || 0, 0, 1));
-  const r1 = st ? toeTipR({ shape: { ...SHAPE_DEFAULT, ...st } }, k) : toeTipR(p, k);   // (the template's toe circle, see pawCircles)
-  // (facing you its line reaches out across most of the paw, into its end circles (PAW_SHAPE.reach × theirs): from one circle's middle to
-  // the other's it was as short as the paw is wider than its height, 1.8 in front with its big rings, and the side-on picture, 31 long,
-  // squeezed onto it piled its hairs up into a square block, 2026-12-15)
-  { const d = [C1[0] - C0[0], C1[1] - C0[1]], l = Math.hypot(d[0], d[1]), u = l > 1e-3 ? [d[0] / l, d[1] / l] : [1, 0], g = f * PAW_SHAPE.reach;
-    C0 = [C0[0] - u[0] * C0[2] * g, C0[1] - u[1] * C0[2] * g, C0[2], 0]; C1 = [C1[0] + u[0] * C1[2] * g, C1[1] + u[1] * C1[2] * g, C1[2], 0]; }
-  // (and higher in the middle, as the drawn paw's crown circle: see pawCircles. dome 0.45 and no crown until 2026-12-15: still a flat bar)
-  return [0, 0.25, 0.5, 0.75, 1].map(t => { const c2 = (2 * t - 1) ** 2, e = (1 - f * PAW_SHAPE.dome * c2) * (1 + f * PAW_SHAPE.crown * (1 - c2));
-    return [C0[0] + (C1[0] - C0[0]) * t, C0[1] + (C1[1] - C0[1]) * t, (C0[2] / r0 + (C1[2] / r1 - C0[2] / r0) * t) * e, h0 + (h1 - h0) * t]; });
-}
-// hair length: one length for the edge, the longest any hair is, and the inside's as a share of it (fur.js edgeHair / hairInner: the
-// fur page's first two sliders, 2026-12-14). A part saved before then has none: they come from its old three (the edge's length as
-// its hairs were, without the stray long ones; inside as long as they were, against it).
-// The same fur all over a part (the user, 2026-12-14: no growing longer and thicker toward the edge, seamless over the body): one length
-// inside (near the edge as deep inside), one density (the inside's is the edge's), and the edge hairs only in a fringe as deep as they
-// are long (FUR_FRINGE × the edge's length). Before, a zone 120 wide with 12 times the hairs: fluffy rims round a thin, flat middle.
-// The saved hairNear, innerDensity and edgeBand are not used
-const FUR_FRINGE = 1;
-const furLen = v => { v = v || {}; const num = x => typeof x === 'number', eh = num(v.edgeHair) ? v.edgeHair : (v.hairMax ?? 18) * (1 + (v.edgeLength ?? 1.8)) * 1.25;
-  const inner = num(v.hairInner) ? v.hairInner : clamp((v.hairMin ?? 5) / (eh || 1), 0, 1);
-  return { edgeHair: eh, hairInner: inner, hairNear: inner, edgeBand: eh * FUR_FRINGE, ...(num(v.edgeDensity) ? { innerDensity: v.edgeDensity } : {}) }; };
-/* the source points (the user, 2026-12-14): one per part, named (FUR_SOURCES), each steering only its own part's fur. A leg's is placed on
-   one of its pieces (on: that piece's spine) and handed to each of its three pieces at the same place on the leg (moved as far as that
-   piece was moved apart in the legs' drawing: gav-parts.js shifts), each steering only that piece (fur.js spines). Before, the points were
-   shared out by where they lay among the twelve pieces: a piece with none of its own borrowed the nearest one's, of any leg, and a point
-   off every piece went to the first, so one point steered other legs' fur. Points saved without names (and the parts' others): their
-   defaults (fur/make-parts.js puts each on its hip / shoulder, the body's at the neck, the tail's at its root, where it joins the spine) */
-const FUR_SOURCES = { body: [['body', 'body']], tail: [['tail', 'tail']], legs: [['bf', 'leg back far'], ['bn', 'leg back close'], ['ff', 'leg front far'], ['fn', 'leg front close']] };
-function furSources(part, pts){
-  const N = FUR_SOURCES[part], G = BODY_FUR.gav[part]; if (!N || !G) return pts;
-  const one = name => (pts || []).find(q => q.name === name && q.type !== 'swirl') || (G.points || []).find(q => q.name === name);
-  if (part !== 'legs'){ const q = one(part); return q ? [{ ...q, spines: [0] }] : pts; }   // (the body, the tail: one spine)
-  const sh = G.shifts || [], out = [];
-  for (const [k] of N){
-    const q = one(k); if (!q) continue;
-    const s0 = sh[q.on] || [0, 0];
-    LEG_PIECES.forEach(([kk], j) => { if (kk !== k) return; const s1 = sh[j] || [0, 0];
-      out.push({ x: +(q.x + s1[0] - s0[0]).toFixed(4), y: +(q.y + s1[1] - s0[1]).toFixed(4), type: 'source', strength: q.strength ?? 1, spines: [j] }); });
-  }
-  return out.length ? out : pts;
-}
-const bodyFurValues = (part, coat) => { const C = BODY_FUR.cfg;
-  const { glow, glowSize, glowMid, glowOval, glowTurn, glowColors, pawFur, backSock, pointsLayout, ...v } = C[part + coat] || { ...((part === 'innerEars' && C['ears' + coat]) || C['head' + coat] || C.headSiamese), points: BODY_FUR.gav[part].points };
-  const lay = BODY_FUR.gav[part].layout, saved = C[part + coat] || {};
-  v.points = saved.points && (saved.pointsLayout || null) === (lay || null) ? saved.points : BODY_FUR.gav[part].points;   // (the flow points are each drawing's own: placed on it; saved for another layout of it (the legs before their pieces): its own)
-  v.points = furSources(part, v.points);
-  if (part === 'ears'){ const c = C['body' + coat] || {}; for (const k of FUR_LIGHT) if (k in c) v[k] = c[k]; }   // (one light over the whole cat: the ears take the cat's)
-  return { ...v, ...(part === 'innerEars' ? {} : furLen(v)), pet:false, invert: part === 'innerEars', keepShape:fur_keep(v), edgeInset:0, unit:FUR_UNIT, rimTop:1, pawFold: part === 'legs' }; };   // (the inner ears: their own two sliders, the old lengths)   // (pawFold: a turned paw takes its fur with it, see fur.js)   // (rimTop: the edge brightness only on top, the user asked 2026-11-22)   // (keepShape: how far inside the drawn part it may end, see fur_keep)
-// a part's drawing in a coat (none: the part isn't in that coat, as the black cat's inner ears), the inner ears' gradients placed
-const furDrawing = (part, coat) => { const d = BODY_FUR.gav[part][coat.toLowerCase()]; return d && part === 'innerEars' ? BODY_FUR.earGlow(d, BODY_FUR.cfg[part + coat]) : d; };
+// a value set on the fur page that is the drawing's own (Back leg socks), this coat's
+const furCatValue = (key, dflt) => { const v = ((RIM_FUR.cfg || {})['legs' + furCoat()] || {})[key]; return typeof v === 'number' ? v : dflt; };
 // the inner ears' gradients in the SVG too (what the panel's previews show), as the fur page placed them
 function earGlowShow(){
-  const F = BODY_FUR; if (!F.glowAttrs) return;
-  const s = F.cfg['innerEars' + F.coat], G = F.glowOf(s);
+  const F = RIM_FUR; if (!F.glowAttrs) return;
+  const s = F.cfg['innerEars' + furCoat()], G = F.glowOf(s);
   ['L', 'R'].forEach((e, i) => { const g = $('earGlow' + e), a = F.glowAttrs(s, i);
     for (const k of ['cx', 'cy', 'r']) g.setAttribute(k, a[k]);
     a.gradientTransform ? g.setAttribute('gradientTransform', a.gradientTransform) : g.removeAttribute('gradientTransform');
     const st = g.children; st[1].setAttribute('offset', G.glowMid);
     if (G.glowColors) G.glowColors.forEach((c, k) => st[k] && st[k].setAttribute('stop-color', c)); });
 }
-const spineLen = P => P.reduce((t, q, i) => i ? t + Math.hypot(q[0] - P[i - 1][0], q[1] - P[i - 1][1]) : 0, 0);
-// what fur.js takes over: the parts' paint, the old fur round them and the Siamese bands (each put back in the panel's previews by furUnhide)
-const furHidden = () => [els.body, $('bellyBlob'), $('bellyShade'), els.massRib, els.massPel, ...Object.values(els.massW), ...els.vol, ...Object.values(els.legs), ...Object.values(els.low),
-  els.neck, els.tail, $('tailFront'), $('tailHalo'), $('tailOnTop'), $('tailTip'), els.earL, els.earR, $('ptInnerL'), $('ptInnerR'), $('ptTailCoat'), ...['bf', 'bn', 'ff', 'fn'].map(k => $('ptLow-' + k)?.parentNode),
-  $('edgeFurG'), $('edgeFurTail'), ...document.querySelectorAll('[id^="legTop-"]')].filter(e => e && e.id !== 'catBody');
-const furUnhide = g => { g.querySelectorAll('.furFO').forEach(e => e.remove()); g.querySelectorAll('[data-fur-hidden]').forEach(e => e.style.opacity = ''); };
-async function bodyFurStart(){
-  if (!location.protocol.startsWith('http') || RIM_FUR.on) return;   // (only with ?oldfur, or where the rim fur couldn't start: see rimFurStart)
-  try {
-    const [mod, parts, cfg, glow] = await Promise.all([import('./fur/fur.js'), import('./fur/gav-parts.js'), fetch('fur/settings.json', { cache:'no-store' }).then(r => r.json()), import('./fur/ear-glow.js')]);
-    const F = BODY_FUR; F.gav = parts.GAV; F.cfg = cfg; F.coat = furCoat(); F.earGlow = glow.earGlow; F.glowOf = glow.glowOf; F.glowAttrs = glow.glowAttrs;
-    earGlowShow();
-    // the fur layer (behind the SVG: #stage stacks it under), first the floor shadow, then a box per group, back to front
-    const layer = F.layer = document.createElement('div');
-    layer.style.cssText = 'position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden';
-    $('stage').prepend(layer);
-    // and one over the SVG, for a leg or the tail in a layer above the head's (it covers the eyes and whiskers too, as drawn)
-    const top = F.top = document.createElement('div');
-    top.style.cssText = 'position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden';
-    $('stage').append(top);
-    F.shadow = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); F.shadow.setAttribute('style', 'position:absolute;inset:0;width:100%;height:100%;overflow:visible');
-    F.shadowG = svgEl('g', {}, F.shadow); F.shadowE = svgEl('ellipse', { display:'none' }, F.shadowG); layer.appendChild(F.shadow);
-    // Gav's own drawing as the least the furred cat ever is: the body's parts as drawn now, flat in their colours, under all the fur
-    // (see furUnder), so wherever the fur doesn't reach (a position whose shape the standing snapshot can't bend into) the drawn shape shows
-    { const f = svgEl('filter', { id:'furUnderSoft', x:-0.1, y:-0.1, width:1.2, height:1.2 }, svgEl('defs', {}, F.shadow));   // (pulled in a little and soft: no bold line of its own under the fur's edge)
-      svgEl('feMorphology', { operator:'erode', radius:1.5 }, f); svgEl('feGaussianBlur', { stdDeviation:1.6 }, f); }
-    F.underFloor = svgEl('rect', { x:-1e5, y:-1e5, width:2e5, height:1e5 }, svgEl('clipPath', { id:'furUnderFloor', clipPathUnits:'userSpaceOnUse' }, F.shadow.querySelector('defs')));   // (nothing of it below the floor: see furUnder)
-    F.underG = svgEl('g', { filter:'url(#furUnderSoft)', 'clip-path':'url(#furUnderFloor)' }, F.shadow);
-    // the lower legs a little further in, under the rest (their fur curls in under the paw at the floor: the toe's ring showed past it)
-    { const f = svgEl('filter', { id:'furUnderLow', x:-0.2, y:-0.2, width:1.4, height:1.4 }, F.shadow.querySelector('defs'));
-      svgEl('feMorphology', { operator:'erode', radius:3.5 }, f); svgEl('feGaussianBlur', { stdDeviation:1.6 }, f); }
-    F.underLow = svgEl('g', { filter:'url(#furUnderLow)', 'clip-path':'url(#furUnderFloor)' }); F.underG.before(F.underLow);
-    const lows = new Set(Object.values(els.low));
-    // (the haunches too, 2026-12-14: facing you the drawn haunch stood out past its fur all round, a flat pale rim on a dark wall)
-    const deep = src => lows.has(src) || src === els.legs.bf || src === els.legs.bn;
-    F.under = furUnderParts().map(([src, col]) => ({ src, col, el: svgEl(src.tagName, {}, deep(src) ? F.underLow : F.underG) }));
-    furUnderHair(F);
-    F.groups = FUR_GROUPS.map(d => {
-      const box = document.createElement('div');
-      box.style.cssText = 'position:absolute;left:0;top:0;width:100px;height:100px;transform-origin:0 0;visibility:hidden';
-      layer.appendChild(box);
-      return { ...d, box, side:0, fur: furWatched(mod.createFur(box, bodyFurValues(d.part, F.coat))), rest: F.gav[d.part].spines };
-    });
-    for (const g of F.groups) if (furDrawing(g.part, F.coat)) await g.fur.setShape(furDrawing(g.part, F.coat));
-    for (const e of [...furHidden(), els.shadow]){ e.style.opacity = 0; e.setAttribute('data-fur-hidden', ''); }
-    $('bg').style.fillOpacity = 0;   // (the wall: the page's own background, behind the fur)
-    F.ready = true; furApply();
-    // the fur page sends a part's values as they change: kept, and if they are this coat's that part is made again at once
-    if ('BroadcastChannel' in window) new BroadcastChannel('gav-fur').onmessage = async e => {
-      furWake();
-      const m = /^(ears|innerEars|body|legs|tail)(Siamese|Black)$/.exec((e.data && e.data.part) || ''); if (!m) return;
-      const was = JSON.stringify(F.glowOf(F.cfg[e.data.part])); F.cfg[e.data.part] = e.data.settings;
-      if (m[2] !== F.coat) return;
-      const moved = m[1] === 'innerEars' && JSON.stringify(F.glowOf(e.data.settings)) !== was;   // (its gradient moved: drawn again)
-      if (moved) earGlowShow();
-      for (const g of F.groups) if (g.part === m[1] || (g.part === 'ears' && m[1] === 'body')){ await g.fur.set(bodyFurValues(g.part, m[2])); if (moved) await g.fur.setShape(furDrawing(g.part, m[2])); }
-    };
-    addEventListener('resize', () => { for (const g of F.groups){ g.side += 0.01; g.box.style.width = g.box.style.height = g.side + 'px'; } });   // (fur.js sizes its canvas again)
-    // served by the edit server: it makes the snapshot again when the cat's shapes are saved, so the fur takes in the new drawing
-    fetch('__edit', { cache:'no-store' }).then(r => { if (r.ok) bodyFurWatch(); }).catch(() => {});
-  } catch (e) { console.warn('body fur: not loaded', e); BODY_FUR.groups = null; }
-}
-bodyFurStart();
 /* ---------- rim fur (2026-12-15): hairs on the outlines as drawn, see fur/rim-fur.js ----------
    The drawing is the cat, painted as it is with Fur ticked off; over it one canvas grows hairs on each part's outline as the SVG has it
    this frame (each hair at its own share of the way round, so it is carried along and never crawls), and lays a fixed fur texture over
    the inside. Which hairs show: the layers as the drawing paints them now (the soft merge's parts are one shape: only its outer border
-   gets fur, as only that is drawn; a part painted over another shows its border on it). The head keeps its fur.js picture */
+   gets fur, as only that is drawn; a part painted over another shows its border on it). The head has a picture of its own (headFur) */
 async function rimFurStart(){
   if (!RIM_FUR.on) return;
   try {
     const [mod, cfg, glow] = await Promise.all([import('./fur/rim-fur.js'), fetch('fur/settings.json', { cache:'no-store' }).then(r => r.json()).catch(() => ({})), import('./fur/ear-glow.js')]);
-    const F = RIM_FUR, B = BODY_FUR; F.mod = mod; B.cfg = cfg; B.glowOf = glow.glowOf; B.glowAttrs = glow.glowAttrs;   // (the fur page's values: this fur's own, rimSiamese / rimBlack, and the drawing's: Back leg socks, the inner ears' gradients)
-    F.fur = mod.createRimFur($('stage')); F.fur.still = FURPAGE; rimFurCoat(); F.ready = true; furApply(); furWake();
+    const F = RIM_FUR; F.mod = mod; F.cfg = cfg; F.glowOf = glow.glowOf; F.glowAttrs = glow.glowAttrs;   // (the fur page's values: this fur's own, rimSiamese / rimBlack, and the drawing's: Back leg socks, the inner ears' gradients)
+    F.fur = mod.createRimFur($('stage')); F.fur.still = FURPAGE; rimFurCoat(); headFurStart(); F.ready = true; furApply(); furWake();
     // the fur page sends values as they change: shown at once
     if ('BroadcastChannel' in window) new BroadcastChannel('gav-fur').onmessage = e => {
       const m = /^(rim|legs|innerEars)(Siamese|Black)$/.exec((e.data && e.data.part) || ''); if (!m) return;
-      B.cfg[e.data.part] = e.data.settings; if (m[2] === B.coat) rimFurCoat(); furWake();
+      F.cfg[e.data.part] = e.data.settings; if (m[2] === F.coat) rimFurCoat(); furWake();
     };
-  } catch (e) { console.warn('rim fur: not loaded, fur.js instead', e); RIM_FUR.on = RIM_FUR.ready = false; if (RIM_FUR.fur) RIM_FUR.fur.canvas.remove(); RIM_FUR.fur = null; bodyFurStart(); }
+  } catch (e) { console.warn('fur: not loaded, the drawing only', e); RIM_FUR.on = RIM_FUR.ready = false; if (RIM_FUR.fur) RIM_FUR.fur.canvas.remove(); RIM_FUR.fur = null; }
 }
 // the coat's values (the fur page's, else the module's own)
 function rimFurCoat(){
-  const F = RIM_FUR, B = BODY_FUR; B.coat = furCoat();
-  F.vals = { ...F.mod.RIM_DEFAULTS, ...(B.cfg['rim' + B.coat] || {}) }; F.fur.set(F.vals); F.valsKey = JSON.stringify(F.vals);   // (the head's picture goes by them too)
-  if (B.coat === 'Siamese' || B.cfg['innerEars' + B.coat]) earGlowShow();
+  const F = RIM_FUR; F.coat = furCoat();
+  F.vals = { ...F.mod.RIM_DEFAULTS, ...(F.cfg['rim' + F.coat] || {}) }; F.fur.set(F.vals); F.valsKey = JSON.stringify(F.vals);   // (the head's picture goes by them too)
+  if (F.coat === 'Siamese' || F.cfg['innerEars' + F.coat]) earGlowShow();
 }
 rimFurStart();
 /* the skeleton and the handles over the fur: its canvas lies on the drawing, and they are in the drawing, so the tail's fur covered a handle.
@@ -6446,7 +6110,7 @@ function whiskersOverFur(on){
   const m = A.inverse().multiply(C); whiskSvg.g.setAttribute('transform', `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map(v => v.toFixed(4)).join(' ')})`);
 }
 function rimFur(p){
-  if (BODY_FUR.coat !== furCoat()) rimFurCoat();
+  if (RIM_FUR.coat !== furCoat()) rimFurCoat();
   const F = RIM_FUR, V = F.vals, sia = S.coat === 'siamese', pale = sia ? COAT.pale : S.catColor, point = sia ? COAT.point : S.catColor;
   // (the markings' fade from pale to dark, as the bands have it: buildBand; the black cat has none)
   const rk = sia && coatKey; if (F.rampKey !== rk){ F.rampKey = rk; F.ramp = sia ? Array.from({ length: 65 }, (_, i) => [stainColor(i / 64), stainAlpha(i / 64)]) : null; }
@@ -6518,12 +6182,12 @@ function rimFur(p){
     else if (sia){ const Q = backSockAt(p, k); if (Q) band = { at: Q.O, u: Q.u, ramp }; }
     add('low-' + k, els.low[k], { ...own, z: Z.get(els.low[k]), ...melt, lenAt: ease(L[n - 3], L[n - 2], V.lenLegs), tileK: tileK(V.lenLegs), band, solid: true, frame: { at: L[n - 3], to: L[n - 2], along: true }, flow: down(unit2(L[n - 3], L[n - 2]), 0.3) });
   }
-  // the ears (behind the head, painted again over them: headOverEars), and the head itself only as a shape (its fur is fur.js's picture)
-  // (the head's fluff lies over the ears' feet: their hairs fade out toward the head, and no fixed fur on them, which lay on the fluff as grey)
+  // the ears (behind the head, painted again over them: headOverEars), and the head itself only as a shape (its fur is a picture: headFur)
+  // (the head's fluff lies over the ears' feet: their hairs fade out toward the head, and no fixed fur on the Siamese's, which lay on the fluff as grey; the black cat's, with no pink inside, have it)
   const skD = F.mod.outlinesOf($('skull'))[0] || [], skM = $('skull').getScreenCTM(), step = Math.max(1, Math.floor(skD.length / 48));
   for (const e of ['earL', 'earR']){ const eM = els[e].getScreenCTM(), M = eM && skM && eM.inverse().multiply(skM);
     const sk = M ? skD.filter((q, i) => i % step === 0).map(([x, y]) => [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f]) : [];
-    add(e, els[e], { z: Z.get(els[e]), pale: point, lenK: V.lenEars, depthK: 0, flow: [0, -1], tile: 0,
+    add(e, els[e], { z: Z.get(els[e]), pale: point, lenK: V.lenEars, depthK: 0, flow: [0, -1], tile: sia ? 0 : 1,
       hideAt: (x, y) => { let d = 1e9; for (const q of sk) d = Math.min(d, (q[0] - x) ** 2 + (q[1] - y) ** 2); return 1 - smooth(clamp((Math.sqrt(d) - 5) / 11, 0, 1)); } }); }
   add('skull', $('skull'), { z: Z.get(hoe), hairs: false, tile: 0, head: true });
   const B = catBody.getScreenCTM(); if (!B) return;
@@ -6531,300 +6195,6 @@ function rimFur(p){
   whiskersOverFur(!FUR_OFF && !Object.values(tops).some(shownEl));
   const hs = HEAD_FUR.ready && HEAD_FUR.shown && HEAD_FUR.shown.pic ? HEAD_FUR.shown : null, hm = hs && HEAD_FUR.img.getScreenCTM();
   F.fur.frame(parts, { head: hm ? { pic: hs.pic, x: hs.x, y: hs.y, w: hs.w, h: hs.h, m: hm } : null, unit: Math.hypot(B.a, B.b), floor: p.ground.floor, body: B, ramp: F.ramp, solid: !sia });   // (solid: the black cat's drawing came out a little green in its middle; on the Siamese it shows through, his whiskers with it)   // (the floor where the drawing is cut: aboveFloor)
-}
-// the parts' snapshot (fur/gav-parts.js) made again: looked for every few seconds; each part whose drawing changed is made again
-function bodyFurWatch(){
-  const F = BODY_FUR; let seen = null;
-  setInterval(async () => {
-    if (F.busy) return;
-    const r = await fetch('fur/gav-parts.js', { method:'HEAD', cache:'no-store' }).catch(() => null), at = r && r.ok && r.headers.get('Last-Modified');
-    if (!at || at === seen) return;
-    const first = seen === null; seen = at; if (first) return;
-    try {
-      const G = (await import('./fur/gav-parts.js?t=' + Date.now())).GAV, was = F.gav;
-      const changed = Object.keys(G).filter(k => JSON.stringify(G[k]) !== JSON.stringify(was[k]));
-      if (!changed.length) return;
-      F.busy = true; F.gav = G;
-      if (G.head && G.head.light !== HEAD_FUR.light){ HEAD_FUR.light = G.head.light || ''; HEAD_FUR.want = ''; headFurForget(); }   // (the light changed: the head made again)
-      for (const g of F.groups) if (changed.includes(g.part)){ g.rest = G[g.part].spines; if (furDrawing(g.part, F.coat)) await g.fur.setShape(furDrawing(g.part, F.coat)); }
-    } catch (e) { console.warn('body fur: new parts not taken in', e); }
-    F.busy = false;
-  }, 2500);
-}
-// the other coat: each part in its drawing and values for it
-async function bodyFurCoat(coat){
-  const F = BODY_FUR; F.busy = true; F.coat = coat;
-  try { for (const g of F.groups){ await g.fur.set(bodyFurValues(g.part, coat)); if (furDrawing(g.part, coat)) await g.fur.setShape(furDrawing(g.part, coat)); } }
-  catch (e) { console.warn('body fur:', e); }
-  F.busy = false;
-}
-// the parts drawn under the fur (see bodyFurStart), back to front, each with its colour: [element, colour () ] (the Siamese socks are
-// on the front paws, the tail is the dark point; the black cat is one colour)
-const furUnderParts = () => {
-  const pale = () => S.coat === 'siamese' ? COAT.pale : S.catColor;
-  // (all in the coat's pale: the Siamese points' dark under the lower legs and the tail showed through as dark patches where their fur is
-  // pale, the elbows and the tail's root; the points' own fur is thick enough to cover the pale)
-  // (a front lower leg's: pale down to where its sock starts, then the sock's dark, as the drawing has it (see furUnder), so the dark paw's tip,
-  // where its fur doesn't quite reach, doesn't show pale: the user, 2026-11-22)
-  // (a back lower leg's the same from where its sock starts (Back leg socks), 2026-12-14: under its short dark paw fur the pale showed as specks)
-  const leg = k => [[els.legs[k], pale], [els.low[k], k[0] === 'f' ? () => S.coat === 'siamese' ? `url(#furUnderSock-${k})` : pale() : () => S.coat === 'siamese' && backSockAt(lastShown || POSES.stand, k) ? `url(#furUnderSock-${k})` : pale()]];
-  return [[els.tail, pale], ...leg('bf'), ...leg('ff'), [els.body, pale], [els.massRib, pale], [els.massPel, pale], ...Object.values(els.massW).map(e => [e, pale]),
-    ...els.vol.map(e => [e, pale]), [$('bellyBlob'), pale], ...leg('bn'), ...leg('fn')].filter(([e]) => e);   // (no neck: its fur follows the body's line, and in some positions the drawn neck bulged out behind it, unfurred)
-};
-const FUR_UNDER_LIFT = 3;   // (body units)
-/* fine hair over the under-drawing (the user, 2026-12-14): where a part's fur doesn't reach all of its drawn shape (facing you, the
-   haunches' tops; rolling, the far haunch; turning, the shoulders) the drawing showed flat, a pale shape with no hair in the middle of
-   the coat. Over it, inside the same shapes, short hairs, light and dark, in a tile: any colour under them, one picture for all, made
-   once. size: the tile (drawing units); n: hairs in it; len, width: a hair's (drawing units); dir, spread: which way they lie (degrees,
-   0 along x, 90 down the picture) and how far either side; light, dark: their opacity */
-const FUR_UNDER_HAIR = { on:true, size:64, n:1800, len:[2, 5], width:[0.25, 0.5], dir:105, spread:40, light:0.2, dark:0.07 };
-function furUnderHair(F){
-  const H = FUR_UNDER_HAIR; if (!H.on) return;
-  const defs = F.shadow.querySelector('defs'), T = H.size, k = 4, c = document.createElement('canvas'); c.width = c.height = T * k;
-  const x = c.getContext('2d'); x.lineCap = 'round'; x.scale(k, k);
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < H.n; i++){
-    const px = rnd() * T, py = rnd() * T, a = (H.dir + (rnd() * 2 - 1) * H.spread) * Math.PI / 180, l = H.len[0] + rnd() * (H.len[1] - H.len[0]);
-    const light = rnd() < 0.6, dx = Math.cos(a) * l, dy = Math.sin(a) * l, bend = (rnd() - 0.5) * l * 0.3;
-    x.strokeStyle = light ? `rgba(255,255,255,${H.light})` : `rgba(60,40,30,${H.dark})`; x.lineWidth = H.width[0] + rnd() * (H.width[1] - H.width[0]);
-    for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]){   // (wrapped round, so the tile has no seam)
-      const x0 = px + ox, y0 = py + oy; if (x0 + Math.abs(dx) < -1 || x0 - Math.abs(dx) > T + 1 || y0 + Math.abs(dy) < -1 || y0 - Math.abs(dy) > T + 1) continue;
-      x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(x0 + dx / 2 - dy / l * bend, y0 + dy / 2 + dx / l * bend, x0 + dx, y0 + dy); x.stroke();
-    }
-  }
-  svgEl('image', { id:'furUnderHairTile', href:c.toDataURL(), width:T, height:T, preserveAspectRatio:'none' }, defs);
-  // each drawn part again, filled with the tile in its own units, so the hairs go with it as it moves and turns (in the page's units
-  // the cat slid under hairs standing still); and only where the under-drawing itself is solid: masked by it, soft edge and all (past
-  // its soft edge the dark hairs showed by themselves over the background, a scribble beside the shoulder turning round)
-  F.underG.id = 'furUnderG'; F.underLow.id = 'furUnderLowG';
-  const mk = svgEl('mask', { id:'furUnderHairMask', maskUnits:'userSpaceOnUse', x:-1e5, y:-1e5, width:2e5, height:2e5, style:'mask-type:alpha' }, defs);
-  svgEl('use', { href:'#furUnderLowG' }, mk); svgEl('use', { href:'#furUnderG' }, mk);
-  F.underHair = svgEl('g', { mask:'url(#furUnderHairMask)' }, F.shadow);
-  // (each its own tile, scaled against its units: the same size hairs on every part, see furUnder)
-  F.under.forEach((u, i) => { u.pat = svgEl('pattern', { id:'furUnderHairTex' + i, patternUnits:'userSpaceOnUse', width:T, height:T }, defs);
-    svgEl('use', { href:'#furUnderHairTile' }, u.pat); u.hair = svgEl(u.src.tagName, { fill:`url(#furUnderHairTex${i})` }, F.underHair); });
-}
-// each frame: the drawn parts under the fur, where they are now (each one's whole transform, from the fur layer's frame)
-function furUnder(F, p){
-  const R = F.shadow.getScreenCTM(); if (!R) return;
-  for (const k of ['ff', 'fn']){   // the front socks' gradients (in the lower leg's own units: the copies take its whole transform)
-    let g = F.shadow.querySelector('#furUnderSock-' + k);
-    if (!g){ g = svgEl('linearGradient', { id:'furUnderSock-' + k, gradientUnits:'userSpaceOnUse' }, F.shadow.querySelector('defs')); svgEl('stop', { offset:0 }, g); svgEl('stop', { offset:1 }, g); }
-    const [, K, W] = p.legs[k], d = [W[0] - K[0], W[1] - K[1]], a = [K[0] + d[0] * COAT.frontAt, K[1] + d[1] * COAT.frontAt], l = Math.hypot(...d) || 1, b = [a[0] + d[0] / l * COAT.ramp, a[1] + d[1] / l * COAT.ramp];
-    for (const [n, v] of [['x1', a[0]], ['y1', a[1]], ['x2', b[0]], ['y2', b[1]]]) g.setAttribute(n, v.toFixed(2));
-    const [s0, s1] = g.children; s0.setAttribute('stop-color', COAT.pale); s1.setAttribute('stop-color', COAT.point);
-  }
-  for (const k of ['bf', 'bn']){   // the back socks' (from where Back leg socks starts them, see backSockAt)
-    const B = backSockAt(p, k); if (!B) continue;
-    let g = F.shadow.querySelector('#furUnderSock-' + k);
-    if (!g){ g = svgEl('linearGradient', { id:'furUnderSock-' + k, gradientUnits:'userSpaceOnUse' }, F.shadow.querySelector('defs')); svgEl('stop', { offset:0 }, g); svgEl('stop', { offset:1 }, g); }
-    const a = B.O, b = [a[0] + B.u[0] * COAT.ramp, a[1] + B.u[1] * COAT.ramp];
-    for (const [n, v] of [['x1', a[0]], ['y1', a[1]], ['x2', b[0]], ['y2', b[1]]]) g.setAttribute(n, v.toFixed(2));
-    const [s0, s1] = g.children; s0.setAttribute('stop-color', COAT.pale); s1.setAttribute('stop-color', COAT.point);
-  }
-  const Ri = R.inverse();
-  { const B = $('catBody').getScreenCTM(), y = B && p ? new DOMPoint(0, (p.ground ? p.ground.floor : FLOOR_Y) - (p.shape.catY || 0) - FUR_UNDER_LIFT).matrixTransform(Ri.multiply(B)).y : 1e5;   // a little above the floor: the fur's own ragged edge is the cat's there
-    const h = (y + 1e5).toFixed(2); if (F.underFloor.getAttribute('height') !== h) F.underFloor.setAttribute('height', h); }
-  for (const u of F.under){
-    const { src, el } = u, shown = src.isConnected && getComputedStyle(src).display !== 'none' && (src.closest('[display="none"]') === null);
-    if (!shown){ if (el.getAttribute('display') !== 'none') el.setAttribute('display', 'none'); continue; }
-    if (el.getAttribute('display') === 'none') el.removeAttribute('display');
-    for (const a of src.tagName === 'ellipse' ? ['cx', 'cy', 'rx', 'ry'] : ['d']){ const v = a === 'd' && src.hasAttribute('data-under-d') ? src.getAttribute('data-under-d') : src.getAttribute(a); if (v !== el.getAttribute(a)) v === null ? el.removeAttribute(a) : el.setAttribute(a, v); }   // (a lower leg: without its paw, see draw)
-    const cp = src.getAttribute('clip-path'); if (cp !== el.getAttribute('clip-path')) cp ? el.setAttribute('clip-path', cp) : el.removeAttribute('clip-path');
-    const M = src.getScreenCTM(); if (M){ const m = Ri.multiply(M), t = `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map(v => +v.toFixed(4)).join(' ')})`; if (t !== el.getAttribute('transform')) el.setAttribute('transform', t); }
-    const c = u.col(); if (c !== el.getAttribute('fill')) el.setAttribute('fill', c);
-  }
-  // (the hair over it, see FUR_UNDER_HAIR: each part's copy where the part is now)
-  for (const u of F.under) if (u.hair){
-    for (const a of ['display', 'cx', 'cy', 'rx', 'ry', 'd', 'clip-path', 'transform']){ const v = u.el.getAttribute(a); if (v !== u.hair.getAttribute(a)) v === null ? u.hair.removeAttribute(a) : u.hair.setAttribute(a, v); }
-    const m = u.el.transform.baseVal.consolidate(), M = m && m.matrix, k = M ? Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)) || 1 : 1;
-    const t = `scale(${+(1 / k).toFixed(3)})`; if (u.pat.getAttribute('patternTransform') !== t) u.pat.setAttribute('patternTransform', t);
-  }
-}
-// each frame: every group's box goes round its spines (grown when they reach further, never shrunk) and its fur bends with them
-// turning round, each part of the body turns a little after the one in front of it (see spinPose), so end on the spine folds: its front
-// half runs one way, its back half the other, and the fur bent along it tore into strips (2026-11-23). For the fur its points between the
-// tail point and the withers are laid evenly along the line between those two (which stay where the drawing has them), as much as the
-// body is end on (side on: the spine as it is)
-function furSpinStraight(p, L){
-  const u = clamp(p.fx.spin || 0, 0, 1); if (u <= 0.0005 || L.length < 5) return L;
-  // (as much as it is end on, or as much as it folds: a part of it running against the whole, the hips turning after the chest)
-  const tot = L[4][0] - L[0][0], seg = [1, 2, 3, 4].map(i => L[i][0] - L[i - 1][0]), all = seg.reduce((t, d) => t + Math.abs(d), 0) || 1;
-  const fold = seg.reduce((t, d) => t + Math.max(0, -d * Math.sign(tot || 1)), 0) / all;
-  const w = clamp(Math.max(Math.sin(Math.PI * smooth(spinPart(u, 0.5))) * 1.5, fold * 4), 0, 1), a = L[0], b = L[4];
-  return L.map((q, i) => i > 0 && i < 4 ? [q[0] + (a[0] + (b[0] - a[0]) * i / 4 - q[0]) * w, ...q.slice(1)] : q);
-}
-// turning round, right end on the body's fur would be the long side-on picture squeezed to nothing along the spine (its ends folded over,
-// a torn strip, 2026-11-23): there it fades out to the drawing's own body (round slices, painted under the fur as its underlay) and back.
-// 1 = all fur; 0 within END_ON of end on, all fur again from END_ON + END_FADE (|cos| of the body's turn)
-const END_ON = 0.12, END_FADE = 0.33;
-function furEndOn(p){
-  const u = clamp(p.fx.spin || 0, 0, 1); if (u <= 0.0005) return 1;
-  const c = Math.abs(Math.cos(Math.PI * smooth(spinPart(u, 0.5))));
-  return smooth(clamp((c - END_ON) / END_FADE, 0, 1));
-}
-// turning round and past side on: the body's spine runs backwards (the withers behind the tail point); see bodyFur
-function furSpinFlip(p, hips){ const sp = (p.fx.spin || 0) > 0.0005 && p.skel && p.skel.spine; return !!sp && (hips ? sp[1][0] < sp[0][0] : sp[sp.length - 1][0] < sp[0][0]); }   // (hips: by the spine's back end)
-function bodyFur(p){
-  const F = BODY_FUR; if (!F.ready || FUR_OFF) return;
-  if (furCoat() !== F.coat && !F.busy) bodyFurCoat(furCoat());
-  // the body's units on screen, from the fur layer's corner: each box is put there by this, moved to its own corner
-  // turning round (fx.spin), past half way the body's spine runs backwards across the drawing, and the fur (a side-on picture bent along
-  // it, the belly to one side of the way it runs) put the belly over the back: patches and a hump until the cat mirrored at the end
-  // (2026-11-23). Then the fur is bent along the spines mirrored about the turn axis and drawn through the mirror: the same place on
-  // screen, the belly underneath, as if the cat had mirrored half way, end on
-  // (the body by its whole spine; the legs and the tail by the hips, which turn after the chest: mirrored with the chest, the back legs'
-  // haunches showed cut off flat for the frames the hips were still to come round, 2026-11-23)
-  const flipBody = furSpinFlip(p), flipHips = furSpinFlip(p, true), M0 = catBody.getScreenCTM();
-  const mirrorM = f => f ? { a: -M0.a, b: -M0.b, c: M0.c, d: M0.d, e: M0.e + 2 * TURN_AXIS * M0.a, f: M0.f + 2 * TURN_AXIS * M0.b } : M0;
-  let flip = flipBody, M = mirrorM(flip);
-  const mirror = P => P.map(q => [2 * TURN_AXIS - q[0], ...q.slice(1)]);
-  const L = F.layer.getBoundingClientRect(), at = (x, y) => `matrix(${M.a},${M.b},${M.c},${M.d},${M.e - L.left + M.a * x + M.c * y},${M.f - L.top + M.b * x + M.d * y})`;
-  // the floor shadow, as the SVG has it (its frame: the SVG's view and the cat's own transform)
-  const art = $('art'), cat = $('cat');
-  for (const [a, e] of [['viewBox', art], ['preserveAspectRatio', art]]) if (e.getAttribute(a) !== F.shadow.getAttribute(a)) e.hasAttribute(a) ? F.shadow.setAttribute(a, e.getAttribute(a)) : F.shadow.removeAttribute(a);
-  if (F.shadowG.getAttribute('transform') !== cat.getAttribute('transform')) F.shadowG.setAttribute('transform', cat.getAttribute('transform') || '');
-  furUnder(F, p);
-  for (const a of ['cx', 'cy', 'rx', 'ry', 'fill', 'fill-opacity', 'filter', 'transform']){ const v = els.shadow.getAttribute(a); if (v !== F.shadowE.getAttribute(a)) v === null ? F.shadowE.removeAttribute(a) : F.shadowE.setAttribute(a, v); }
-  // the layers as the drawing has them this frame (see draw): the legs' two groups take the legs behind the body (A) and the ones over it
-  // (B), B over the SVG when it holds a leg over the head;
-  // the tail behind the legs under its layer's, wrapped round in front over the body, over the head in a layer above it
-  const LG = ['bf', 'bn', 'ff', 'fn'], Ly = furLayers || { top:[], under:['bf', 'ff'], tailTop:false, zt:0.25, Z:p.shape }, Z = Ly.Z;
-  const behind = LG.filter(k => !Ly.top.includes(k) && Ly.under.includes(k)), over = LG.filter(k => !Ly.top.includes(k) && !Ly.under.includes(k));
-  const [gA, gB] = F.groups.filter(g => g.part === 'legs'), onTop = Ly.top.length > 0;
-  // facing you the two back legs are mirror images (see haunchShape: the far one's haunch turns over half way round), but each one's fur is
-  // the same side-on picture bent along its leg: the far leg's lay with its haunch's fat above the thigh, the closer one's with it below,
-  // so the far haunch stood fat and high beside a thin closer one and the cat looked pulled to one side (2026-12-14). From half way
-  // round the far back leg's fur is a layer of its own (the legs' first, free then: no leg is behind the body), bent along its line
-  // mirrored and drawn through the mirror, like the turn's: the closer leg's mirror image
-  const fk = HAUNCH_MIRROR, faced = ((p.skel && p.skel.view) || 0) >= 0.5 && over.includes(fk) && !behind.length, facedOver = faced && (Z['z' + fk] ?? 1) >= (Z.zbelly ?? 2.5);
-  gA.showNow = (faced ? [fk] : behind).map(k => LG.indexOf(k)); gB.showNow = (onTop ? [...over, ...Ly.top] : over).filter(k => !faced || k !== fk).map(k => LG.indexOf(k));
-  { const G = n => F.groups.find(g => g.part === n).box, tailB = F.groups[0].box, wrap = $('tailOnTop').nextElementSibling === $('face');
-    const tailOverA = !wrap && !Ly.tailTop && behind.length && behind.every(k => (Z['z' + k] ?? 0) < Ly.zt);
-    const tailOverB = Ly.tailTop && Ly.top.every(k => (Z['z' + k] ?? 0) < Ly.zt);
-    const back = [...(tailOverA || wrap || Ly.tailTop ? [] : [tailB]), ...(facedOver ? [] : [gA.box]), ...(tailOverA ? [tailB] : []), G('body'), ...(facedOver ? [gA.box] : []), ...(onTop ? [] : [gB.box]), ...(wrap ? [tailB] : []), G('ears'), G('innerEars')];
-    const front = Ly.tailTop ? (tailOverB ? [gB.box, tailB] : [tailB, gB.box]).filter(b => b !== gB.box || onTop) : onTop ? [gB.box] : [];
-    // the paws (see PAW_TOP): each leg layer's over the body and that layer, the far legs' under the closer legs' layer, the closer ones' over it
-    if (PAW_TOP.on){
-      const put = (list, g, after) => { const i = Math.max(...after.map(b => list.indexOf(b))); if (i >= 0) list.splice(i + 1, 0, pawTop(g).box); };
-      put(back, gA, [gA.box, G('body')]);
-      if (front.includes(gB.box)) put(front, gB, [gB.box]); else put(back, gB, [gB.box, G('body'), pawTop(gA).box]);
-    }
-    const key = [...back, null, ...front].map(b => b ? b.dataset.paws || F.groups.findIndex(g => g.box === b) : '|').join();
-    if (key !== F.stack){ F.stack = key; back.forEach(b => F.layer.appendChild(b)); front.forEach(b => F.top.appendChild(b)); }
-  }
-  for (const g of F.groups){
-    const legShow = g.showNow || g.show, show = g.part === 'legs' && legShow ? legPiecesOf(legShow) : legShow;   // (the legs: their pieces, see LEG_PIECES)
-    let sp = furDrawing(g.part, F.coat) && (!show || show.length) ? FUR_SPINES[g.part](p) : null;
-    // (the ears never: they are the head's, which is drawn the same way round all through the turn; mirrored with the body, each ear wore
-    // the other's fur for the turn's second half and snapped back on its last frame, 2026-12-13)
-    flip = g.part === 'ears' || g.part === 'innerEars' ? false : g.part === 'legs' || g.part === 'tail' ? flipHips : flipBody;
-    if (g === gA && faced) flip = !flip;   // (the far back leg facing you: through the mirror)
-    // (but not its paw: through the mirror its dome lay upside down, flat on top and round on the floor (the user, 2026-12-14). Its line
-    // the other way round turns the dome back over, toe for heel, which facing you is end on)
-    if (sp && g === gA && faced && g.part === 'legs') sp = sp.map((P, i) => P && LEG_PIECES[i][1] === 'paw' ? P.slice().reverse() : P);
-    M = mirrorM(flip);
-    if (sp && flip) sp = sp.map(P => P && mirror(P));
-    // (end on, the body's fur fades to the drawing's own round body under it, see furEndOn)
-    if (g.part === 'body'){ const o = String(+furEndOn(p).toFixed(3)); if (g.box.style.opacity !== o) g.box.style.opacity = o === '1' ? '' : o; }
-    if (!sp || sp.length !== g.rest.length || sp.some((P, i) => !P || P.length !== g.rest[i].length)){ g.box.style.visibility = 'hidden'; if (g.part === 'tail' && F.tip) F.tip.box.style.visibility = 'hidden'; if (g.paws) g.paws.box.style.visibility = 'hidden'; continue; }
-    if (g.part === 'ears' || g.part === 'innerEars') sp = sp.map((P, i) => { const w = spineLen(P) / (spineLen(g.rest[i]) || 1); return P.map(q => [q[0], q[1], w]); });   // (an ear grows and shrinks all over)
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    sp = sp.map((P, i) => { if (show && !show.includes(i)) return P.map(q => [q[0] + 1e5, q[1], q[2], q[3]]);
-      for (const q of P){ x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
-      return P; });
-    const need = Math.max(x1 - x0, y1 - y0) + 2 * g.pad;
-    if (need > g.side){ g.side = Math.ceil(need * 1.15); g.box.style.width = g.box.style.height = g.side + 'px'; }
-    const vx = (x0 + x1 - g.side) / 2, vy = (y0 + y1 - g.side) / 2;
-    g.box.style.transform = at(vx, vy);
-    if (g.box.style.visibility !== 'visible') g.box.style.visibility = 'visible';
-    // (z: which part's fur lies over which where they cross, from the layer controls: the body at the belly's layer, each leg at its own)
-    const zs = Z, zl = { bf: zs.zbf ?? 1, bn: zs.zbn ?? 4, ff: zs.zff ?? 2, fn: zs.zfn ?? 3 }, z = g.part === 'legs' ? LEG_PIECES.map(([k, kind]) => legPieceZ(zl, k, kind)) : undefined;
-    try { g.fur.bend(sp, { x:vx, y:vy, width:g.side, height:g.side }, (p.ground ? p.ground.floor : FLOOR_Y) - (p.shape.catY || 0), z, show ? sp.map((P, i) => !show.includes(i)) : undefined, g.part === 'legs' ? LEG_PIECES.map(([k, kind]) => kind === 'leg' ? LEG_OVER[['bf', 'bn', 'ff', 'fn'].indexOf(k)] : 0) : undefined); } catch (e) {}
-    if (g.part === 'tail') tailTipFur(F, g, p, sp[0], vx, vy);
-    if (g.part === 'legs' && PAW_TOP.on) pawTopFur(g, p, sp, show, vx, vy);   // (the legs it doesn't show: not drawn at all)   // (the floor: fur pressed flat on it)   // (between two drawings, while the coat changes)
-  }
-}
-// the tail's fur split in two (see TAIL_TIP): fur.js's picture, drawn just now by bend(), copied twice: its root in the tail's own box
-// (wherever the layers put it) and its tip in a box of its own at the very top of the layer over the SVG. The root's copy goes on, whole,
-// until the tip's has come in all the way and only then fades out under it: two copies each half see-through where they meet don't add
-// up to one, and a pale line crossed the tail there. fur.js's own canvas stays, unseen
-function tailTipFur(F, g, p, P, vx, vy){
-  const cv = g.box.querySelectorAll('canvas')[1]; if (!cv || !P) return;   // (fur.js's WebGL canvas; its soft base's canvas is hidden while bent)
-  let T = F.tip;
-  if (!T){
-    const mk = box => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none'; box.appendChild(c); return c; };
-    const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none';
-    T = F.tip = { box, tip: mk(box), root: mk(g.box), mask: document.createElement('canvas'), maskR: document.createElement('canvas') };
-    cv.style.opacity = 0;
-  }
-  if (F.top.lastElementChild !== T.box) F.top.appendChild(T.box);
-  for (const k of ['width', 'height', 'transform', 'visibility']) if (T.box.style[k] !== g.box.style[k]) T.box.style[k] = g.box.style[k];
-  const W = cv.width, H = cv.height, k = W / g.side, m = 0.5;   // (the mask at half the size: it is soft anyway)
-  for (const c of [T.tip, T.root]) if (c.width !== W || c.height !== H){ c.width = W; c.height = H; }
-  const MW = Math.ceil(W * m), MH = Math.ceil(H * m);
-  const r = LIMB.tail[0] * p.shape.tailThick + TAIL_TIP.hair, C = sampleSpline(P.map(q => [q[0], q[1]]), 10);
-  for (const [M, at] of [[T.mask, TAIL_TIP.from], [T.maskR, TAIL_TIP.from + TAIL_TIP.fade]]){
-    if (M.width !== MW || M.height !== MH){ M.width = MW; M.height = MH; }
-    const x = M.getContext('2d'); x.clearRect(0, 0, MW, MH);
-    x.lineJoin = 'round'; x.lineCap = 'butt'; x.strokeStyle = '#fff'; x.lineWidth = 2 * r * k * m;
-    for (const c of tailTipCuts(C, r, at)){
-      x.globalAlpha = c.a; x.beginPath(); c.pts.forEach((q, i) => x[i ? 'lineTo' : 'moveTo']((q[0] - vx) * k * m, (q[1] - vy) * k * m)); x.stroke();
-    }
-    x.globalAlpha = 1;
-  }
-  for (const [c, M, op] of [[T.tip, T.mask, 'destination-in'], [T.root, T.maskR, 'destination-out']]){
-    const y = c.getContext('2d'); y.globalCompositeOperation = 'copy'; y.drawImage(cv, 0, 0);
-    y.globalCompositeOperation = op; y.drawImage(M, 0, 0, W, H);
-  }
-}
-/* the paws lie over the rest of Gav's fur (the user, 2026-12-14): like the tail's tip (see TAIL_TIP), each leg layer's paws are copied
-   out of its picture, drawn just now by bend(), into a box of their own laid over the body and that layer (see bodyFur's layers). Under
-   the body's fur, or the leg's own longer fur round it, a paw went ragged, pale specks in it. A paw: each leg's last two points (a back
-   leg's ball of the foot and toe, 4 and 5; a front leg's wrist and toe, 3 and 4). Unlike the tail's root, the leg layer stays whole under
-   its paws' copy: cut out, the two copies' soft edges were each half see-through where they met and a pale line ran round the paw
-   across the leg beside it; laid over, its hairs are only a little denser at its edge.
-   The copy is a round soft capsule round each paw, from its first point to its toe: side on the paw's length, facing you (the paw
-   pointing at you) a round ball, like the tail's round tip; cut square across the leg it stood as a dark box (the user, 2026-12-14).
-   hair: how far past the paw's ring it reaches (body units: its short hairs); soft: from where to where across that its edge fades
-   (shares of hair), in rings strokes */
-const PAW_TOP = { on:true, hair:16, soft:[0.15, 0.9], rings:4 };
-function pawTop(g){
-  if (g.paws) return g.paws;
-  const box = document.createElement('div'), c = document.createElement('canvas');
-  box.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;visibility:hidden'; box.dataset.paws = 'p' + BODY_FUR.groups.indexOf(g);
-  c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none'; box.appendChild(c);
-  return g.paws = { box, tip: c, mask: document.createElement('canvas') };
-}
-function pawTopFur(g, p, sp, show, vx, vy){
-  const cv = g.box.querySelectorAll('canvas')[1], T = pawTop(g); if (!cv) return;
-  for (const k of ['width', 'height', 'transform', 'visibility']) if (T.box.style[k] !== g.box.style[k]) T.box.style[k] = g.box.style[k];
-  const W = cv.width, H = cv.height, kk = W / g.side, m = 0.5, M = T.mask;   // (the mask at half the size: it is soft anyway)
-  if (T.tip.width !== W || T.tip.height !== H){ T.tip.width = W; T.tip.height = H; }
-  const MW = Math.ceil(W * m), MH = Math.ceil(H * m);
-  if (M.width !== MW || M.height !== MH){ M.width = MW; M.height = MH; }
-  const x = M.getContext('2d'); x.clearRect(0, 0, MW, MH); x.lineCap = 'round'; x.strokeStyle = '#fff'; x.fillStyle = '#fff';
-  const n = PAW_TOP.rings, [s0, s1] = PAW_TOP.soft;
-  sp.forEach((P, i) => {
-    const [k, kind] = LEG_PIECES[i] || []; if (show && !show.includes(i) || !P || P.length < 2 || kind !== 'paw') return;
-    // (a paw piece: heel circle → toe circle, as wide at each of its points as its fur is there: its picture's own width (4's ring at the
-    // heel to the toe's, standing) × the point's width. One stroke as wide as the bigger ring all along cut the copy to a flat-topped band:
-    // facing you the four paws were square dark blocks on the floor, their domes cut flat, 2026-12-15)
-    const st = S.shapes && S.shapes.stand, r0 = st ? ankleR({ shape: { ...SHAPE_DEFAULT, ...st } }, k) : ankleR(p, k), r1 = st ? toeTipR({ shape: { ...SHAPE_DEFAULT, ...st } }, k) : toeTipR(p, k), N = P.length - 1;
-    const L4 = p.legs[k], hl = L4[L4.length - 2], tl = L4[L4.length - 1], rev = dist(P[0], tl) < dist(P[0], hl);   // (its line reversed: the mirrored far leg facing you, see bodyFur)
-    const rad = t => { const i = Math.min(Math.floor(t * N), N - 1), u = t * N - i, w = (P[i][2] ?? 1) + ((P[i + 1][2] ?? 1) - (P[i][2] ?? 1)) * u, h = rev ? 1 - t : t; return w * (r0 + (r1 - r0) * h); };
-    const at = t => { const i = Math.min(Math.floor(t * N), N - 1), u = t * N - i; return [P[i][0] + (P[i + 1][0] - P[i][0]) * u, P[i][1] + (P[i + 1][1] - P[i][1]) * u]; };
-    // (rings from the outside in, each 1/(n−j) over the ones before: the edge fades evenly from soft[1] in to soft[0]; each ring a run of
-    // circles along the paw, filled as one)
-    for (let j = 0; j < n; j++){
-      const e = PAW_TOP.hair * (s1 + (s0 - s1) * j / (n - 1)); x.globalAlpha = 1 / (n - j); x.beginPath();
-      for (let q = 0; q <= 16; q++){ const t = q / 16, c = at(t), R = (rad(t) + e) * kk * m, cx = (c[0] - vx) * kk * m, cy = (c[1] - vy) * kk * m; x.moveTo(cx + R, cy); x.arc(cx, cy, R, 0, 2 * Math.PI); }
-      x.fill('nonzero');
-    }
-  });
-  x.globalAlpha = 1;
-  const y = T.tip.getContext('2d'); y.globalCompositeOperation = 'copy'; y.drawImage(cv, 0, 0);
-  y.globalCompositeOperation = 'destination-in'; y.drawImage(M, 0, 0, W, H);
 }
 function drawEdgeFur(p){
   if (RIM_FUR.on){ for (const x of [$('edgeFurG'), $('edgeFurTail')]) if (x.style.display !== 'none') x.style.display = 'none'; return; }   // (the rim fur has its own hairs on the outlines)
@@ -6835,7 +6205,7 @@ function drawEdgeFur(p){
   const sia = S.coat === 'siamese', sh = p.shape, hs = HEAD_SCALE * sh.headSize, a = p.head.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   const headM = [c * hs * sh.headWidth, s * hs * sh.headWidth, -s * hs, c * hs, p.head.x, p.head.y + HEAD_DROP];
   for (const part of furParts){
-    if (part.head && part.el.id === 'skull'){   // the head's outline fur: none once fur.js furs the head
+    if (part.head && part.el.id === 'skull'){   // the head's outline fur: none once the head's picture is there
       const furred = HEAD_FUR.ready && !FUR_OFF, w = part.pale[0].parentNode, hd = furred ? 'none' : '';
       if (w.style.display !== hd) w.style.display = hd;
       if (furred) continue;
@@ -6871,8 +6241,7 @@ function tailTipCuts(C, ext, at = TAIL_TIP.from){
   const A = C[C.length - 2], B = C[C.length - 1], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, E = [B[0] + (B[0] - A[0]) / l * ext, B[1] + (B[1] - A[1]) / l * ext];
   return Array.from({ length: n }, (_, k) => ({ pts: [...from(at + TAIL_TIP.fade * k / n), E], a: 1 / (n - k) }));
 }
-let legLayerAt = '', bellyLayerAt = '';
-let furLayers = null;   // this frame's layers as the drawing has them (see draw), for the fur (see bodyFur)   // the order the lower legs are stacked in now; the belly's among the upper legs
+let legLayerAt = '', bellyLayerAt = '';   // the order the lower legs are stacked in now; the belly's among the upper legs
 // dt: seconds since the last frame (paused: 0); left out for a still drawn for the panel
 // where the tail comes out of him (its share of the length): from there on it lies over the body (the rim fur; by a fixed share, a tail swung round over him
 // as he lies, away from the cursor, dived under him in its middle). What it comes out of: the body and the back legs' tops, as drawn this frame
@@ -6927,9 +6296,6 @@ function draw(p, ht, dt){
     const lt = p.shape.legThick, leg = p.legs[k], n = leg.length, r1 = n > 4 ? hockR(p) : foldR(p, k), K = leg[n - 3], wr = leg[n - 2], toe = leg[n - 1] || wr;
     // thigh / upper arm melts into the body (soft layer)
     els.legs[k].setAttribute('d', upperLeg(p, k));
-    const US = UPPER_SPLIT[k];   // (a back leg's top and shin apart, for the fur: see upperLeg)
-    if (US){ els.legs[k].setAttribute('data-top-d', 'M' + US.top.map(fmt).join('L') + 'Z'); els.legs[k].setAttribute('data-shin-d', 'M' + US.shin.map(fmt).join('L') + 'Z'); }
-    else { els.legs[k].removeAttribute('data-top-d'); els.legs[k].removeAttribute('data-shin-d'); }
     // lower leg + paw: crisp shape with a real ankle and heel
     const rw = ankleR(p, k), rw0 = ankleBase(p, k);
     // the lower leg and paw are their rings (the user, 2026-11-22): the elbow / hock to the wrist / ball, and the wrist / ball to the toe's
@@ -6941,8 +6307,6 @@ function draw(p, ht, dt){
     const PC = pawCircles(p, K, wr, toe, rw, rT);
     let H2 = dist(PC[0], PC[1]) > 1e-3 || PC[0][2] !== rw ? circlesHull(PC, p.ground) : null; if (H2 && Math.sign(ar(H2)) !== Math.sign(ar(H1))) H2 = H2.slice().reverse();
     els.low[k].setAttribute('d', [H1, H2].filter(Boolean).map(H => 'M' + H.map(fmt).join('L') + 'Z').join('')); TOE_AT[k] = { c: PC.toe.slice(0, 2), r: rT };   // (the ring at 5 on the toe circle itself)
-    els.low[k].setAttribute('data-under-d', 'M' + H1.map(fmt).join('L') + 'Z');
-    if (H2) els.low[k].setAttribute('data-paw-d', 'M' + H2.map(fmt).join('L') + 'Z'); else els.low[k].removeAttribute('data-paw-d');   // (the paw alone: its own piece of fur, see LEG_PIECES)   // (under the fur only the leg, down to the wrist / ball: the paw's fur is thick, and curled in under it on the floor its toe's ring showed past it)
     toeLines(toeEls[k], K, wr, toe, (rw + rT) / 2, clamp(p.fx.view, 0, 1));
     const pad = Math.max(r1, rw, rT) + 4, bx = Math.min(K[0], wr[0], toe[0]) - pad, by = Math.min(K[1], wr[1], toe[1]) - pad, box = $('box-' + k);   // where the head is painted again over it
     box.setAttribute('x', bx.toFixed(1)); box.setAttribute('y', by.toFixed(1)); box.setAttribute('width', (Math.max(K[0], wr[0], toe[0]) + pad - bx).toFixed(1)); box.setAttribute('height', (Math.max(K[1], wr[1], toe[1]) + pad - by).toFixed(1));
@@ -6957,7 +6321,6 @@ function draw(p, ht, dt){
   const tf = clamp(p.fx.front, 0, 1), lieS = S.shapes.lie, wrapping = tf > 0.01 && tf < 0.99 && (lieS.ztail ?? 0.25) > (lieS.zbelly ?? 2.5), tailTop = $('tailOnTop');
   tailTop.setAttribute('opacity', wrapping ? tf.toFixed(2) : 1);
   const zb = Z.zbelly ?? 2.5, zh = Z.zhead ?? 4.5, zt = wrapping ? -1 : Z.ztail ?? 0.25, under = k => !over(k) && !atFace(k) && side > 0.5 && (k === hBackK || Z['z' + k] < zb && !(fore && k === 'ff'));
-  furLayers = { top: lo.filter(k => over(k) || atFace(k)), under: lo.filter(k => under(k)), tailTop: zt > zh && !wrapping, zt, Z };
   const key = lo.map(k => over(k) ? k + '+' : atFace(k) ? k + '^' : under(k) ? k + '-' : k).join() + (hBackK ? '' : '|face') + '|' + lo.filter(k => Z['z' + k] < zt) + (zt > zh) + wrapping;
   if (key !== legLayerAt){
     legLayerAt = key;
@@ -7091,7 +6454,7 @@ function draw(p, ht, dt){
   els.face.setAttribute('transform', `${headAt} scale(${hs.toFixed(3)})`);      // face is not stretched; eyes spread instead
   const wtx = (Math.max(0, headHalfW(sh) - 55.3) * 0.8).toFixed(1);
   drawWhiskers(p, ht, hs, +wtx, dt);   // whiskers start in the brown either side of the nose, at its height, and bend as the head moves
-  { const L = BODY_FUR.layer, o = refState.on && refState.src ? +(1 - refState.fade).toFixed(2) + '' : ''; if (L && L.style.opacity !== o) L.style.opacity = o; }
+  { const L = RIM_FUR.fur && RIM_FUR.fur.canvas, o = refState.on && refState.src ? +(1 - refState.fade).toFixed(2) + '' : ''; if (L && L.style.opacity !== o) L.style.opacity = o; }
   if (refState.on && refState.src){
     const head = refOnHead(), edit = shapeOpen || eyeEditing, { M, w, h } = refMat();
     const at = head ? `translate(0 ${(-ht).toFixed(1)}) ${headAt} scale(${hs.toFixed(3)}) translate(${(faceX(p) - REF.face).toFixed(2)} 0)` : '';
@@ -7203,8 +6566,7 @@ function draw(p, ht, dt){
   drawCoat(p, tailC, tailR);
   drawEdgeFur(p);
   headFur(p);
-  if (dt !== undefined) bodyFur(p);   // (only the live cat: previews of other moments draw with two arguments)
-  if (dt !== undefined && RIM_FUR.ready && !FUR_OFF) rimFur(p);
+  if (dt !== undefined && RIM_FUR.ready && !FUR_OFF) rimFur(p);   // (only the live cat: previews of other moments draw with two arguments)
   if (dt !== undefined) skelOverFur(skelShown && RIM_FUR.ready && !FUR_OFF);
   if (skelShown) drawSkel(dt !== undefined && skelPose ? ((skelPose.fx.spin || 0) > 0.0005 ? spinPose(structuredClone(skelPose)) : skelPose) : p);   // (turning: drawn turned, as the cat is)
   // the soft merge only draws inside its filter region: round the editing grid (states and ghosts are drawn there) and,
@@ -7220,7 +6582,7 @@ function draw(p, ht, dt){
    part melts only into the one it grows from: the body (its masses and belly with it) with the neck, the neck with the head, the body
    with each leg alone, and the tail (outside the silhouette) with the body. The silhouette keeps its one "goo" (its colours and layers
    as they are), cut by a mask that is the union of each joint melted by itself (gooM): where only two legs, or the head and the body,
-   reach each other there is no joint, so their web is cut away. Only while the drawing shows (fur off, or no fur.js fur) */
+   reach each other there is no joint, so their web is cut away. */
 const GOO_CORE = ['body', 'massPel', 'massRib', 'massWR', 'massWL', 'vol', 'bellyBlob'];
 const GOO_JOINTS = [[...GOO_CORE, 'neck'], ['neck', 'head'], ...['bf', 'ff', 'bn', 'fn'].map(k => [...GOO_CORE, 'leg-' + k])];
 let gooJointsOn = null;
@@ -7231,7 +6593,7 @@ function gooJoints(p, tailC, tailR, fl){
     for (const id of GOO_CORE) svgEl('use', { href:'#' + id }, $('gooTailIn')); svgEl('use', { href:'#tail' }, $('gooTailIn'));
     for (const id of GOO_CORE) svgEl('use', { href:'#' + id }, $('gooTailOut')); svgEl('use', { href:'#tail' }, $('gooTailOut'));
   }
-  const on = fl >= 0.3 && (FUR_OFF || !BODY_FUR.ready), sil = els.silhouette, tg = $('gooTailG');
+  const on = fl >= 0.3, sil = els.silhouette, tg = $('gooTailG');
   if (on !== gooJointsOn){ gooJointsOn = on;
     if (on) sil.setAttribute('mask', 'url(#gooJoints)'); else sil.removeAttribute('mask');
     tg.setAttribute('display', on ? 'inline' : 'none'); }
@@ -8215,7 +7577,7 @@ let playing = true, life = 0, last = performance.now(), lastShown = null;
 // coat, fur values, a new drawing, the window's size) draws it again at once
 const FUR_STILL = { key:'', gen:0, t:null };
 function furStill(shown, lifted, x){
-  const key = JSON.stringify([shown, lifted, x, +editView.toFixed(4), FUR_EDIT, S.coat, innerWidth, innerHeight, devicePixelRatio, FUR_STILL.gen, BODY_FUR.ready, RIM_FUR.ready, HEAD_FUR.ready, playing, planT]);
+  const key = JSON.stringify([shown, lifted, x, +editView.toFixed(4), S.coat, innerWidth, innerHeight, devicePixelRatio, FUR_STILL.gen, RIM_FUR.ready, HEAD_FUR.ready, playing, planT]);
   if (key !== FUR_STILL.key){ FUR_STILL.key = key; return false; }
   FUR_STILL.t = setTimeout(() => { FUR_STILL.t = null; requestAnimationFrame(frame); }, 250);
   return true;
@@ -8224,11 +7586,6 @@ function furWake(){
   if (!FURPAGE) return;
   FUR_STILL.gen++;
   if (FUR_STILL.t){ clearTimeout(FUR_STILL.t); FUR_STILL.t = null; requestAnimationFrame(frame); }
-}
-// a fur made again (new values, a new drawing): shown again when it's done (its new picture isn't bent yet)
-function furWatched(f){
-  if (FURPAGE) for (const k of ['set', 'setShape']){ const o = f[k]; f[k] = async (...a) => { try { return await o.apply(f, a); } finally { furWake(); } }; }
-  return f;
 }
 let gaitDbg = [0, 0];
 const scrub = $('scrub');
@@ -8806,7 +8163,7 @@ function drawSnaps(){
     draw(pose, 0);
     const g = catBody.cloneNode(true); g.removeAttribute('transform');
     // (no coat markings: they are cut to the live cat's parts, which go on moving)
-    g.querySelectorAll('#skel, #ghosts, #edgeFurG, #skullOverLegs, .coat, .earSpine, .gooCopy, [id^="legTop-"]').forEach(e => e.remove()); furUnhide(g);
+    g.querySelectorAll('#skel, #ghosts, #edgeFurG, #skullOverLegs, .coat, .earSpine, .gooCopy, [id^="legTop-"]').forEach(e => e.remove());
     g.querySelectorAll('[mask="url(#gooJoints)"]').forEach(e => e.removeAttribute('mask'));   // (the joints' mask is the live cat's: see gooJoints)   // (the previews keep the parts' own paint)
     g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); g.removeAttribute('id');
     // the leg gradients are placed for the live cat: each preview keeps a copy placed for its own state
@@ -8820,7 +8177,7 @@ function drawSnaps(){
     const gs = mk('g', { class:'gShape', filter:'url(#ghostLine)' });
     for (const id of ['silhouette', 'ears', 'lowerLegs', 'lowerFront', 'legsTop']) gs.appendChild($(id).cloneNode(true));
     for (const e of Object.values(els.low)) if (e.parentNode === catBody) gs.prepend(e.cloneNode(true));   // the far hind lower leg, behind the body
-    gs.querySelectorAll('.coat, .earSpine, .gooCopy, [id^="legTop-"]').forEach(e => e.remove()); furUnhide(gs);
+    gs.querySelectorAll('.coat, .earSpine, .gooCopy, [id^="legTop-"]').forEach(e => e.remove());
     gs.querySelectorAll('[mask="url(#gooJoints)"]').forEach(e => e.removeAttribute('mask'));
     gs.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
     snapGhost[+sec.dataset.i] = { shape: gs, pts: dragPoints(pose) };
@@ -9649,7 +9006,7 @@ function tgSnaps(){
     lick.w = tgLick === 'cursor' ? 1 : 0; lick.t = m.u !== undefined ? m.u * LICK_T : 0;
     draw(poseAt(m.P, m.T), 0);
     const g = catBody.cloneNode(true); g.removeAttribute('transform');
-    g.querySelectorAll('#skel, #ghosts, #edgeFurG, #skullOverLegs, #tailOnTop, .earSpine, [id^="legTop-"]').forEach(e => e.remove()); furUnhide(g);
+    g.querySelectorAll('#skel, #ghosts, #edgeFurG, #skullOverLegs, #tailOnTop, .earSpine, [id^="legTop-"]').forEach(e => e.remove());
     g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); g.removeAttribute('id');
     g.querySelectorAll('[clip-path]').forEach((e, n) => {
       const id = /#([\w-]+)/.exec(e.getAttribute('clip-path'))[1];
@@ -10049,19 +9406,9 @@ if (location.protocol.startsWith('http')){
 window.catDebug = {
   pose(name){ setPlaying(false); plan = compile([{ to:name, dur:Infinity, label:name, home:'sit', idle:true }], POSES[name], 'idle', 'sit'); planT = 0; furWake(); },
   routine, dayNow, setDay(hour, rate){ setDayClock(hour, rate); if (S.routine) routineStart(false); }, realDay,
-  // the fur page: the lines the fur bends along now (body units), held where it drags them (null: Gav's own again), the coat, and
-  // where each fur's drawing is (for its flow points: its fit in fur.js, its spines as drawn and now, its points; the head: its outline's frame)
-  furSpines(){ const p = lastShown; return p ? { body: FUR_SPINES.body(p), legs: FUR_SPINES.legs(p), tail: FUR_SPINES.tail(p) } : null; },
-  set furEdit(v){ FUR_EDIT = v; furWake(); }, get furEdit(){ return FUR_EDIT; },
-  legPieces: LEG_PIECES,   // (the fur page: which leg each of the legs' spines is a piece of, for its named sources)
   setCoat(c){ S.coat = c; applyColors(); furWake(); },
-  furMap(){
-    const F = BODY_FUR, p = lastShown; if (!(F.ready || RIM_FUR.ready) || !p) return null;   // (the rim fur: no parts bent, only the head's picture and the inner ears)
-    const parts = (F.groups || []).filter(g => g.fur.stats().lines).map(g => ({ part: g.part, fit: g.fur.fit(), rest: g.rest, now: FUR_SPINES[g.part](p), show: g.show || null, points: g.fur.get().points }));
-    const H = HEAD_FUR, sk = $('skull');
-    const head = H.fur && H.ready ? { fit: H.fur.fit(), points: H.fur.get().points, ctm: sk.getScreenCTM() } : null;
-    return { parts, head, coat: F.coat, body: $('catBody').getScreenCTM(), inner: ['L', 'R'].map(e => { const el = $('ptInner' + e); return el ? { b: el.getBBox(), ctm: el.getScreenCTM() } : null; }) };
-  },
+  // the fur page: the coat, and where the inner ears are (for their gradients)
+  furMap(){ return RIM_FUR.ready && lastShown ? { coat: RIM_FUR.coat, inner: ['L', 'R'].map(e => { const el = $('ptInner' + e); return el ? { b: el.getBBox(), ctm: el.getScreenCTM() } : null; }) } : null; },
   POSES, doMove, setLook, gaitLeg, twitch, earWig, earFlex, whisk, whiskLife, eyeShy, get gaitDbg(){ return gaitDbg; }, get plan(){ return plan; }, get step(){ return curStep; }, get planT(){ return planT; }, get shown(){ return lastShown; }, get settings(){ return S; }, look, mouse, lick, dodge, cursorJumpTarget, get state(){ return { posture, facing, worldX, label: curStep && curStep.label }; },
 };
 </script>
