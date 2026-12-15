@@ -24,8 +24,8 @@ export const RIM_DEFAULTS = {
   lean: 1.0,        // …against how much it lies along the fur's flow (the part's flow, its share along the outline)
   width: 0.42,      // half a hair's width at its root (units)
   inset: 0.32,      // how far inside the outline a root starts (share of its length)
-  soft: 18,         // how far in from the outline the live hairs go (units): all there at the outline, fewer, shorter and fainter toward the middle, where the fur
-                    // inside is all there is
+  reach: 1,         // the live hairs' mask: all there at the outline, gone this share of the way from it to the part's own middle (1: in the middle itself, at most
+                    // DEEP units in), where the fur inside is all there is
   variation: 0.16,  // light and dark strands
   rim: 0.2,         // hairs on top lighter (toward white)
   shade: 0.1,       // hairs underneath darker
@@ -34,11 +34,15 @@ export const RIM_DEFAULTS = {
   seed: 7,
   // Gav's own (cat-stretch.html, rimFur): hair length on a part, × len
   lenTail: 0.9, lenLegs: 0.55, lenEars: 0.45, lenHead: 0.9,
+  lenOver: 0.6,     // the fur over the edge (see u_over): its hairs' length, × len, which is the length of those behind
   lenIn: 0.5,       // the fur inside: its hairs' length, × len (an edge's hair has its root tucked in, so at the same length those inside looked longer)
   fade: 1.45,       // how long the socks and the tail take from pale to dark (× the drawing's)
 };
 
 const MS = 256;      // samples round each part's outline
+const DEEP = 16;     // the live hairs go no further in than this (units): a body's middle is far from its outline
+const BACK = 4.5;    // how far over the outline's inside the hairs behind it still show (units)
+const KN = 48;       // points of each outline followed from frame to frame, for the hairs to stay where they grow (follow)
 const MAXR = 64;     // parts at most
 // the fur inside: the same hairs as the edge's (their length, width, number, strands), drawn once into a picture that repeats every TILE units and
 // laid on each part; they lie the way the body's edge hairs do, TILE_DIR degrees round from its line hips → withers (a limb's: along it)
@@ -48,6 +52,7 @@ const H0 = STRAND[0] - TIP / 2, HR = STRAND[1] + TIP;   // (the lowest a spot of
 const RAMP = 64;     // steps of the markings' fade kept
 const LIGHT = 8;     // the light from above (rim, shade) fades in from the outline over about twice this (units), on the edge's hairs and the fur inside alike
 const JIT = 0.34;    // where a marking starts, each strand goes dark a little sooner or later (band units, either way): a ragged start, strand by strand
+const MARK_JIT = 0.13;   // and on a face, whose markings fade over a longer way: by as much as a sock's it looked striped
 const ZQ = 4;        // the layer picture holds z × ZQ in a byte: layers 0 … 63, in quarters
 
 /* ---------- SVG path → outlines (absolute and relative M L H V C S Q T A Z) ---------- */
@@ -116,11 +121,11 @@ const BAND = '5.1';   // (how sharply a marking turns from pale to dark: as the 
 /* ---------- shaders ---------- */
 // the layer picture: each part's outlines filled (stencil, so any outline fills as the SVG's nonzero rule does), its z kept where it is the topmost
 const VS_MASK = `#version 300 es
-layout(location=0) in vec3 a_p; uniform vec2 u_size; out float v_d;   // (x, y, how dark: shade)
-void main(){ v_d = a_p.z; gl_Position = vec4(a_p.x / u_size.x * 2.0 - 1.0, 1.0 - a_p.y / u_size.y * 2.0, 0.0, 1.0); }`;
+layout(location=0) in vec3 a_p; layout(location=1) in vec2 a_uv; uniform vec2 u_size; out float v_d; out vec2 v_uv;   // (x, y, how dark: shade; where on the fur inside's picture: skin)
+void main(){ v_d = a_p.z; v_uv = a_uv; gl_Position = vec4(a_p.x / u_size.x * 2.0 - 1.0, 1.0 - a_p.y / u_size.y * 2.0, 0.0, 1.0); }`;
 const FS_MASK = `#version 300 es
-precision highp float; uniform float u_z, u_row, u_own; in float v_d; out vec4 o;
-void main(){ o = vec4(u_z * ${ZQ.toFixed(1)} / 255.0, u_row / 255.0, v_d, u_own); }`;   // (its layer, which part is on top there, and where the part gives its own darkness (shade), that)
+precision highp float; uniform float u_z, u_row, u_own; in float v_d; in vec2 v_uv; layout(location=0) out vec4 o; layout(location=1) out vec4 o_uv;
+void main(){ o_uv = vec4(u_own > 0.5 ? v_uv : vec2(-99.0), 0.0, 1.0); o = vec4(u_z * ${ZQ.toFixed(1)} / 255.0, u_row / 255.0, v_d, u_own); }`;   // (its layer, which part is on top there, and where the part gives its own darkness (shade), that)
 // looking round a spot in the layer picture (u_rad: how far, in its pixels): how much of it lies in front of z, and how much counts as
 // inside (z's own layer or above, or the layers lo…hi it melts into)
 const LOOK = `
@@ -153,9 +158,12 @@ layout(location=1) in vec4 a_h0;   // part's row, share of the way round, length
 layout(location=2) in vec4 a_h1;   // width ×, light / dark, inset ×, bend
 layout(location=3) in vec4 a_h2;   // opacity, soft, random, random
 uniform highp sampler2D u_geo, u_info;
+// the edge has two layers of hairs (the user's idea, 2026-12-15): long ones behind the part, seen only past its outline, and over it, near its edge, shorter
+// ones that turn to lie as the fur inside does. As one layer, long ones rooted inside and pointing out, a leg's two sides parted along its middle in a line
+uniform highp float u_over, u_back;   // (which of the two, 0 behind, 1 over; BACK in pixels)
 uniform vec2 u_size; uniform float u_floor, u_n, u_half;   // (u_half: a part whose end lies in another layer is drawn twice, each in its turn: 1 only the hairs of its own layer, 2 only those of the other, 0 all)
- uniform vec4 u_a, u_b;   // (u_a: out, lean, inset, variation; u_b: soft in pixels, lenIn, –, streak)
-flat out vec3 v_pale; out vec3 v_c; out vec4 v_z;   // (v_c: how dark there (band units), how light, how solid; v_z: z, lo, hi, its share of depth)
+ uniform vec4 u_a, u_b;   // (u_a: out, lean, inset, variation; u_b: reach, lenIn, lenOver, streak)
+flat out vec3 v_pale; out vec3 v_c; out vec4 v_z;   // (v_c: how dark there (band units), how light, how solid; v_z: z, lo, hi, how far in from the outline, 0 … 1 where the mask ends)
 out float v_side; out float v_soft;
 ${HAIR_GLSL}
 ${LIGHT_GLSL}
@@ -168,24 +176,25 @@ void main(){
   vec4 I0 = texelFetch(u_info, ivec2(0, row), 0), I1 = texelFetch(u_info, ivec2(1, row), 0), I2 = texelFetch(u_info, ivec2(2, row), 0), I3 = texelFetch(u_info, ivec2(3, row), 0);
   if (I0.w < 0.5) { hide(); return; }
   float f = a_h0.y * ${MS.toFixed(1)}; int j0 = min(int(f), ${MS - 1}), j1 = j0 + 1 == ${MS} ? 0 : j0 + 1; float t = f - float(j0);
-  vec4 g0 = texelFetch(u_geo, ivec2(2 * j0, row), 0), g1 = texelFetch(u_geo, ivec2(2 * j1, row), 0);
-  vec4 b0 = texelFetch(u_geo, ivec2(2 * j0 + 1, row), 0), b1 = texelFetch(u_geo, ivec2(2 * j1 + 1, row), 0);
+  vec4 g0 = texelFetch(u_geo, ivec2(3 * j0, row), 0), g1 = texelFetch(u_geo, ivec2(3 * j1, row), 0);
+  vec4 b0 = texelFetch(u_geo, ivec2(3 * j0 + 1, row), 0), b1 = texelFetch(u_geo, ivec2(3 * j1 + 1, row), 0);
   if (b0.w < -0.5 || floor(b0.w) != floor(b1.w)) { hide(); return; }   // (between two outlines of the part, or one too small)
   vec2 root = mix(g0.xy, g1.xy, t), nl = mix(g0.zw, g1.zw, t), n = normalize(nl + vec2(1e-6, 0.0)), T = vec2(-n.y, n.x);   // (its length: how long the hair is there, lenAt)
   vec2 fl = mix(vec2(cos(b0.z), sin(b0.z)), vec2(cos(b1.z), sin(b1.z)), t);
   float dark = mix(b0.x, b1.x, t), top = mix(b0.y, b1.y, t);
   // out of the outline, more where the flow points out of it, and lying along it as far as the flow runs along it (never inward)
-  vec2 dir = normalize(n * (u_a.x + max(dot(fl, n), 0.0)) + T * (dot(fl, T) * u_a.y + a_h0.w));
+  vec2 dir = normalize(n * (u_a.x * mix(1.0, 0.45, u_over) + max(dot(fl, n), 0.0)) + T * (dot(fl, T) * u_a.y + a_h0.w)
+    + fl * I3.y * 1.2 * smoothstep(0.1, -0.4, dot(fl, n)));   // (a leg's: hanging down it also on the side that looks up, where they stood straight out sideways)
   if (u_half > 0.5 && (top > 0.5) != (u_half > 1.5)) { hide(); return; }
   // none from an outline that lies inside the cat (a joint: the same fur goes on past it), told by what is round that spot of it
   float zz = mix(I0.x, I3.x, top), joint; { vec2 c = vec2(root.x, u_size.y - root.y) * u_zk; float in8 = 0.0;
     for (int k = 0; k < 8; k++) { float z = zAt(c + u_rad * RING[k]); in8 += mix(within(z, zz, I0), z >= zz - 0.1 ? 1.0 : 0.0, smoothstep(-0.7, 0.2, dark)); }   // (a dark sock over the pale body is no joint: it keeps its hairs)
     joint = smoothstep(0.68, 0.95, in8 / 8.0); if (joint > 0.995) { hide(); return; } }
   // (s: how far in it is rooted, 0 at the outline … 1 where they end: shorter that way, and lying the way the fur inside does)
-  float len = I1.w * a_h0.z * length(nl), bend = a_h1.w, s = pow(a_h2.w, 1.5) * min(I0.w - 1.0, 1.0), in_ = u_b.x * s * min(length(nl), 1.0);
-  if (s > 0.02 && within(zAt(vec2(root.x - 1.35 * in_ * n.x, u_size.y - root.y + 1.35 * in_ * n.y) * u_zk), min(I0.x, zz), I0) < 0.5) { hide(); return; }   // (past the middle of a thin part)
-  vec2 r = root - n * (len * u_a.z * a_h1.z + in_);
-  { vec2 tw = texelFetch(u_info, ivec2(5, row), 0).xy; if (dot(tw, tw) > 0.0) dir = normalize(mix(dir, normalize(tw), 0.9 * smoothstep(0.2, 1.0, s)) + vec2(1e-5, 0.0)); len *= mix(1.0, u_b.y, smoothstep(0.0, 0.8, s)); }
+  float mid = max(mix(texelFetch(u_geo, ivec2(3 * j0 + 2, row), 0).x, texelFetch(u_geo, ivec2(3 * j1 + 2, row), 0).x, t), 1.0), deep = u_over > 0.5 ? max(u_b.x, 0.05) * mid : min(u_back, mid);   // (to the part's middle there, and where the mask ends)
+  float len = I1.w * a_h0.z * length(nl) * mix(1.0, u_b.z, u_over), bend = a_h1.w, s = u_over * pow(a_h2.w, 1.3) * min(I0.w - 1.0, 1.0);
+  vec2 r = root - n * min(len * u_a.z * a_h1.z + deep * s, 0.95 * mid);
+  { vec2 tw = texelFetch(u_info, ivec2(5, row), 0).xy; if (dot(tw, tw) == 0.0) tw = fl; if (s > 0.0) dir = normalize(mix(dir, normalize(tw), 0.95 * smoothstep(0.0, 0.55, s)) + vec2(1e-5, 0.0)); }   // (as long all the way in, only fainter: shortened there to those inside, its length slider hardly showed)
   if (r.y > u_floor) { hide(); return; }
   { float dy = max(dir.y + 0.5 * bend * dir.x, 0.5 * dir.y) * len, fl0 = u_floor - a_h2.z * 0.3 * len;   // (the floor: shorter, its tip on it; a little above, by hair, so the edge is ragged)
     if (dy > 1e-4 && r.y + dy > fl0) len *= clamp((fl0 - r.y) / dy, 0.0, 1.0); }
@@ -193,25 +202,27 @@ void main(){
   if (len < 0.5) a = 0.0;
   a *= (1.0 - mix(fract(b0.w), fract(b1.w), t) / 0.9) * clamp((u_n - float(gl_InstanceID)) / (0.15 * u_n + 1.0), 0.0, 1.0);   // (hideAt; the last of the hairs, see nOf)
   vec2 q = r + vec2(dir.x * p.x - dir.y * p.y, dir.y * p.x + dir.x * p.y);
-  a *= (1.0 - joint) * (1.0 - smoothstep(0.3, 1.0, s));
+  a *= 1.0 - joint;
   gl_Position = vec4(q.x / u_size.x * 2.0 - 1.0, 1.0 - q.y / u_size.y * 2.0, 0.0, 1.0);
   // (a marking's darkness where the hair lies, as the drawing has it there: by its root, pale hairs from above a sock hung down over the next leg's dark one)
-  vec4 I5 = texelFetch(u_info, ivec2(4, row), 0); if (texelFetch(u_info, ivec2(6, row), 0).z > 0.5) dark = dot(I5.xyz, vec3(mix(r, q, 0.5), 1.0));   // (half by its root: one colour along it, more or less)
+  vec4 I5 = texelFetch(u_info, ivec2(4, row), 0); if (texelFetch(u_info, ivec2(6, row), 0).z > 0.5) dark = dot(I5.xyz, vec3(mix(r, q, 0.5 + 0.4 * u_over), 1.0));   // (half by its root: one colour along it, more or less)
   dark += (fract(a_h2.z * 7.31 + a_h2.w * 3.7) * 2.0 - 1.0) * ${JIT.toFixed(2)} * (1.0 - smoothstep(1.2, 2.0, abs(dark)));
   v_pale = I1.rgb;
   v_c = vec3(dark, 1.0 + lightAt(vec2(r.x / u_size.x, 1.0 - r.y / u_size.y), a_h1.y) + u_a.w * (a_h1.y + ${TIP.toFixed(2)} * (a_tv.x - 0.5)), a);   // (lit from above, strands lighter and darker)
-  v_z = vec4(zz, I0.y, I0.z, I0.w - 1.0); v_side = a_tv.y; v_soft = a_h2.y;
+  v_z = vec4(zz, I0.y, I0.z, I0.w > 1.5 ? dot(root - q, n) / deep : 0.0); v_side = a_tv.y; v_soft = a_h2.y;
 }`;
 const FS_HAIR = `#version 300 es
 precision highp float;
 flat in vec3 v_pale; in vec3 v_c; in vec4 v_z; in float v_side; in float v_soft; out vec4 o;
-uniform vec4 u_b; uniform highp sampler2D u_mx;
+uniform vec4 u_b; uniform highp float u_over; uniform highp sampler2D u_mx;
 ${LOOK}
 ${RAMP_GLSL}
 void main(){
   float g = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
   // (anything in front near here? the highest layer round each spot is kept, see pMax: mostly there is none, and nothing more to look up)
-  float vis = 1.0; if (texelFetch(u_mx, ivec2(gl_FragCoord.xy * u_zk) / 4, 0).r * ${(255 / ZQ).toFixed(4)} > v_z.x + 0.1){
+  // (the mask: whole at the outline, nothing from the part's middle on, so hairs of one side never lie over the other's)
+  float vis = 1.0 - smoothstep(u_over > 0.5 ? 0.0 : 0.4, 1.0, v_z.w); if (vis < 0.003) discard;
+  if (texelFetch(u_mx, ivec2(gl_FragCoord.xy * u_zk) / 4, 0).r * ${(255 / ZQ).toFixed(4)} > v_z.x + 0.1){
   // (looked at from a slightly different spot at each pixel: the picture is half as fine, and its steps showed)
   vec2 c = gl_FragCoord.xy * u_zk + 1.2 * (vec2(g, fract(g * 57.0)) - 0.5); float front = 0.0;
   for (int k = 0; k < 9; k++){
@@ -219,13 +230,13 @@ void main(){
     float z = zAt(c + 0.35 * u_rad * w);   // (close by only: looked for further out, a far leg's hairs stopped short of the near one and left a slit of wall between them)
     front += step(v_z.x + 0.1, z);
   }
-  vis = 1.0 - smoothstep(0.12, 0.5, front / 9.0); if (vis < 0.003) discard; }
+  vis *= 1.0 - smoothstep(0.12, 0.5, front / 9.0); if (vis < 0.003) discard; }
   // its colour at each pixel (pale → the brown between → dark, as the drawing's markings: worked out only at a hair's few corners, one lying over a
   // sock's top went from pale to dark through grey). Pale fur lightens toward white and darkens warm; dark fur lightens only to a lighter brown
   float d = 1.0 / (1.0 + exp(clamp(-${BAND} * v_c.x, -30.0, 30.0))), l = v_c.y, up = clamp(l - 1.0, 0.0, 1.0);
   vec3 col = marked(v_pale, d); float w = smoothstep(0.1, 0.5, dot(col, vec3(0.3, 0.59, 0.11)));
   col = l < 1.0 ? mix(col * l, mix(col, ${PALE_DOWN}, 1.0 - l), w) : mix(col + ${DARK_UP} * u_b.w * up, mix(col, vec3(1.0), up), w);
-  o = vec4(col, 1.0) * v_c.z * mix(0.8 + 0.2 * g, 1.0 - v_side * v_side, v_soft) * vis;
+  o = vec4(col, 1.0) * v_c.z * mix(0.9, 1.0 - v_side * v_side, v_soft) * vis;   // (no grain: it stood still on the screen while the hairs went through it)
   if (o.a < 0.003) discard;
 }`;
 // the fur inside, made once: the hairs lying on one another all over a tile, each one's light / dark kept (the colour is the part's, below)
@@ -277,11 +288,18 @@ ${LIGHT_GLSL}
 ${LOOK}
 ${RAMP_GLSL}
 uniform float u_hz, u_all;   // (u_all 1: in its own colour all over, see view.solid)
-vec4 fixedFur(vec4 at, vec3 px, bool solid){
+uniform highp sampler2D u_uv;
+// where a spot of a part that bends lies on the picture (skin; the layer picture's size, so blended between its spots of the same part), or -99
+vec2 skin(vec2 c, float row){ c -= 0.5; ivec2 i = ivec2(floor(c)); vec2 f = fract(c), s = vec2(0.0); float n = 0.0;
+  for (int k = 0; k < 4; k++){ ivec2 e = ivec2(k & 1, k >> 1), p = clamp(i + e, ivec2(0), u_zs - 1); vec2 v = texelFetch(u_uv, p, 0).rg; if (v.x < -50.0 || texelFetch(u_zt, p, 0).g != row) continue;
+    float w = (e.x == 1 ? f.x : 1.0 - f.x) * (e.y == 1 ? f.y : 1.0 - f.y) + 1e-5; s += w * v; n += w; }
+  return n > 0.0 ? s / n : vec2(-99.0); }
+vec4 fixedFur(vec4 at, vec3 px, bool solid, vec2 c){   // (c: the spot of the layer picture at is from)
   int row = int(at.g * 255.0 + 0.5);
   vec4 A = texelFetch(u_info, ivec2(4, row), 0), M = texelFetch(u_info, ivec2(5, row), 0), N = texelFetch(u_info, ivec2(6, row), 0);
   if (A.w <= 0.0) return vec4(0.0);
-  vec2 T = textureLod(u_tile, vec2(dot(M.xyz, px), dot(vec3(M.w, N.xy), px)), u_lod).rg; float h = T.r * ${HR.toFixed(3)} + (${H0.toFixed(3)});
+  vec2 w2 = vec2(dot(M.xyz, px), dot(vec3(M.w, N.xy), px)); if (dot(M.xy, M.xy) == 0.0) w2 = skin(c, at.g);
+  vec2 T = textureLod(u_tile, w2, u_lod).rg; float h = T.r * ${HR.toFixed(3)} + (${H0.toFixed(3)});
   // (the colour it lies on: pale → the brown between → dark, as the hairs')
   float b = at.a > 0.5 ? at.b * 4.0 - 2.0 : dot(A.xyz, px); b += clamp((T.g - 0.5) * 2.2, -1.0, 1.0) * ${JIT.toFixed(2)} * (1.0 - smoothstep(1.2, 2.0, abs(b)));
   float d = 1.0 / (1.0 + exp(clamp(-${BAND} * b, -30.0, 30.0)));
@@ -297,19 +315,20 @@ void main(){
   vec2 c = gl_FragCoord.xy * u_zk; vec3 px = vec3(gl_FragCoord.x, u_h - gl_FragCoord.y, 1.0);
   vec4 r0 = partAt(c), r[4];
   if (r0.r < 0.002){   // (a narrow gap, as between two legs at their top: closed with the fur round it, where hairs from each side left a few spots of the wall)
-    float n = 0.0; vec4 t = vec4(0.0); for (int k = 0; k < 12; k++){ vec4 h = partAt(c + 1.5 * u_rad * vec2(cos(float(k) * 0.5235988), sin(float(k) * 0.5235988))); if (h.r > 0.002 && h.r * ${(255 / ZQ).toFixed(4)} < u_hz){ t += fixedFur(h, px, true); n += 1.0; } }
+    float n = 0.0; vec4 t = vec4(0.0); for (int k = 0; k < 12; k++){ vec2 cq = c + 1.5 * u_rad * vec2(cos(float(k) * 0.5235988), sin(float(k) * 0.5235988)); vec4 h = partAt(cq); if (h.r > 0.002 && h.r * ${(255 / ZQ).toFixed(4)} < u_hz){ t += fixedFur(h, px, true, cq); n += 1.0; } }
     vec2 cv = textureLod(u_cov, gl_FragCoord.xy / u_size, 0.0).rg; float shut = smoothstep(0.5, 0.62, cv.r - cv.g); if (n < 2.0 || shut <= 0.0) discard; o = t / n * shut;  return;
   }
   float cov = 1.0; bool one = true;
   for (int k = 0; k < 4; k++){ r[k] = partAt(c + 0.6 * u_rad * vec2(cos(float(k) * 1.5707963), sin(float(k) * 1.5707963))); if (r[k].r > 0.002) cov += 1.0; if (r[k].g != r0.g) one = false; }
-  o = fixedFur(r0, px, false);
+  o = fixedFur(r0, px, false, c);
   if (solidAt(r0)){   // (a solid part: only ever on itself, thinning out at its edge)
-    float own = 1.0; for (int k = 0; k < 4; k++) if (r[k].g == r0.g && r[k].r > 0.002) own += 1.0;
-    o *= smoothstep(0.3, 1.0, own / 5.0); return;
+    // (over another part it is whole up to its edge, its own hairs going on from there: thinned there too, what lay under it showed as a pale line along it)
+    float own = 1.0; for (int k = 0; k < 4; k++) if (r[k].r > 0.002) own += 1.0;
+    o *= smoothstep(0.15, 0.8, own / 5.0); return;
   }
-  if (!one){ float n = 1.0; for (int k = 0; k < 4; k++) if (r[k].r > 0.002 && !solidAt(r[k])){ o += r[k].g == r0.g ? fixedFur(r0, px, false) : fixedFur(r[k], px, false); n += 1.0; } o /= n; }   // (where two parts meet, one's texture runs into the other's)
+  if (!one){ float n = 1.0; for (int k = 0; k < 4; k++) if (r[k].r > 0.002 && !solidAt(r[k])){ o += r[k].g == r0.g ? fixedFur(r0, px, false, c) : fixedFur(r[k], px, false, c + 0.6 * u_rad * vec2(cos(float(k) * 1.5707963), sin(float(k) * 1.5707963))); n += 1.0; } o /= n; }   // (where two parts meet, one's texture runs into the other's)
   // (solid by the cat's outline: the drawing under it is melted together, and was not there in narrow places; further in it shows through, whiskers and all)
-  float near = max(u_all, 1.0 - smoothstep(0.8, 0.95, textureLod(u_cov, gl_FragCoord.xy / u_size, 0.0).r)); if (near > 0.0 && texelFetch(u_info, ivec2(4, int(r0.g * 255.0 + 0.5)), 0).w > 0.0) o = mix(o, fixedFur(r0, px, true), near);
+  float near = max(u_all, 1.0 - smoothstep(0.8, 0.95, textureLod(u_cov, gl_FragCoord.xy / u_size, 0.0).r)); if (near > 0.0 && texelFetch(u_info, ivec2(4, int(r0.g * 255.0 + 0.5)), 0).w > 0.0) o = mix(o, fixedFur(r0, px, true, c), near);
   o *= smoothstep(0.35, 1.0, cov / 5.0);
 }`;
 
@@ -326,20 +345,24 @@ export function createRimFur(container, options = {}) {
   const U = (p, ...n) => Object.fromEntries(n.map(k => [k, gl.getUniformLocation(p, 'u_' + k)]));
   const pMask = link(VS_MASK, FS_MASK), pHair = link(VS_HAIR, FS_HAIR), pTile = link(VS_FULL, FS_TILE), pBake = link(VS_BAKE, FS_BAKE), pCov = link(VS_FULL, FS_COV), pMax = link(VS_FULL, FS_MAX), uX = {}, pHead = link(VS_HEAD, FS_HEAD);
   for (const n of ['src', 'k']) uX[n] = gl.getUniformLocation(pMax, 'u_' + n);
-  const uM = U(pMask, 'size', 'z', 'row', 'own'), uH = U(pHair, 'half', 'mx', 'geo', 'info', 'size', 'floor', 'a', 'b', 'zt', 'zs', 'zk', 'rad', 'rin', 'n', 'cov', 'cr', 'lit', 'ramp'), uT = U(pTile, 'all', 'hz', 'tile', 'info', 'h', 'lod', 'zt', 'zs', 'zk', 'rad', 'streak', 'var', 'size', 'cov', 'cr', 'lit', 'ramp'), uB = U(pBake, 'off', 't', 'least'), uC = U(pCov, 'head', 'src', 'd', 'px', 'sig');
+  const uM = U(pMask, 'size', 'z', 'row', 'own'), uH = U(pHair, 'over', 'back', 'half', 'mx', 'geo', 'info', 'size', 'floor', 'a', 'b', 'zt', 'zs', 'zk', 'rad', 'rin', 'n', 'cov', 'cr', 'lit', 'ramp'), uT = U(pTile, 'uv', 'all', 'hz', 'tile', 'info', 'h', 'lod', 'zt', 'zs', 'zk', 'rad', 'streak', 'var', 'size', 'cov', 'cr', 'lit', 'ramp'), uB = U(pBake, 'off', 't', 'least'), uC = U(pCov, 'head', 'src', 'd', 'px', 'sig');
   const tex = (unit, fmt, ifmt, type) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
   // the outlines, sampled (2 texels a sample: x, y, outward normal; dark, on top, flow's angle, which outline) and each part's values
-  const LEN = new Float32Array(MS), GEO = new Float32Array(2 * MS * 4 * MAXR), INFO = new Float32Array(8 * 4 * MAXR);
+  const LEN = new Float32Array(MS), GEO = new Float32Array(3 * MS * 4 * MAXR), INFO = new Float32Array(8 * 4 * MAXR);
   const geoT = tex(0), infoT = tex(1);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, geoT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 2 * MS, MAXR, 0, gl.RGBA, gl.FLOAT, null);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, geoT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 3 * MS, MAXR, 0, gl.RGBA, gl.FLOAT, null);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, infoT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 8, MAXR, 0, gl.RGBA, gl.FLOAT, null);
   // the layer picture (half the canvas) with a stencil for filling
+  // (and beside it where each spot of a part that bends lies on the fur inside's picture: numbers finer than a byte, where the browser can)
+  const FL = gl.getExtension('EXT_color_buffer_float') ? [gl.RG32F, gl.FLOAT] : gl.getExtension('EXT_color_buffer_half_float') ? [gl.RG16F, gl.HALF_FLOAT] : null, uvT = tex(10);
   const zT = tex(2); let zW = 0, zH = 0; const fbo = gl.createFramebuffer(), rb = gl.createRenderbuffer();
   const sizeZ = (w, h) => { if (w === zW && h === zH) return; zW = w; zH = h;
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, zT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (FL) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, uvT); gl.texImage2D(gl.TEXTURE_2D, 0, FL[0], w, h, 0, gl.RG, FL[1], null); }
     gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, zT, 0);
+    if (FL) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, uvT, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); }
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, rb); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
   // the cat's shape small and blurred (COV pixels of the canvas to one of it), two to blur back and forth
   const COV = 8, covT = [tex(4), tex(5)], covF = [gl.createFramebuffer(), gl.createFramebuffer()]; let cW = 0, cH = 0;
@@ -410,7 +433,7 @@ export function createRimFur(container, options = {}) {
   const hairBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, hairBuf);
   for (const l of [1, 2, 3]) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); }
   const hairsFrom = s => { gl.bindBuffer(gl.ARRAY_BUFFER, hairBuf); [1, 2, 3].forEach((l, k) => gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, s * 48 + k * 16)); };
-  const vaoM = gl.createVertexArray(); gl.bindVertexArray(vaoM); const maskBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, maskBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  const vaoM = gl.createVertexArray(); gl.bindVertexArray(vaoM); const maskBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, maskBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
   const vaoF = gl.createVertexArray();
   gl.bindVertexArray(null);
 
@@ -418,7 +441,7 @@ export function createRimFur(container, options = {}) {
   const PARTS = new Map(); let HAIRS = null, nHairs = 0, dirty = true, side = [0, 0], dpr = 1, lastMs = 0;
   // as many hairs as the outline is long now, the last of them fading in and out (nOf): each next hair falls in the widest gap left by the ones
   // before (the golden ratio), so the first n of them are always spread evenly, and a part that grows only gains hairs between its own
-  const nOf = units => Math.max(0, units) * o.per * (1 + 0.07 * o.soft) * 1.08;
+  const nOf = (units, over) => Math.max(0, units) * o.per * (over ? 0.75 + 0.35 * o.reach : 0.6) * 1.08;
   // one hair's own numbers (row and place first): length ×, lean; width ×, light / dark, inset ×, bend; how solid, soft, two more of its own
   function hair(R, at = [0, 0]) {
     const fine = R() < 0.42, r = () => R();
@@ -426,33 +449,64 @@ export function createRimFur(container, options = {}) {
       fine ? 0.55 + 0.3 * r() : 0.8 + 0.4 * r(), STRAND[0] + STRAND[1] * r(), 0.5 + r(), (r() - 0.5) * (fine ? 0.8 : 0.4),
       fine ? 0.4 + 0.3 * r() : 0.5 + 0.35 * r(), r() < 0.35 ? 0.85 : 0, r(), r()];
   }
-  function makeHairs(row, units) {
-    const R = seeded(o.seed * 7919 + row * 104729), n = Math.max(48, Math.ceil(nOf(units) * 1.25)), out = new Float32Array(n * 12);
+  function makeHairs(row, units, over) {
+    const R = seeded(o.seed * 7919 + row * 104729 + (over ? 51713 : 0)), n = Math.max(48, Math.ceil(nOf(units, over) * 1.25)), out = new Float32Array(n * 12);
     for (let k = 0; k < n; k++) out.set(hair(R, [row, v => (k * 0.6180339887498949 + 0.001 * v) % 1]), k * 12);
     return out;
   }
   function rebuildHairs() {
-    const list = [...PARTS.values()].filter(P => P.hairs).sort((a, b) => a.row - b.row);
+    const list = [...PARTS.values()].filter(P => P.hairs).sort((a, b) => a.row - b.row).flatMap(P => P.sets);
     nHairs = list.reduce((t, P) => t + P.hairs.length / 12, 0); HAIRS = new Float32Array(nHairs * 12);
     let at = 0; for (const P of list) { HAIRS.set(P.hairs, at * 12); P.first = at; at += P.hairs.length / 12; }
     gl.bindBuffer(gl.ARRAY_BUFFER, hairBuf); gl.bufferData(gl.ARRAY_BUFFER, HAIRS, gl.STATIC_DRAW); dirty = false;
   }
 
   // one part's outlines (canvas pixels) sampled round by length into its row: MS samples shared among its outlines by their lengths
-  function sampleRow(row, loops, aux, flowC, M, darkAt, own, hideAt, lenAt) {   // (darkAt(x, y) in the part's units, own: its outlines there)
-    const base = row * 2 * MS * 4, lens = loops.map(L => { let s = 0; for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; });
+  /* where each sample of an outline is on it: the hairs go by them, so they must stay on the same spots of the cat. By the share of its whole length
+     alone every hair slid along it whenever that changed (each breath, a bend), and the fur's edge crawled. The part says where (stations: each of
+     the outline's points' share, 0 … 1 rising), else KN spots of it are followed: carried on as the part's frame goes, put on the outline as it is
+     now at the nearest place, and drawn back toward even spacing, only a little while it is still. → [segment, how far along it] for each of m samples */
+  function follow(rec, li, L, m, st, f) {
+    const n = L.length, at = new Float64Array(2 * m), C = new Float64Array(n + 1); for (let i = 0; i < n; i++) { const a = L[i], b = L[(i + 1) % n]; C[i + 1] = C[i] + Math.hypot(b[0] - a[0], b[1] - a[1]); }
+    const T = C[n] || 1, put = (D, hi, u, q) => { let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (D[c] <= u) a = c; else b = c; } const w = (a + 1 < n ? D[a + 1] : hi) - D[a]; at[2 * q] = a; at[2 * q + 1] = w > 1e-9 ? Math.min(1, Math.max(0, (u - D[a]) / w)) : 0; };
+    if (st) { for (let q = 0; q < m; q++) { let u = (q + 0.5) / m; if (u < st[0]) u += 1; put(st, st[0] + 1, u, q); } return at; }
+    let K = rec.knots[li]; const fresh = () => { let f = 0; for (let q = 0; q < KN; q++) f += K.s[q] - q / KN; f /= KN; for (let q = 0; q < KN; q++) K.s[q] = f + q / KN; };   // (evenly, from where they are)
+    const spot = u => { u = (u - Math.floor(u)) * T; let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (C[c] <= u) a = c; else b = c; } const w = C[a + 1] - C[a], t = w > 1e-9 ? (u - C[a]) / w : 0, p = L[a], q = L[(a + 1) % n]; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, a]; };
+    if (!K || K.n !== nFrame - 1) { K = rec.knots[li] = { s: new Float64Array(KN), p: new Float64Array(2 * KN), f: null, n: 0 }; for (let q = 0; q < KN; q++) K.s[q] = q / KN; }
+    else if (K.n !== nFrame) {
+      // (the frame's own move since the last time: from its spot, turned with its way)
+      let c = 1, s = 0, o0 = [0, 0], o1 = [0, 0]; if (f && K.f) { const a0 = Math.atan2(K.f.to[1] - K.f.at[1], K.f.to[0] - K.f.at[0]), a1 = Math.atan2(f.to[1] - f.at[1], f.to[0] - f.at[0]), l = Math.min(Math.hypot(K.f.to[0] - K.f.at[0], K.f.to[1] - K.f.at[1]), Math.hypot(f.to[0] - f.at[0], f.to[1] - f.at[1])); let d = a1 - a0; d -= 2 * PI * Math.round(d / (2 * PI)); if (l < 5 || Math.abs(d) > 1.2) d = 0; c = Math.cos(d); s = Math.sin(d); o0 = K.f.at; o1 = f.at; }
+      const D = new Float64Array(KN); let off = 0, moved = 0;
+      for (let q = 0; q < KN; q++) {
+        const x = K.p[2 * q] - o0[0], y = K.p[2 * q + 1] - o0[1], X = o1[0] + c * x - s * y, Y = o1[1] + s * x + c * y; moved += Math.hypot(X - K.p[2 * q], Y - K.p[2 * q + 1]);
+        const u = K.s[q] - Math.floor(K.s[q]); let i = spot(K.s[q] - 0.05)[2], best = 1e18, bu = u;
+        for (let k = 0, go = 0; k < n && go <= 0.1 * T; k++, i = (i + 1) % n) { const a = L[i], b = L[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy; if (k) go += Math.sqrt(l2); if (l2 < 1e-12) continue; const t = Math.min(1, Math.max(0, ((X - a[0]) * dx + (Y - a[1]) * dy) / l2)), e = (a[0] + dx * t - X) ** 2 + (a[1] + dy * t - Y) ** 2; if (e < best) { best = e; bu = (C[i] + t * Math.sqrt(l2)) / T; } }
+        D[q] = bu - u - Math.round(bu - u); off += Math.sqrt(best);
+      }
+      if (off / KN < 8) {   // (further off: another shape altogether, they keep their shares of it)
+        for (let r = 0; r < 2; r++) { let a = D[KN - 1]; const z = D[0]; for (let q = 0; q < KN; q++) { const b = D[q], e = q + 1 < KN ? D[q + 1] : z; D[q] = 0.25 * a + 0.5 * b + 0.25 * e; a = b; } }
+        for (let q = 0; q < KN; q++) K.s[q] += D[q];
+        const even = k => { let a = K.s[KN - 1] - 1; const z = K.s[0] + 1; for (let q = 0; q < KN; q++) { const b = K.s[q], e = q + 1 < KN ? K.s[q + 1] : z; K.s[q] = b + k * ((a + e) / 2 - b); a = b; } };
+        even(0.01 + 0.15 * Math.min(1, moved / KN / 1.5)); for (let r = 0; r < 12; r++) { let g = 1; for (let q = 0; q < KN; q++) g = Math.min(g, (q + 1 < KN ? K.s[q + 1] : K.s[0] + 1) - K.s[q]); if (g > 0.25 / KN) break; even(0.5); if (r === 11) fresh(); } }
+    }
+    if (K.n !== nFrame) { K.n = nFrame; K.f = f ? { at: [...f.at], to: [...f.to] } : null; for (let q = 0; q < KN; q++) { const p = spot(K.s[q]); K.p[2 * q] = p[0]; K.p[2 * q + 1] = p[1]; } }
+    for (let q = 0; q < m; q++) { const u = (q + 0.5) / m * KN, i = Math.floor(u), a = K.s[i % KN], b = i + 1 < KN ? K.s[i + 1] : K.s[0] + 1; let v = a + (b - a) * (u - i); v -= Math.floor(v); put(C, T, v * T, q); }
+    return at;
+  }
+  function sampleRow(row, loops, aux, flowC, M, darkAt, own, hideAt, lenAt, rec, stations, frameOf, cap) {   // (darkAt(x, y) in the part's units, own: its outlines there; cap: DEEP, canvas pixels)
+    const base = row * 3 * MS * 4, lens = loops.map(L => { let s = 0; for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; });
     const tot = lens.reduce((a, b) => a + b, 0); if (!(tot > 1)) return false;
-    const cnt = lens.map(l => Math.round(MS * l / tot)); let sum = cnt.reduce((a, b) => a + b, 0), big = lens.indexOf(Math.max(...lens)); cnt[big] += MS - sum;
+    // (how many each outline gets: kept until it is far off, as one more for the first moved every hair of the next)
+    let cnt = rec.cnt; if (!cnt || cnt.length !== lens.length || lens.some((l, i) => Math.abs(cnt[i] - MS * l / tot) > 8 + 0.2 * cnt[i])) {
+      cnt = rec.cnt = lens.map(l => Math.round(MS * l / tot)); const sum = cnt.reduce((a, b) => a + b, 0), big = lens.indexOf(Math.max(...lens)); cnt[big] += MS - sum; rec.knots = []; rec.mid = []; }
     let j = 0;
     loops.forEach((L, li) => {
       const m = cnt[li], A = aux && aux[li], n = L.length; if (m <= 0) return;
       let area = 0; for (let i = 0; i < n; i++) { const a = L[i], b = L[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
       const sg = area > 0 ? 1 : -1, j0 = j, ok = m >= 5 && Math.abs(area) > 4;
-      let seg = 0, acc = 0, sl = Math.hypot(L[1 % n][0] - L[0][0], L[1 % n][1] - L[0][1]);
+      const where = follow(rec, li, own[li], m, stations && stations[li], frameOf);
       for (let q = 0; q < m; q++, j++) {
-        const s = (q + 0.5) / m * lens[li];
-        while (acc + sl < s && seg < n - 1) { acc += sl; seg++; const a = L[seg], b = L[(seg + 1) % n]; sl = Math.hypot(b[0] - a[0], b[1] - a[1]); }
-        const a = L[seg], b = L[(seg + 1) % n], t = sl > 1e-9 ? Math.min(1, Math.max(0, (s - acc) / sl)) : 0, k = base + j * 8;
+        const seg = where[2 * q], t = where[2 * q + 1], a = L[seg], b = L[(seg + 1) % n], k = base + j * 12;
         GEO[k] = a[0] + (b[0] - a[0]) * t; GEO[k + 1] = a[1] + (b[1] - a[1]) * t;
         let dark = -3, top = 0, fx = flowC[0], fy = flowC[1];
         if (A) { const u = A[seg], v = A[(seg + 1) % n]; dark = u[0] + (v[0] - u[0]) * t; top = u[1] + (v[1] - u[1]) * t;
@@ -463,9 +517,18 @@ export function createRimFur(container, options = {}) {
         GEO[k + 4] = dark; GEO[k + 5] = top; GEO[k + 6] = Math.atan2(fy, fx); GEO[k + 7] = ok ? li + 0.9 * hid : -1;
       }
       for (let q = 0; q < m; q++) {   // outward normals, from the samples two either side (within this outline)
-        const P = base + (j0 + (q + m - 2) % m) * 8, N = base + (j0 + (q + 2) % m) * 8, tx = GEO[N] - GEO[P], ty = GEO[N + 1] - GEO[P + 1], l = Math.hypot(tx, ty) || 1, k = base + (j0 + q) * 8;
+        const P = base + (j0 + (q + m - 2) % m) * 12, N = base + (j0 + (q + 2) % m) * 12, tx = GEO[N] - GEO[P], ty = GEO[N + 1] - GEO[P + 1], l = Math.hypot(tx, ty) || 1, k = base + (j0 + q) * 12;
         const f = LEN[j0 + q] / l; GEO[k + 2] = sg * ty * f; GEO[k + 3] = -sg * tx * f;   // (as long as the hair is there: see lenAt)
       }
+      // how far it is to the part's middle: half way to its other side, straight in, every STEP samples; the least of it and the next ones' (a round end's is its width)
+      // (worked out every third frame, each part in its turn: it changes slowly)
+      const STEP = 8, g = Math.ceil(m / STEP), was = rec.mid[li]; let J = was;
+      if (!was || was.length !== g || FRAMES.still || (nFrame + row) % 3 === 0) { const H = new Float64Array(g), hop = Math.max(1, Math.floor(n / 48));
+        for (let i = 0; i < g; i++) { const k = base + (j0 + i * STEP) * 12, l = Math.hypot(GEO[k + 2], GEO[k + 3]) || 1, dx = -GEO[k + 2] / l, dy = -GEO[k + 3] / l, X = GEO[k] + 2 * dx, Y = GEO[k + 1] + 2 * dy; let best = 2 * cap, a = L[0];
+          for (let e = 0; e < n; e += hop) { const b = L[e + hop < n ? e + hop : 0], ex = b[0] - a[0], ey = b[1] - a[1], w = dx * ey - dy * ex, ax = a[0] - X, ay = a[1] - Y; a = b; if (w < 1e-9 && w > -1e-9) continue; const u = (ax * ey - ay * ex) / w; if (u <= 0 || u >= best) continue; const v = (ax * dy - ay * dx) / w; if (v >= 0 && v <= 1) best = u; }
+          H[i] = best / 2 + 1; }
+        J = rec.mid[li] = H.map((v, i) => Math.min(v, H[(i + 1) % g], H[(i + g - 1) % g])); }
+      for (let q = 0; q < m; q++) { const u = q / STEP, i = Math.floor(u), t = u - i; GEO[base + (j0 + q) * 12 + 8] = J[i] + (J[(i + 1) % g] - J[i]) * t; }
     });
     return true;
   }
@@ -499,6 +562,8 @@ export function createRimFur(container, options = {}) {
        outline's few points the darkness was a straight blend, so a sock's hairs were pale and the leg's above it grey); dark: all of it is dark
        shade: [[[x, y, d], …], …] in its units: pieces (each convex) covering it, how dark it is at their corners (as band: −1 pale … 1 dark, −2 … 2), for the fixed fur where one
        straight band won't do (a tail curling round)
+       skin: true: the shade's corners are [x, y, d, u, v], where each lies along and across the part (units): the fur inside is bent with it, its hairs along u
+       stations: for each outline, each of its points' share of the way round (0 … 1, rising): its hairs keep to those (left out: followed, see follow)
        hideAt(x, y) in its units: how faint the hair there is (0 … 1 gone), as where other fur lies over it
        frame: { at: [x, y], to: [x, y], key?, along? } in units of view.body: the spot of the part its fixed fur goes with, and the way it turns with
        flow: [x, y] in its units, the way its fur runs (left out: down); lenK: its hairs' length ×; lenAt(x, y) in its units: and × at each spot of its outline (a leg's hair shorter toward its paw); depthK: × how far in they grow (depth)
@@ -531,44 +596,47 @@ export function createRimFur(container, options = {}) {
     for (const it of list) {
       const { P, m } = it;
       let rec = PARTS.get(P.key), len = 0;
-      if (!rec) { if (PARTS.size >= MAXR) continue; PARTS.set(P.key, rec = { row: PARTS.size, hairs: null, first: 0, n: 0 }); }
+      if (!rec) { if (PARTS.size >= MAXR) continue; PARTS.set(P.key, rec = { row: PARTS.size, hairs: false, sets: [0, 1].map(over => ({ over, hairs: null, first: 0, n: 0, goal: 0 })), knots: [], mid: [], cnt: null }); }
       if (P.hairs !== false) {
         for (const L of it.S) for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; len += Math.hypot(b[0] - a[0], b[1] - a[1]); }
-        rec.n = nOf(len / unit); if (!rec.hairs || rec.n > rec.hairs.length / 12) { rec.hairs = makeHairs(rec.row, len / unit); dirty = true; }   // (longer than ever: the same hairs and more)
+        // (as many as its length asks for, kept until that is well off and then eased there: by every breath, some of the hairs came and went)
+        for (const Q of rec.sets) { const want = nOf(len / unit, Q.over); if (!Q.n || FRAMES.still) Q.n = Q.goal = want; else if (Math.abs(want - Q.goal) > 0.15 * Q.goal) Q.goal = want; Q.n += (Q.goal - Q.n) * 0.08;
+        if (!Q.hairs || Q.n > Q.hairs.length / 12) { Q.hairs = makeHairs(rec.row, len / unit, Q.over); rec.hairs = dirty = true; } }   // (longer than ever: the same hairs and more)
       }
       const C = it.S.map(L => L.map(([X, Y]) => [sx(X), sy(Y)]));
       const M = [m.a, m.b, m.c, m.d], fl = P.flow || [0, 1], fc = [M[0] * fl[0] + M[2] * fl[1], M[1] * fl[0] + M[3] * fl[1]];
       const bd = P.band, gg = bd ? bd.u[0] * bd.u[0] + bd.u[1] * bd.u[1] || 1 : 1, at = bd && ((x, y) => ((x - bd.at[0]) * bd.u[0] + (y - bd.at[1]) * bd.u[1]) / gg / bd.ramp);   // (the band, −1 pale … 1 dark)
-      const ok = sampleRow(rec.row, C, P.aux ? P.aux(it.loops) : null, fc, M, at && ((x, y) => Math.max(-3, Math.min(3, at(x, y)))), it.loops, P.hideAt, P.lenAt);
+      const ok = P.hairs !== false && sampleRow(rec.row, C, P.aux ? P.aux(it.loops) : null, fc, M, at && ((x, y) => Math.max(-3, Math.min(3, at(x, y)))), it.loops, P.hideAt, P.lenAt, rec, P.stations, P.frame, DEEP * unit * dpr);
       const pale = hexRGB(P.pale), r4 = rec.row * 32, lenPx = o.len * (P.lenK ?? 1) * unit * dpr;
-      INFO.set([P.z, P.lo ?? -100, P.hi ?? -100, ok && rec.hairs ? 1 + (P.depthK ?? 1) : 0, ...pale, lenPx, 0, 0, 0, o.width * unit * dpr, P.zTop ?? P.z, 0, 0, 0], r4);
+      INFO.set([P.z, P.lo ?? -100, P.hi ?? -100, ok && rec.hairs ? 1 + (P.depthK ?? 1) : 0, ...pale, lenPx, 0, 0, 0, o.width * unit * dpr, P.zTop ?? P.z, P.frame && P.frame.along ? 1 : 0, 0, 0], r4);
       // (the layer picture: fans from each outline's first point, then a box over them all)
       // (union: each outline filled by itself and the fills added up, so a shape made of pieces that fold over one another has no holes)
       for (const G of P.union ? C.map(L => [L]) : [C]) {
-        const first = tris.length / 3; let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-        for (const L of G) { for (let i = 1; i + 1 < L.length; i++) tris.push(L[0][0], L[0][1], 0, L[i][0], L[i][1], 0, L[i + 1][0], L[i + 1][1], 0);
+        const first = tris.length / 5; let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+        for (const L of G) { for (let i = 1; i + 1 < L.length; i++) tris.push(L[0][0], L[0][1], 0, 0, 0, L[i][0], L[i][1], 0, 0, 0, L[i + 1][0], L[i + 1][1], 0, 0, 0);
           for (const q of L) { if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; } }
-        const fan = tris.length / 3 - first; tris.push(bx0, by0, 0, bx1, by0, 0, bx0, by1, 0, bx1, by0, 0, bx1, by1, 0, bx0, by1, 0);
+        const fan = tris.length / 5 - first; for (const [x, y] of [[bx0, by0], [bx1, by0], [bx0, by1], [bx1, by0], [bx1, by1], [bx0, by1]]) tris.push(x, y, 0, 0, 0);
         drawsM.push({ first, fan, z: P.z, row: rec.row });
       }
       // (its own darkness: each piece laid over its fill, a fan too, as dark as its corners say)
-      if (P.shade) { const first = tris.length / 3, D = drawsM[drawsM.length - 1];
-        for (const Q of P.shade) { const c = Q.map(([x, y, d]) => [sx(m.a * x + m.c * y + m.e), sy(m.b * x + m.d * y + m.f), d / 4 + 0.5]); for (let i = 1; i + 1 < c.length; i++) tris.push(...c[0], ...c[i], ...c[i + 1]); }
-        D.own = first; D.ownN = tris.length / 3 - first; }
+      const skinned = !!(FL && P.skin), kT = 1 / (TILE * (P.tileK ?? 1)), hand = m.a * m.d - m.b * m.c < 0 ? -kT : kT;   // (mirrored on screen, its other side: nothing jumps as the cat turns round)
+      if (P.shade) { const first = tris.length / 5, D = drawsM[drawsM.length - 1];
+        for (const Q of P.shade) { const c = Q.map(([x, y, d, u, v]) => [sx(m.a * x + m.c * y + m.e), sy(m.b * x + m.d * y + m.f), d / 4 + 0.5, skinned ? u * kT : 0, skinned ? v * hand : 0]); for (let i = 1; i + 1 < c.length; i++) tris.push(...c[0], ...c[i], ...c[i + 1]); }
+        D.own = first; D.ownN = tris.length / 5 - first; }
       // (how dark it is at a spot: past its band, or all of it; as band units over canvas pixels, gx x + gy y + c. And how strong the fixed fur is on it)
       let g = [0, 0, P.dark ? 9 : -9];
       if (at) { const I = new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]).inverse(), A = (cx, cy) => { const q = I.transformPoint(new DOMPoint(cx / dpr + ox + R0.left, cy / dpr + oy + R0.top)); return at(q.x, q.y); }, c = A(0, 0); g = [A(1, 0) - c, A(0, 1) - c, c]; }
-      INFO.set([...g, P.tile ?? 1, ...tileFrame(P, sx, sy, B, unit * dpr), at && !P.aux ? 1 : 0, P.solid ? 1 : 0], r4 + 16);
+      INFO.set([...g, P.tile ?? 1, ...(skinned ? [0, 0, 0, 0, 0, 0] : tileFrame(P, sx, sy, B, unit * dpr)), at && !P.aux ? 1 : 0, P.solid ? 1 : 0], r4 + 16);
     }
     if (dirty) rebuildHairs();
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, geoT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2 * MS, PARTS.size, gl.RGBA, gl.FLOAT, GEO.subarray(0, PARTS.size * 2 * MS * 4));
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, geoT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3 * MS, PARTS.size, gl.RGBA, gl.FLOAT, GEO.subarray(0, PARTS.size * 3 * MS * 4));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, infoT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 8, PARTS.size, gl.RGBA, gl.FLOAT, INFO.subarray(0, PARTS.size * 32));
     // the floor, in canvas pixels (the cat is never turned on screen, only moved, sized and mirrored)
     const floor = B && typeof view.floor === 'number' ? sy(B.b * 0 + B.d * view.floor + B.f) : 1e9;
     // 1. the layer picture
     const zw = Math.max(1, Math.round(W / 2)), zh = Math.max(1, Math.round(H / 2)); sizeZ(zw, zh);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, zw, zh);
-    gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); if (FL) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, null); } gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.enable(gl.SCISSOR_TEST); const fz = Math.max(0, Math.min(zh, Math.round((H - floor) / 2))); gl.scissor(0, fz, zw, zh - fz);   // (nothing below the floor: the drawing is cut there)
     gl.useProgram(pMask); gl.bindVertexArray(vaoM); gl.bindBuffer(gl.ARRAY_BUFFER, maskBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tris), gl.STREAM_DRAW);
     gl.uniform2f(uM.size, W, H); gl.enable(gl.STENCIL_TEST); gl.disable(gl.BLEND);   // (from the back: the last one painted is the one on top)
@@ -578,7 +646,7 @@ export function createRimFur(container, options = {}) {
       gl.drawArrays(gl.TRIANGLES, D.first, D.fan);
       gl.colorMask(true, true, true, true); gl.stencilFunc(gl.NOTEQUAL, 0, 0xff); gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
       gl.uniform1f(uM.z, D.z); gl.uniform1f(uM.row, D.row); gl.uniform1f(uM.own, 0); gl.drawArrays(gl.TRIANGLES, D.first + D.fan, 6);
-      if (D.ownN) { gl.colorMask(false, false, true, true); gl.stencilFunc(gl.ALWAYS, 0, 0xff); gl.uniform1f(uM.own, 1); gl.drawArrays(gl.TRIANGLES, D.own, D.ownN); gl.colorMask(true, true, true, true); }
+      if (D.ownN) { gl.stencilFunc(gl.ALWAYS, 0, 0xff); gl.uniform1f(uM.own, 1); gl.drawArrays(gl.TRIANGLES, D.own, D.ownN); }
     }
     gl.disable(gl.STENCIL_TEST); gl.disable(gl.SCISSOR_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -591,7 +659,7 @@ export function createRimFur(container, options = {}) {
     if (B) {
       gl.useProgram(pTile); gl.bindVertexArray(vaoF); look(uT); lit(uT);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tileT); gl.uniform1i(uT.tile, 3);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, infoT); gl.uniform1i(uT.info, 1);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, infoT); gl.uniform1i(uT.info, 1); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, uvT); gl.uniform1i(uT.uv, 10);
       gl.uniform1f(uT.h, H); gl.uniform1f(uT.lod, Math.max(0, Math.log2(tileK / (unit * dpr)))); gl.uniform1f(uT.streak, o.streak); gl.uniform1f(uT.all, view.solid ? 1 : 0); gl.uniform1f(uT.var, o.variation);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -601,11 +669,11 @@ export function createRimFur(container, options = {}) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, geoT); gl.uniform1i(uH.geo, 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, infoT); gl.uniform1i(uH.info, 1);
       gl.uniform1f(uH.floor, floor);
-      gl.uniform4f(uH.a, o.out, o.lean, o.inset, o.variation); gl.uniform4f(uH.b, o.soft * unit * dpr, o.lenIn, 0, o.streak); gl.uniform1i(uH.mx, 7);
+      gl.uniform4f(uH.a, o.out, o.lean, o.inset, o.variation); gl.uniform4f(uH.b, o.reach, o.lenIn, o.lenOver, o.streak); gl.uniform1f(uH.back, BACK * unit * dpr); gl.uniform1i(uH.mx, 7);
       // (the tail's outer part is over the body: its hairs after the body's, which painted them out where it crosses his outline)
       const order = list.flatMap(it => { const rec = PARTS.get(it.P.key), z = it.P.z, zt = it.P.zTop ?? z; return zt === z ? [{ z, rec, half: 0 }] : [{ z, rec, half: 1 }, { z: zt, rec, half: 2 }]; }).filter(q => q.rec && q.rec.hairs).sort((a, b) => a.z - b.z);
       let hd0 = hRec && view.head && view.head.pic ? hd.z : null; const over = () => { headOver(view.head, hd0, sx, sy, W, H, floor, look); hd0 = null; };
-      for (const { rec, z, half } of order) { if (hd0 !== null && z > hd0) over(); hairsFrom(rec.first); gl.uniform1f(uH.n, rec.n); gl.uniform1f(uH.half, half); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, TV, Math.min(rec.hairs.length / 12, Math.ceil(rec.n))); }
+      for (const { rec, z, half } of order) { if (hd0 !== null && z > hd0) over(); gl.uniform1f(uH.half, half); for (const Q of rec.sets) { hairsFrom(Q.first); gl.uniform1f(uH.over, Q.over); gl.uniform1f(uH.n, Q.n); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, TV, Math.min(Q.hairs.length / 12, Math.ceil(Q.n))); } }
       if (hd0 !== null) over();
       hairsFrom(0);
     }
@@ -617,7 +685,7 @@ export function createRimFur(container, options = {}) {
     canvas: cv,
     set still(v) { FRAMES.still = v; },   // (a cat held still: values take at once, nothing eases)
     set(patch) { const was = { ...o }; Object.assign(o, patch);
-      if (['per', 'seed', 'soft'].some(k => was[k] !== o[k])) { for (const P of PARTS.values()) P.hairs = null; PARTS.clear(); dirty = true; } },
+      if (['per', 'seed', 'reach'].some(k => was[k] !== o[k])) { PARTS.clear(); dirty = true; } },
     get: () => ({ ...o }),
     stats: () => ({ hairs: nHairs, parts: PARTS.size, ms: +lastMs.toFixed(2), canvas: [cv.width, cv.height] }),
     destroy() { gl.getExtension('WEBGL_lose_context')?.loseContext(); cv.remove(); },
@@ -629,21 +697,37 @@ export function createRimFur(container, options = {}) {
    the middle of its face, short inside and as long as the edge's toward its outline, each in the colour it lies on.
      o: the settings (RIM_DEFAULTS); d: its outline; colour: a canvas with its colours, as big as the picture and filled past the outline;
      at: [x, y] of the picture's corner, k: its pixels for each of d's units; unit: d's units to one of the settings'; from: [[x, y], …] where its fur
-     starts; short(x, y): how much shorter there (0 … 1); pause(): awaited between pieces of the work, so the page never stops for it */
-export async function paintHead(cv, { o, d, colour, at, k, unit, from, short, pause }) {
+     starts; marks: { pale, ramp } its markings' colours (as a part's pale and view.ramp): they go from pale to dark as those do, strand by strand; short(x, y): how much shorter there (0 … 1); pause(): awaited between pieces of the work, so the page never stops for it */
+export async function paintHead(cv, { o, d, colour, at, k, unit, from, short, marks, pause }) {
   // (a face is close furred: its hairs finer than the body's and so many more of them; as thick and long they stood out of it as spikes and its round shape was gone)
   const FINE = 0.5, LEN = o.len * o.lenHead, WIDE = o.width * FINE, PER = 0.8 * o.per / FINE;
-  const c = cv.getContext('2d'), W = cv.width, H = cv.height, px = colour.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, R = seeded(o.seed + 311);
-  const L = flattenPath(d)[0], n = L.length, P = []; let per = 0;   // (P: the outline every unit or so, with its way out)
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, px = colour.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, R = seeded(o.seed + 311), UNDER = new Uint8ClampedArray(marks ? px.length : 0);
+  // its markings as the socks' and the tail's: how dark the picture is at a spot (by its light), and the colour the fade has there. As it came, blurred, dark
+  // and pale were mixed into a grey brown, and the face looked airbrushed beside the socks, which go through the coat's own brown
+  const lumOf = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b, BD = +BAND; let mark = null;
+  if (marks && marks.ramp) {
+    const p = hexRGB(marks.pale), n = marks.ramp.length - 1, T = marks.ramp.map(([q, a]) => hexRGB(q).map((v, m) => v * a + p[m] * (1 - a))), lums = T.map(q => lumOf(...q)), INV = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const l = i / 255; let k = 0; while (k < n && lums[k + 1] > l) k++; INV[i] = k >= n ? 1 : Math.min(1, Math.max(0, (k + Math.min(1, Math.max(0, (lums[k] - l) / (lums[k] - lums[k + 1] || 1)))) / n)); }
+    mark = (r, g, b, jit) => { let d = INV[Math.min(255, Math.max(0, Math.round(lumOf(r, g, b) * 255)))]; const e = Math.min(1, Math.max(0, (d - 0.03) / 0.12)); if (e <= 0) return [r, g, b];
+      if (jit) { const q = Math.min(0.9995, Math.max(0.0005, d)); d = 1 / (1 + Math.exp(-(Math.log(q / (1 - q)) + BD * jit * Math.min(1, (1 - d) * 8)))); }
+      const u = d * n, k = Math.min(n - 1, Math.floor(u)), f = u - k; return [r, g, b].map((v, m) => v + (T[k][m] + (T[k + 1][m] - T[k][m]) * f - v) * e); };
+    for (let i = 0; i < px.length; i += 4) { const q = mark(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, 0); UNDER[i] = q[0] * 255; UNDER[i + 1] = q[1] * 255; UNDER[i + 2] = q[2] * 255; UNDER[i + 3] = 255; if (pause && !(i & 0x3ffff)) await pause(); }
+    const t = document.createElement('canvas'); t.width = W; t.height = H; t.getContext('2d').putImageData(new ImageData(UNDER, W, H), 0, 0); c.save(); c.globalCompositeOperation = 'source-atop'; c.drawImage(t, 0, 0); c.restore();   // (under the hairs)
+  }
+  // (P: the outline every unit or so, with its way out: round all its shapes as one, the head's top and the chin. By the first alone the chin had no fur)
+  const SH = flattenPath(d), P = [], isIn = (Q, x, y) => { let r = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const a = Q[i], b = Q[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; };
+  let per = 0; for (const L of SH) { const n = L.length, own = P.length;
   let area = 0; for (let i = 0; i < n; i++) { const a = L[i], b = L[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
   const sg = area > 0 ? 1 : -1;
   for (let i = 0; i < n; i++) { const a = L[i], b = L[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-6) continue; per += l; for (let t = 0, m = Math.max(1, Math.ceil(l / unit)); t < m; t++) P.push([a[0] + (b[0] - a[0]) * t / m, a[1] + (b[1] - a[1]) * t / m, sg * (b[1] - a[1]) / l, -sg * (b[0] - a[0]) / l]); }
+  for (let i = P.length - 1; i >= own; i--) if (SH.some(Q => Q !== L && isIn(Q, P[i][0], P[i][1]))) P.splice(i, 1); }
+  const inside = (x, y) => SH.some(Q => isIn(Q, x, y));
   // how far in from the outline, and which way out, on a coarse grid
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
   const G = 48, gx = (x1 - x0) / (G - 1), gy = (y1 - y0) / (G - 1), F = new Float32Array(G * G * 3);
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = x0 + i * gx, y = y0 + j * gy; let b = 1e9, nx = 0, ny = 0, D = 0;
     for (const q of P) { const e = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (e < b) { b = e; D = (q[0] - x) * q[2] + (q[1] - y) * q[3]; } const w = 1 / (e + 20 * unit * unit) ** 2; nx += q[2] * w; ny += q[3] * w; }
-    const l = Math.hypot(nx, ny) || 1; F.set([Math.sign(D) * Math.sqrt(b), nx / l, ny / l], (j * G + i) * 3); }
+    const l = Math.hypot(nx, ny) || 1; F.set([(inside(x, y) ? 1 : -1) * Math.sqrt(b), nx / l, ny / l], (j * G + i) * 3); }
   const field = (x, y) => { const u = Math.min(G - 1.001, Math.max(0, (x - x0) / gx)), v = Math.min(G - 1.001, Math.max(0, (y - y0) / gy)), i = u | 0, j = v | 0, s = u - i, t = v - j, a = (j * G + i) * 3, z = a + G * 3;
     return [0, 1, 2].map(m => (F[a + m] * (1 - s) + F[a + 3 + m] * s) * (1 - t) + (F[z + m] * (1 - s) + F[z + 3 + m] * s) * t); };
   const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, deep = 24 * unit, hairs = [];
@@ -663,7 +747,8 @@ export async function paintHead(cv, { o, d, colour, at, k, unit, from, short, pa
   let t0 = performance.now();
   for (let i = 0; i < hairs.length; i++) {
     const [x, y, a, len, wide, light, bend, solid] = hairs[i], X = (x - at[0]) * k, Y = (y - at[1]) * k, cx = X + Math.cos(a) * len * k * 0.5, cy = Y + Math.sin(a) * len * k * 0.5, j = (Math.min(H - 1, Math.max(0, cy | 0)) * W + Math.min(W - 1, Math.max(0, cx | 0))) * 4;   // (the colour half way along it: by its root, each dragged the dark of the face out over the pale)
-    const r = px[j] / 255, g = px[j + 1] / 255, b = px[j + 2] / 255, w = smooth((lum(r, g, b) - 0.1) / 0.4), v = 1 + 2 * o.variation * (light + 0.12), up = Math.min(1, Math.max(0, v - 1));
+    let r = px[j] / 255, g = px[j + 1] / 255, b = px[j + 2] / 255; if (mark) [r, g, b] = mark(r, g, b, (Math.abs(Math.sin(x * 12.9898 / unit + y * 78.233 / unit) * 43758.5453) % 1 * 2 - 1) * MARK_JIT);
+    const w = smooth((lum(r, g, b) - 0.1) / 0.4), v = 1 + 2 * o.variation * (light + 0.12), up = Math.min(1, Math.max(0, v - 1));
     const col = [r, g, b].map((q, m) => Math.round(255 * Math.min(1, v < 1 ? mix(q * v, mix(q, DOWN[m], 1 - v), w) : mix(q + UP[m] * o.streak * up, mix(q, 1, up), w))));
     const C = Math.cos(a), S = Math.sin(a), l = len * k, e = Math.max(0.5, wide * k), by = 0.5 * bend * l, tip = [X + C * l - S * by, Y + S * l + C * by], mid = [X + C * l * 0.5, Y + S * l * 0.5];
     c.globalAlpha = solid * Math.min(1, wide * k / e) * 0.85; c.fillStyle = `rgb(${col})`; c.beginPath(); c.moveTo(X, Y);
