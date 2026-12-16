@@ -35,6 +35,7 @@ export const RIM_DEFAULTS = {
   seed: 7,
   // Gav's own (cat-stretch.html, rimFur): hair length on a part, × len
   lenTail: 0.9, lenLegs: 0.55, lenEars: 0.45, lenHead: 0.9,
+  lenTop: 0.52, lenChin: 0.18,   // the head's hair on its top and on its chin, × lenHead (the cheeks' is 0.65 of it)
   lenOver: 0.6,     // the fur over the edge (see u_over): its hairs' length, × len, which is the length of those behind
   lenIn: 0.5,       // the fur inside: its hairs' length, × len (an edge's hair has its root tucked in, so at the same length those inside looked longer)
   fade: 1.45,       // how long the socks and the tail take from pale to dark (× the drawing's)
@@ -710,10 +711,10 @@ export function createRimFur(container, options = {}) {
 
 /* ---------- a head's colours ----------
    Its markings, soft, on its pale, lit from above as the body is (rim, shade), for paintHead. Painted small (a cell every 0.6 units: they are soft anyway).
-     d: its outline; pale: its colour; marks: an SVG drawing of its markings ('' none), in d's units; box: [x, y, w, h] the piece of it to paint;
+     d: its outline; pale: its colour; marks: an SVG drawing of its markings ('' none), in d's units; lines: another, of fine ones, laid over them as sharp as they are drawn; box: [x, y, w, h] the piece of it to paint;
      unit: d's units to one of the settings'; blur: how soft the markings' edges are (settings' units); o: the settings → { cv, x, y, w, h } */
 const HEAD_LIT = 0.05, HEAD_UP = 1.045;   // the shade under a head, of the body's: the neck and the chest go on from it, so it is no underside like a belly; and a face a little brighter all over
-export async function headColours({ d, pale, marks, box, unit, blur, o }) {
+export async function headColours({ d, pale, marks, lines, box, unit, blur, o }) {
   const [x, y, w, h] = box, cell = 0.6 * unit, W = Math.max(8, Math.ceil(w / cell)), H = Math.max(8, Math.ceil(h / cell)), N = W * H;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true });
   const paint = async inner => { const im = new Image();
@@ -733,6 +734,7 @@ export async function headColours({ d, pale, marks, box, unit, blur, o }) {
     for (const [u, v, e] of [[-1, 0, 1], [-1, -1, 1.414], [0, -1, 1], [1, -1, 1.414]]) { const a = X + u * s, b = Y + v * s, j = b * W + a; if (a >= 0 && b >= 0 && a < W && b < H && D[j] + e < D[i]) { D[i] = D[j] + e; near[i] = near[j]; } } }
   for (let i = 0; i < N; i++) { const j = near[i] < 0 ? i : near[i]; for (let q = 0; q < 3; q++) C[i * 4 + q] = Math.min(1, px[j * 4 + q] / 255 * HEAD_UP); C[i * 4 + 3] = 1; }
   soften(C, 4, blur * unit / cell);
+  if (lines) { const L = await paint(lines); for (let i = 0; i < N; i++) { const a = L[i * 4 + 3] / 255; if (a) for (let q = 0; q < 3; q++) C[i * 4 + q] += (L[i * 4 + q] / 255 - C[i * 4 + q]) * a; } }
   // the light (LIGHT_GLSL): how much more of it is below a spot than above, on its blurred shape
   const UP = hexRGB(o.sheen), S = soften(Float32Array.from(IN), 1, 0.4 * LIGHT * unit / cell), at = (i, j) => j < 0 || j >= H ? 0 : S[j * W + i], R = LIGHT * unit / cell;
   const out = c.createImageData(W, H);
