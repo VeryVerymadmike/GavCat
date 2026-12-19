@@ -85,6 +85,7 @@ html.dockR .panel.states{left:0;right:auto;border-left-width:0;border-right-widt
 .st{display:flex;flex-direction:column;gap:6px}
 .stView{width:100%;aspect-ratio:1;display:block;background:var(--stage-bg);border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .st.on .stView{outline:2px solid var(--accent);outline-offset:1px}
+#trPrev{cursor:default;aspect-ratio:2}
 .st.mainPose{position:absolute;width:1px;height:1px;overflow:hidden;visibility:hidden}
 .stGrid{fill:none;stroke:#fff;stroke-opacity:.2;stroke-width:1;vector-effect:non-scaling-stroke}
 .jCurve{width:100%;display:block;background:var(--stage-bg);border:1px solid var(--line);border-radius:10px;touch-action:none;user-select:none}
@@ -172,11 +173,12 @@ input[type=range]:disabled{opacity:.4}
 .hint{font-size:12px;color:var(--soft);margin:0;line-height:1.5}
 #svgOut{width:100%;height:90px;font:11px/1.3 var(--font-num);background:var(--field-bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 .toast{font-size:12px;color:var(--accent);min-height:1em;margin:0}
-.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:4px;background:var(--field-bg);border:1px solid var(--line);border-radius:9px;padding:3px}
-.tab{font:500 13px/1 var(--font-ui);border:0;background:transparent;color:var(--soft);padding:8px;border-radius:7px;cursor:pointer}
+.tabs{display:flex;gap:2px;background:var(--field-bg);border:1px solid var(--line);border-radius:9px;padding:3px}
+.tab{flex:1 1 auto;min-width:0;font:500 13px/1 var(--font-ui);border:0;background:transparent;color:var(--soft);padding:8px 5px;border-radius:7px;cursor:pointer;white-space:nowrap}
 .tab[aria-selected="true"]{background:var(--accent-bg);color:var(--on-accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tabpane{display:flex;flex-direction:column;gap:12px}
+.tabpane,#liveBody,#posEdit,#trMenu,#frameEdit{display:flex;flex-direction:column;gap:12px}
+#liveBody[hidden],#posEdit[hidden],#trMenu[hidden],#frameEdit[hidden]{display:none}
 .ptabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .ptab{font:500 12px/1 var(--font-ui);border:1px solid var(--line);background:var(--field-bg);color:var(--ink);padding:8px 2px;border-radius:8px;cursor:pointer}
 .ptab[aria-selected="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent);font-weight:600}
@@ -478,8 +480,8 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
   <div class="chips viewRow" id="viewRow" hidden><label class="chip"><input type="checkbox" id="furOn" checked>Fur</label><label class="chip"><input type="checkbox" id="showSkel">Skeleton</label><label class="chip"><input type="checkbox" id="ctlOn" checked>Controls</label></div>
   <div class="panelBody">
   <div class="tabs" role="tablist" aria-label="Panel sections">
-    <button class="tab" role="tab" type="button" id="tabBtn-anim" data-tab="anim" aria-selected="true">Animation</button>
-    <button class="tab" role="tab" type="button" id="tabBtn-shape" data-tab="shape" aria-selected="false">Shape</button>
+    <button class="tab" role="tab" type="button" id="tabBtn-anim" data-tab="anim" aria-selected="true">Live</button>
+    <button class="tab" role="tab" type="button" id="tabBtn-shape" data-tab="shape" aria-selected="false">Animation</button>
     <button class="tab" role="tab" type="button" id="tabBtn-eyes" data-tab="eyes" aria-selected="false">Eyes</button>
     <button class="tab" role="tab" type="button" id="tabBtn-tongue" data-tab="tongue" aria-selected="false">Tongue</button>
   </div>
@@ -489,6 +491,17 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
     <p class="dayline" id="dayLine" hidden></p>
     <input type="range" id="scrub" min="0" max="1" step="0.001" value="0" aria-label="Scrub through the current move">
   </div>
+  <p class="sub">Edit a position</p>
+  <div class="ptabs" role="tablist" aria-label="Position to edit">
+    <button class="ptab" role="tab" type="button" data-group="stand" aria-selected="false">Stand</button>
+    <button class="ptab" role="tab" type="button" data-group="sit" aria-selected="false">Sit</button>
+    <button class="ptab" role="tab" type="button" data-group="lie" aria-selected="false">Lie</button>
+    <button class="ptab" role="tab" type="button" data-group="stretch" aria-selected="false">Stretch</button>
+    <button class="ptab" role="tab" type="button" data-group="jump" aria-selected="false">Jump</button>
+    <button class="ptab" role="tab" type="button" data-group="front" aria-selected="false">Front</button>
+    <button class="ptab" role="tab" type="button" data-group="spine" aria-selected="false">On spine</button>
+  </div>
+  <div id="liveBody">
 
   <p class="sub">Moves</p>
   <div class="moves" role="group" aria-label="Do a move now">
@@ -617,6 +630,104 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
     </div>
   </details>
   </div>
+  <div id="posEdit" hidden>
+    <p class="hint" id="stateNote" hidden></p>
+    <p class="sub">Leg points</p>
+    <div class="group">
+      <div class="layers" id="legLayers" role="list" aria-label="Leg layers, top first"></div>
+      <p class="toast" id="legNote" role="status"></p>
+    </div>
+    <div id="shapeRefHome"><div id="refControls">
+      <p class="sub">Picture behind</p>
+      <div class="group">
+        <div class="row"><label for="refSrc">Picture</label><select id="refSrc"><option value="">None</option></select></div>
+        <div class="chips" id="refChips"><label class="chip"><input type="checkbox" id="refOn">Show picture</label></div>
+        <div class="row" id="refFadeRow"><label for="refFade">See through Gav</label><input type="range" id="refFade" min="0" max="1" step="0.01"><output for="refFade"></output></div>
+      </div>
+    </div></div>
+    <p class="sub">Head</p>
+    <div class="group">
+      <div class="row"><label for="headSize">Head size</label><input type="range" id="headSize" min="0.6" max="1.5" step="0.01"><output for="headSize"></output></div>
+      <div class="row"><label for="headX">Head left/right</label><input type="range" id="headX" min="-30" max="30" step="1"><output for="headX"></output></div>
+      <div class="row"><label for="headY">Head up/down</label><input type="range" id="headY" min="-30" max="30" step="1"><output for="headY"></output></div>
+      <div class="row"><label for="neckW">Neck</label><input type="range" id="neckW" min="0.4" max="3.5" step="0.01"><output for="neckW"></output></div>
+    </div>
+    <div id="faceHome"><details id="d-face">
+    <summary>Face stain, eyes &amp; nose</summary>
+    <div class="group">
+      <div id="shapeStainHome">
+        <div class="chips" id="mkShow">
+          <label class="chip"><input type="checkbox" data-show="main">Main stain</label>
+          <label class="chip"><input type="checkbox" data-show="third">Third stain</label>
+          <label class="chip"><input type="checkbox" data-show="cheeks">Cheek stains</label>
+          <label class="chip" title="Drag its dots to shape it; the small white ones set how thick it is there. Both sides go together: hold Shift to change one side only"><input type="checkbox" data-show="eyeLine">Eye lines</label>
+          <label class="chip" title="The points at the sides go together, as mirror images: hold Shift to change one side only"><input type="checkbox" data-show="headTop">Head top</label>
+          <label class="chip"><input type="checkbox" data-show="headChin">Chin</label>
+          <label class="chip"><input type="checkbox" data-show="eyes">Eyes</label>
+          <label class="chip"><input type="checkbox" data-show="nose">Nose</label>
+          <label class="chip"><input type="checkbox" data-show="all">Whole face</label>
+        </div>
+        <div class="row"><label for="mouthOpen">Open mouth</label><input type="range" id="mouthOpen" min="0" max="1" step="0.01" list="mouthStops"><output for="mouthOpen"></output></div>
+        <datalist id="mouthStops"><option value="0"></option><option value="0.5"></option><option value="1"></option></datalist>
+        <div class="actions" id="mouthStates"><button class="btn" type="button" data-o="0">Closed</button><button class="btn" type="button" data-o="0.5">Half open</button><button class="btn" type="button" data-o="1">Open</button></div>
+        <div class="edBox" id="maskBox"></div>
+        <details class="gsGroup" id="d-gs"><summary>Stain colours</summary>
+        <div class="gradScale" data-g="main"><span>Main stain</span><div class="gsBar"></div><div class="gsPicks"><input type="color" id="mainFrom" aria-label="Main stain dark colour"><input type="color" id="mainMid" aria-label="Main stain middle colour"><input type="color" id="mainTo" aria-label="Main stain light colour"></div></div>
+        <div class="gradScale" data-g="third"><span>Third stain</span><div class="gsBar"></div><div class="gsPicks"><input type="color" id="thirdFrom" aria-label="Third stain middle colour (dark)"><input type="color" id="thirdMid" aria-label="Third stain between colour"><input type="color" id="thirdTo" aria-label="Third stain outer colour"></div></div>
+        <div class="gradScale" data-g="cheek"><span>Cheek stains</span><div class="gsBar"></div><div class="gsPicks"><input type="color" id="cheekFrom" aria-label="Cheek stain dark colour"><input type="color" id="cheekMid" aria-label="Cheek stain middle colour"><input type="color" id="cheekTo" aria-label="Cheek stain light colour"></div></div>
+        <div class="gradScale" data-g="eyeLine"><span>Eye lines</span><div class="gsBar"></div><div class="gsPicks"><input type="color" id="eyeLineFrom" aria-label="Eye line colour over the eye"><input type="color" id="eyeLineMid" aria-label="Eye line middle colour"><input type="color" id="eyeLineTo" aria-label="Eye line colour on the cheek"></div></div>
+        </details>
+      </div>
+      <div class="actions"><button class="btn" id="copyFace" type="button">Copy head &amp; face to all</button></div>
+      <div class="row"><label for="stainBlur">Stain blur</label><input type="range" id="stainBlur" min="0" max="20" step="0.1"><output for="stainBlur"></output></div>
+      <div class="row"><label for="mainMix">Main gradient strength</label><input type="range" id="mainMix" min="0" max="1" step="0.01"><output for="mainMix"></output></div>
+      <div class="row"><label for="thirdBlur">Third stain blur</label><input type="range" id="thirdBlur" min="0" max="15" step="0.1"><output for="thirdBlur"></output></div>
+      <div class="row"><label for="cheekBlur">Cheek stain blur</label><input type="range" id="cheekBlur" min="0" max="15" step="0.1"><output for="cheekBlur"></output></div>
+      <div class="row"><label for="eyeSize">Eye size</label><input type="range" id="eyeSize" min="0.5" max="1.8" step="0.01"><output for="eyeSize"></output></div>
+      <div class="row"><label for="eyeGap">Eye spacing</label><input type="range" id="eyeGap" min="10" max="32" step="0.5"><output for="eyeGap"></output></div>
+      <div class="row"><label for="eyeShift">Eyes left/right</label><input type="range" id="eyeShift" min="-15" max="15" step="0.5"><output for="eyeShift"></output></div>
+      <div class="row"><label for="eyeY">Eyes up/down</label><input type="range" id="eyeY" min="-15" max="15" step="0.5"><output for="eyeY"></output></div>
+      <div class="row"><label for="eyeLine">Eye line</label><input type="range" id="eyeLine" min="0" max="1" step="0.01"><output for="eyeLine"></output></div>
+      <div class="row"><label for="eyeLineShade">Shade under it</label><input type="range" id="eyeLineShade" min="0" max="1" step="0.01"><output for="eyeLineShade"></output></div>
+      <div class="row"><label for="eyeLineBlur">Eye line blur</label><input type="range" id="eyeLineBlur" min="0" max="3" step="0.01"><output for="eyeLineBlur"></output></div>
+      <div class="row"><label for="muzzleSize">Nose size</label><input type="range" id="muzzleSize" min="0.5" max="1.8" step="0.01"><output for="muzzleSize"></output></div>
+      <div class="row"><label for="noseTop">Nose top glow</label><input type="range" id="noseTop" min="0" max="1" step="0.01"><output for="noseTop"></output></div>
+      <div class="row"><label for="noseTopColor">Nose top colour</label><input type="color" id="noseTopColor"></div>
+      <div class="row"><label for="noseTopW">Nose top width</label><input type="range" id="noseTopW" min="0.4" max="2" step="0.01"><output for="noseTopW"></output></div>
+      <div class="row"><label for="noseLine">Nose line glow</label><input type="range" id="noseLine" min="0" max="1" step="0.01"><output for="noseLine"></output></div>
+      <div class="row"><label for="noseLineW">Nose line width</label><input type="range" id="noseLineW" min="0.3" max="3" step="0.01"><output for="noseLineW"></output></div>
+      <div class="row"><label for="noseLineBlur">Nose line blur</label><input type="range" id="noseLineBlur" min="0" max="1.5" step="0.01"><output for="noseLineBlur"></output></div>
+      <div class="actions"><button class="btn" id="stainAll" type="button" hidden>Set stain for all</button></div>
+    </div>
+    </details></div>
+    <p class="sub">Ears</p>
+    <div class="group">
+      <div class="row"><label for="earScale">Ear size</label><input type="range" id="earScale" min="0.6" max="1.4" step="0.01"><output for="earScale"></output></div>
+    </div>
+    <p class="sub">On the ground</p>
+    <div class="group">
+      <div class="row"><label for="groundFlat">Flatness</label><input type="range" id="groundFlat" min="0" max="1" step="0.01"><output for="groundFlat"></output></div>
+      <div class="row"><label for="groundReach">Starts from</label><input type="range" id="groundReach" min="0" max="40" step="1"><output for="groundReach"></output></div>
+    </div>
+    <div class="group">
+      <div class="row"><label for="bodyH" title="Side on, how deep the body is from the spine down to the belly, × the chest's and hips' own (the back line stays; each position's own)">Body height</label><input type="range" id="bodyH" min="0.6" max="1.6" step="0.01"><output for="bodyH"></output></div>
+      <div class="row"><label for="bodyW" title="Turning, how wide the body is end on, × its height there (spine to belly): an egg, broad on top">Body width facing</label><input type="range" id="bodyW" min="0.4" max="1.6" step="0.01"><output for="bodyW"></output></div>
+    </div>
+    <p class="sub">All legs &amp; paws</p>
+    <div class="group">
+      <div class="row"><label for="legThick">Leg thickness</label><input type="range" id="legThick" min="0.6" max="2.8" step="0.01"><output for="legThick"></output></div>
+      <div class="row"><label for="pawW">Paw width</label><input type="range" id="pawW" min="0.6" max="1.8" step="0.01"><output for="pawW"></output></div>
+      <div class="row"><label for="pawFront" title="How wide a paw is across facing you, × its ring at 4 either side (side on, Paw width is its length)">Paw width facing</label><input type="range" id="pawFront" min="0.8" max="2.4" step="0.01"><output for="pawFront"></output></div>
+    </div>
+    <p class="sub">Tail</p>
+    <div class="group">
+      <div class="row"><label for="tailThick">Tail thickness</label><input type="range" id="tailThick" min="0.5" max="1.8" step="0.01"><output for="tailThick"></output></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="copyShape" type="button">Copy to all positions</button>
+    </div>
+  </div>
+  </div>
   <div class="tabpane" id="tab-eyes" role="tabpanel" hidden>
     <p class="sub">Emotion</p>
     <div class="moves looks" id="edBtns" role="group" aria-label="Emotion to edit"></div>
@@ -669,113 +780,18 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
     <div class="actions"><button class="btn" id="tgPlay" type="button">Play this lick</button></div>
   </div>
   <div class="tabpane" id="tab-shape" role="tabpanel" hidden>
-    <div class="ptabs" role="tablist" aria-label="Position to edit">
-      <button class="ptab" role="tab" type="button" data-group="stand" aria-selected="false">Stand</button>
-      <button class="ptab" role="tab" type="button" data-group="sit" aria-selected="false">Sit</button>
-      <button class="ptab" role="tab" type="button" data-group="lie" aria-selected="false">Lie</button>
-      <button class="ptab" role="tab" type="button" data-group="stretch" aria-selected="false">Stretch</button>
-      <button class="ptab" role="tab" type="button" data-group="jump" aria-selected="false">Jump</button>
-      <button class="ptab" role="tab" type="button" data-group="front" aria-selected="false">Front</button>
-      <button class="ptab" role="tab" type="button" data-group="spine" aria-selected="false">On spine</button>
-    </div>
-    <p class="hint" id="stateNote" hidden></p>
-    <p class="sub">Leg points</p>
-    <div class="group">
-      <div class="layers" id="legLayers" role="list" aria-label="Leg layers, top first"></div>
-      <p class="toast" id="legNote" role="status"></p>
-    </div>
+    <div id="trMenu">
     <p class="sub">Transitions</p>
     <div class="group">
       <div class="actions" id="trBtns"></div>
     </div>
-    <div id="shapeRefHome"><div id="refControls">
-      <p class="sub">Picture behind</p>
-      <div class="group">
-        <div class="row"><label for="refSrc">Picture</label><select id="refSrc"><option value="">None</option></select></div>
-        <div class="chips" id="refChips"><label class="chip"><input type="checkbox" id="refOn">Show picture</label></div>
-        <div class="row" id="refFadeRow"><label for="refFade">See through Gav</label><input type="range" id="refFade" min="0" max="1" step="0.01"><output for="refFade"></output></div>
-      </div>
-    </div></div>
-    <p class="sub">Head</p>
-    <div class="group">
-      <div class="row"><label for="headSize">Head size</label><input type="range" id="headSize" min="0.6" max="1.5" step="0.01"><output for="headSize"></output></div>
-      <div class="row"><label for="headX">Head left/right</label><input type="range" id="headX" min="-30" max="30" step="1"><output for="headX"></output></div>
-      <div class="row"><label for="headY">Head up/down</label><input type="range" id="headY" min="-30" max="30" step="1"><output for="headY"></output></div>
-      <div class="row"><label for="neckW">Neck</label><input type="range" id="neckW" min="0.4" max="3.5" step="0.01"><output for="neckW"></output></div>
     </div>
-    <details id="d-face">
-    <summary>Face stain, eyes &amp; nose</summary>
-    <div class="group">
-      <div id="shapeStainHome">
-        <div class="chips" id="mkShow">
-          <label class="chip"><input type="checkbox" data-show="main">Main stain</label>
-          <label class="chip"><input type="checkbox" data-show="third">Third stain</label>
-          <label class="chip"><input type="checkbox" data-show="cheeks">Cheek stains</label>
-          <label class="chip" title="Drag its dots to shape it; the small white ones set how thick it is there. Both sides go together: hold Shift to change one side only"><input type="checkbox" data-show="eyeLine">Eye lines</label>
-          <label class="chip" title="The points at the sides go together, as mirror images: hold Shift to change one side only"><input type="checkbox" data-show="headTop">Head top</label>
-          <label class="chip"><input type="checkbox" data-show="headChin">Chin</label>
-          <label class="chip"><input type="checkbox" data-show="eyes">Eyes</label>
-          <label class="chip"><input type="checkbox" data-show="nose">Nose</label>
-          <label class="chip"><input type="checkbox" data-show="all">Whole face</label>
-        </div>
-        <div class="row"><label for="mouthOpen">Open mouth</label><input type="range" id="mouthOpen" min="0" max="1" step="0.01" list="mouthStops"><output for="mouthOpen"></output></div>
-        <datalist id="mouthStops"><option value="0"></option><option value="0.5"></option><option value="1"></option></datalist>
-        <div class="actions" id="mouthStates"><button class="btn" type="button" data-o="0">Closed</button><button class="btn" type="button" data-o="0.5">Half open</button><button class="btn" type="button" data-o="1">Open</button></div>
-        <div class="edBox" id="maskBox"></div>
-        <details class="gsGroup" id="d-gs"><summary>Stain colours</summary>
-        <div class="gradScale" data-g="main"><span>Main stain</span><div class="gsBar"></div><div class="gsPicks"><input type="color" id="mainFrom" aria-label="Main stain dark colour"><input type="color" id="mainMid" aria-label="Main stain middle colour"><input type="color" id="mainTo" aria-label="Main stain light colour"></div></div>
-        <div class="gradScale" data-g="third"><span>Third stain</span><div class="gsBar"></div><div class="gsPicks"><input type="color" id="thirdFrom" aria-label="Third stain middle colour (dark)"><input type="color" id="thirdMid" aria-label="Third stain between colour"><input type="color" id="thirdTo" aria-label="Third stain outer colour"></div></div>
-        <div class="gradScale" data-g="cheek"><span>Cheek stains</span><div class="gsBar"></div><div class="gsPicks"><input type="color" id="cheekFrom" aria-label="Cheek stain dark colour"><input type="color" id="cheekMid" aria-label="Cheek stain middle colour"><input type="color" id="cheekTo" aria-label="Cheek stain light colour"></div></div>
-        <div class="gradScale" data-g="eyeLine"><span>Eye lines</span><div class="gsBar"></div><div class="gsPicks"><input type="color" id="eyeLineFrom" aria-label="Eye line colour over the eye"><input type="color" id="eyeLineMid" aria-label="Eye line middle colour"><input type="color" id="eyeLineTo" aria-label="Eye line colour on the cheek"></div></div>
-        </details>
-      </div>
-      <div class="actions"><button class="btn" id="copyFace" type="button">Copy head &amp; face to all</button></div>
-      <div class="row"><label for="stainBlur">Stain blur</label><input type="range" id="stainBlur" min="0" max="20" step="0.1"><output for="stainBlur"></output></div>
-      <div class="row"><label for="mainMix">Main gradient strength</label><input type="range" id="mainMix" min="0" max="1" step="0.01"><output for="mainMix"></output></div>
-      <div class="row"><label for="thirdBlur">Third stain blur</label><input type="range" id="thirdBlur" min="0" max="15" step="0.1"><output for="thirdBlur"></output></div>
-      <div class="row"><label for="cheekBlur">Cheek stain blur</label><input type="range" id="cheekBlur" min="0" max="15" step="0.1"><output for="cheekBlur"></output></div>
-      <div class="row"><label for="eyeSize">Eye size</label><input type="range" id="eyeSize" min="0.5" max="1.8" step="0.01"><output for="eyeSize"></output></div>
-      <div class="row"><label for="eyeGap">Eye spacing</label><input type="range" id="eyeGap" min="10" max="32" step="0.5"><output for="eyeGap"></output></div>
-      <div class="row"><label for="eyeShift">Eyes left/right</label><input type="range" id="eyeShift" min="-15" max="15" step="0.5"><output for="eyeShift"></output></div>
-      <div class="row"><label for="eyeY">Eyes up/down</label><input type="range" id="eyeY" min="-15" max="15" step="0.5"><output for="eyeY"></output></div>
-      <div class="row"><label for="eyeLine">Eye line</label><input type="range" id="eyeLine" min="0" max="1" step="0.01"><output for="eyeLine"></output></div>
-      <div class="row"><label for="eyeLineShade">Shade under it</label><input type="range" id="eyeLineShade" min="0" max="1" step="0.01"><output for="eyeLineShade"></output></div>
-      <div class="row"><label for="eyeLineBlur">Eye line blur</label><input type="range" id="eyeLineBlur" min="0" max="3" step="0.01"><output for="eyeLineBlur"></output></div>
-      <div class="row"><label for="muzzleSize">Nose size</label><input type="range" id="muzzleSize" min="0.5" max="1.8" step="0.01"><output for="muzzleSize"></output></div>
-      <div class="row"><label for="noseTop">Nose top glow</label><input type="range" id="noseTop" min="0" max="1" step="0.01"><output for="noseTop"></output></div>
-      <div class="row"><label for="noseTopColor">Nose top colour</label><input type="color" id="noseTopColor"></div>
-      <div class="row"><label for="noseTopW">Nose top width</label><input type="range" id="noseTopW" min="0.4" max="2" step="0.01"><output for="noseTopW"></output></div>
-      <div class="row"><label for="noseLine">Nose line glow</label><input type="range" id="noseLine" min="0" max="1" step="0.01"><output for="noseLine"></output></div>
-      <div class="row"><label for="noseLineW">Nose line width</label><input type="range" id="noseLineW" min="0.3" max="3" step="0.01"><output for="noseLineW"></output></div>
-      <div class="row"><label for="noseLineBlur">Nose line blur</label><input type="range" id="noseLineBlur" min="0" max="1.5" step="0.01"><output for="noseLineBlur"></output></div>
-      <div class="actions"><button class="btn" id="stainAll" type="button" hidden>Set stain for all</button></div>
-    </div>
-    </details>
-    <p class="sub">Ears</p>
-    <div class="group">
-      <div class="row"><label for="earScale">Ear size</label><input type="range" id="earScale" min="0.6" max="1.4" step="0.01"><output for="earScale"></output></div>
-    </div>
-    <p class="sub">On the ground</p>
-    <div class="group">
-      <div class="row"><label for="groundFlat">Flatness</label><input type="range" id="groundFlat" min="0" max="1" step="0.01"><output for="groundFlat"></output></div>
-      <div class="row"><label for="groundReach">Starts from</label><input type="range" id="groundReach" min="0" max="40" step="1"><output for="groundReach"></output></div>
-    </div>
-    <div class="group">
-      <div class="row"><label for="bodyH" title="Side on, how deep the body is from the spine down to the belly, × the chest's and hips' own (the back line stays; each position's own)">Body height</label><input type="range" id="bodyH" min="0.6" max="1.6" step="0.01"><output for="bodyH"></output></div>
-      <div class="row"><label for="bodyW" title="Turning, how wide the body is end on, × its height there (spine to belly): an egg, broad on top">Body width facing</label><input type="range" id="bodyW" min="0.4" max="1.6" step="0.01"><output for="bodyW"></output></div>
-    </div>
-    <p class="sub">All legs &amp; paws</p>
-    <div class="group">
-      <div class="row"><label for="legThick">Leg thickness</label><input type="range" id="legThick" min="0.6" max="2.8" step="0.01"><output for="legThick"></output></div>
-      <div class="row"><label for="pawW">Paw width</label><input type="range" id="pawW" min="0.6" max="1.8" step="0.01"><output for="pawW"></output></div>
-      <div class="row"><label for="pawFront" title="How wide a paw is across facing you, × its ring at 4 either side (side on, Paw width is its length)">Paw width facing</label><input type="range" id="pawFront" min="0.8" max="2.4" step="0.01"><output for="pawFront"></output></div>
-    </div>
-    <p class="sub">Tail</p>
-    <div class="group">
-      <div class="row"><label for="tailThick">Tail thickness</label><input type="range" id="tailThick" min="0.5" max="1.8" step="0.01"><output for="tailThick"></output></div>
-    </div>
-    <div class="actions">
-      <button class="btn" id="copyShape" type="button">Copy to all positions</button>
+    <!-- a frame picked in the states panel: the whole move looping with the frames as they are now, and the face editor -->
+    <div id="frameEdit" hidden>
+      <p class="sub" id="trPrevName">Preview</p>
+      <svg class="stView" id="trPrev" role="img" aria-label="The whole move, looping"><path class="stGrid"/><g class="snap"></g></svg>
+      <div class="chips" role="radiogroup" aria-label="Preview speed"><label class="chip"><input type="radio" name="trPrevSpeed" value="1">×1</label><label class="chip"><input type="radio" name="trPrevSpeed" value="0.5">×0.5</label></div>
+      <div id="frameFaceHome"></div>
     </div>
   </div>
   </div>
@@ -808,6 +824,11 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
 </aside>
 
 <script>
+/* a paw's turn (fn4a … bf5a, degrees) between two poses goes the short way round: −311° and 36° are 13° apart, not 347°. Positions
+   keep turns dragged round past a whole turn, and blended as plain numbers the paw spun once round in mid-move (sitting down the
+   far front paw went round 380°, 2026-12-19). turnNear(x, r): x moved by whole turns to within half a turn of r */
+const PAW_KEY = /^[fb][nf][45]a$/;
+const turnNear = (x, r) => typeof x === 'number' && typeof r === 'number' ? x - 360 * Math.round((x - r) / 360) : x;
 /* ================================================================
    CAT RIG
    Cat lives in its own coordinate box: floor at y = 250, facing right.
@@ -872,7 +893,7 @@ const POSES = {
     rib:  [254,147,48,38,-35],  pel: [185,168,40,39,-20],   // skeleton masses [x, y, rx, ry, rot°]
     head: { x:290, y:64, rot:-2 },
     eye:  { lid:0, lx:0, ly:0 },
-    tail: [[140,170],[118,196],[100,222],[82,240],[60,246],[40,240]],
+    tail: [[140,170],[116,148],[94,128],[76,107],[69,82],[78,60]],   // each bend half way between standing's (up) and sitting's (back): it hung to the floor, so sitting down the tail swung down and up again (2026-12-19)
     legs: {
       bf: [[184,170],[188,210],[198,228]],
       ff: [[272,158],[268,202],[268,242]],
@@ -1462,7 +1483,7 @@ function solveLegs(p){
     // (bn6's floor: none for a paw that hangs below the floor line already, as in a far jump's push-off, where it couldn't be put back down)
     const tk = l + (hind ? '5a' : '4a'), w3 = hind ? put(wr, 6, true, Math.max(rest, wrY) + 10 * Math.max(0, wrY - rest)) : put(wr, 3, true), qx = fx / fl, qy = fy / fl;
     const ox = hind ? 0 : (sh[l + '4x'] || 0) - (sh[l + '3x'] || 0), oy = hind ? 0 : (sh[l + '4y'] || 0) - (sh[l + '3y'] || 0);
-    const vx = qx * len + ox, vy = qy * len + oy, turn = ((ox || oy ? Math.atan2(qx * vy - qy * vx, qx * vx + qy * vy) : 0) + (sh[tk] || 0) * Math.PI / 180)
+    const vx = qx * len + ox, vy = qy * len + oy, turn = wrapPi((ox || oy ? Math.atan2(qx * vy - qy * vx, qx * vx + qy * vy) : 0) + (sh[tk] || 0) * Math.PI / 180)
       * (1 - ((p.stepAir && p.stepAir[l]) || 0));   // a walking paw in the air hangs free of the position's turn
     const toe = [w3[0] + (qx * Math.cos(turn) - qy * Math.sin(turn)) * len, w3[1] + (qx * Math.sin(turn) + qy * Math.cos(turn)) * len];
     // raising the paw to lick: the arm swings round close to the shoulder and the paw would whip round with it; it
@@ -1574,7 +1595,7 @@ const withDelta = (sh, d) => { const o = { ...sh }; for (const k in d) o[k] = (o
 // (2026-12-13). A state's own layers ("This state" in the panel) still go on top of these
 const Z_AS = { spineLean:'sit', spineUp:'sit', spineTip:'sit' };
 function baseShape(k){
-  const sh = MID_OF[k] ? mix(S.shapes[MID_OF[k][0]], S.shapes[MID_OF[k][1]], 0.5) : S.shapes[GROUP_OF[k] || 'stand'], zs = Z_AS[k] && S.shapes[Z_AS[k]];
+  const sh = MID_OF[k] ? mixFlat(S.shapes[MID_OF[k][0]], S.shapes[MID_OF[k][1]], 0.5) : S.shapes[GROUP_OF[k] || 'stand'], zs = Z_AS[k] && S.shapes[Z_AS[k]];
   return zs ? { ...sh, ...Object.fromEntries(Z_KEYS.map(c => [c, zs[c] ?? SHAPE_DEFAULT[c]])) } : sh;
 }
 // what a state's own changes are added to
@@ -2393,7 +2414,7 @@ Object.assign(DEFAULTS, {
   eyeLineBlur:1.21, noseLine:0.27, noseLineW:1.16, noseLineBlur:0.68, lidShadow:0.38, lidShadowSize:0.36,
   lidShadowBlur:0.85, lidShadowColor:"#2a2438", kitten:1, kittenNeck:1, eyebrowColor:"#d8c6bb", pupilRef:1,
   turnBack:false,
-  states:{"sitMid": {"ff1x": -10.46, "ff1y": -10.46, "fn1x": 11.5, "fn1y": -12.96, "ff2x": -28.97, "ff2y": -23.59, "ff3x": -0.67, "ff3y": -28.17, "ff4x": -15.72, "ff4y": 1.18, "fn3x": -2.61, "fn3y": -19.5, "fn4x": -10.03, "fn4y": 1.18, "fn2x": -3.12, "fn2y": -23.51, "headX": -3.12, "headY": -18.277, "tail1x": 2.67, "tail1y": -15.34, "catX": -6.417, "catY": -8.151, "ribW": -0.1762, "ribH": 0.1495, "neckW": -0.0213, "toeR": 0.1068, "legThick": 0.0373, "pawW": -0.1015, "pawH": -0.1549, "eyeSize": -0.0534, "eyeGap": -0.267, "eyeX": 1.0683, "eyeY": 0.267, "shoulderSpread": -0.5181, "shoulderX": 1.6025, "shoulderY": 3.2051, "hipSpread": -0.5822, "hipX": -2.6709, "hipY": -1.8696, "hipSize": 0.1015, "fPawX": 4.2734, "fPawY": 10.6837, "fMidX": 6.6773, "fMidY": -14.423, "spineCurve": -6.6773, "thighW": 0.5288, "foldR": -0.2297, "bellyShade": 16.8269, "bellyTilt": 7.4786, "bellyHf": -0.2403, "bellyHr": -0.0748, "muzzleSize": -0.032, "groundFlat": 0.267, "headRot": 4.66, "bellyX": 7.03, "bellyY": 9.07, "tail2x": 20.74, "tail2y": -151.11, "tail3x": 84.12, "tail3y": -241.74, "ff4a": 222.72, "fn4a": 49.9, "bn1x": 3.765, "bn1y": 39.236, "bf1x": 10.823, "bf1y": 38.283, "bn4x": -1.534, "bn4y": 3.956, "bf4x": 17.387, "bf4y": -0.637, "bn3x": 31.655, "bn3y": 24, "bn2x": 82.889, "bn2y": -21.6, "bf3x": 14.42, "bf3y": 14.138, "bf2x": 26.961, "bf2y": -13.502, "spTx": -20.834, "spTy": 36.85, "withers": -6.986062488879009, "withersX": -29.5, "spMx": -28.241, "spMy": -14.231, "spTtx": -26.046, "spTty": 114.94, "spEx": -58.155, "spEy": 194.423, "spEtx": -51.772, "spEty": 64.813, "bf5a": -5.26, "bn5a": -29.109}, "lieMid": {"fn4x": 1.44, "fn4y": 25.77, "fn3x": 4.24, "fn3y": 19.59, "ff3x": 1.81, "ff3y": 11.17, "ff4x": -3.55, "ff4y": 16.13, "fn2x": -1.32, "fn2y": 17.03, "ff2x": -13.91, "ff2y": 22.88, "ff1x": -18.33, "ff1y": 6.18, "catX": 16.99, "catY": 1, "bn4x": 6.88, "bn4y": 6.02, "bf4x": 8.9, "bf4y": 7.17, "bn5a": -166.75, "bn2x": -32.56, "bn2y": 11.97, "bf2x": 28.52, "bf2y": 44.89}, "reach": {"ff2x": -11.02, "ff2y": 6.97, "fn2x": -9.84, "fn2y": 11.01, "ff1x": -1.96, "ff1y": 6.42, "fn1x": -7.08, "fn1y": 13.08, "headX": 3.21, "headY": -7.35, "bn1x": -2.99, "bn1y": -8.5, "bf1x": -0.49, "bf1y": -8.5}, "faceMid": {"fn1x": -5.21, "fn1y": -18.11, "ff1x": -0.17, "ff1y": 13.49, "fn2x": -3.42, "fn2y": -17.1, "fn4x": -2.94, "fn4y": 2.36, "fn3x": -11.7, "fn3y": 1.18, "ff4x": -3.63, "ff4y": 14.09, "ff3x": -2.11, "ff3y": 14.09, "ff2x": -2.85, "ff2y": 5.91, "bn1x": -0.24, "bn1y": -1.18, "bn4x": -4.59, "bf5a": -100.46, "bf2x": -3.85, "bf2y": 32.77}, "jumpReady": {"fn1x": -15, "fn1y": -10, "headX": -32.38, "headY": 9.77, "spineCurve": -5.5, "bn1y": 5, "bf1y": 5}, "jumpPush": {"ff1x": 52.74, "ff1y": 35.23, "fn1x": 15.13, "fn1y": 54.16, "ff2x": 78.73, "ff2y": 49.6, "fn2x": 56.58, "fn2y": 47.75, "fn3x": 48.16, "fn3y": 58.18, "ff3x": 56.64, "ff3y": 49.38, "fn4x": 10.46, "fn4y": 73.86, "ff4x": 42.05, "ff4y": 59.08, "headX": 13.2, "headY": -18.02, "headRot": -3, "spineCurve": 5, "t1x": -7.66, "t1y": -3.23, "ff4a": -153, "fn4a": -180.3, "catX": 17.72, "catY": -2.3, "tail1x": -19.59, "tail1y": 22.95, "bn1x": -16.98, "bn1y": 57.29, "bf1x": -16.96, "bf1y": 52.28, "bn4x": -12.34, "bn4y": -16.13, "bf4y": -31.13, "bn5a": -108.71, "bf5a": -97.11, "bf3x": 14.51, "bf3y": -20.18, "bf2x": 13.26, "bf2y": -2}, "jumpFly": {"fn1x": 2.92, "fn1y": -89.72, "ff1x": -9.4, "ff1y": -71.58, "ff2x": -27.47, "ff2y": 17.05, "fn2x": -10.18, "fn2y": 10.24, "fn3x": -84.89, "fn3y": 15.58, "fn4x": -64.34, "fn4y": 46.38, "ff3x": -95.66, "ff3y": 31.98, "ff4x": -40.9, "ff4y": 39.48, "headX": -42.47, "headY": -5.52, "t1x": 8.11, "t1y": -42.52, "t2x": 0.92, "t2y": -36.49, "t4x": -0.18, "t4y": 23.74, "t5x": 2.32, "t5y": 57.08, "t3x": 0.53, "t3y": -10.55, "tail1x": 6.37, "tail1y": -163.49, "tail2x": 15.93, "tail2y": 1.44, "tail3x": 29.27, "tail3y": 0.83, "ff4a": 40.8, "fn4a": -9.4, "headRot": 6, "spineCurve": 28, "bn1x": 9.52, "bn1y": -111.01, "bf1x": 24.52, "bf1y": -121.01, "bn4x": -3.06, "bn4y": -30.58, "bf4x": 0.98, "bf4y": -70.18, "bn5a": 74.53, "bf5a": -79.77, "bn3x": -19.2, "bn3y": -36.92, "bn2x": -5.22, "bn2y": -6.45, "bf3x": -6.73, "bf3y": -13.93, "bf2x": -6.64, "bf2y": -5.92}, "jumpReach": {"t1x": -1.77, "t1y": -6.75, "t2x": -34.8, "t2y": 30.12, "t3x": -50.78, "t3y": 54.86, "t4x": -82.04, "t4y": 85.79, "t5x": -134.25, "t5y": 101.48, "ff1x": 5.42, "ff1y": -18.72, "fn1x": -31.7, "fn1y": -45.62, "fn2x": 27.85, "fn2y": 19.3, "ff2x": 27.24, "ff2y": 20.27, "headX": -59.2, "headY": -16.86, "headRot": -27, "tail1x": -93.53, "tail1y": 6.38, "tail2x": 17.31, "tail2y": -15.92, "tail3x": 55.2, "tail3y": -49.23, "spineCurve": -20.5, "bn1x": -69.36, "bn1y": 35.46, "bf1x": -64.4, "bf1y": 35.49, "bn4x": -15.59, "bn4y": 27.02, "bf4x": 16.15, "bf4y": 31.63, "bn5a": -123.28, "bf5a": -56.74}, "jumpAbsorb": {"headX": -51.8, "headY": -25.6, "ff2x": 17.95, "ff2y": 19.24, "fn2x": 8.56, "fn2y": 23.04, "fn1x": -14.12, "fn1y": 0.47, "spineCurve": 17.5, "tail1x": -4, "tail1y": -79.5, "tail2x": 32.56, "tail2y": -92.04, "tail3x": 10.08, "tail3y": -80.27, "bn1x": 16.23, "bn1y": -34.13, "bf1x": 26.23, "bf1y": -34.13, "bn4x": -26.78, "bn4y": -37.78, "bf4x": -20.25, "bf4y": -60, "bn5a": -74.91, "bf5a": -56.85, "bn3x": -22.21, "bn3y": -67.56, "bn2x": -24.3, "bn2y": -22.17, "bf3x": -7.79, "bf3y": -4.55, "bf2x": -8.42, "bf2y": -1.4}, "jumpRise": {"tail1x": -64.44, "tail1y": -8.25, "tail2x": 39.77, "tail2y": 22.37, "tail3x": 44.79, "tail3y": 64.69, "headX": -23.4, "headY": 34.57, "fn1x": -3.7, "fn1y": -11.14, "ff1x": -2.46, "ff1y": -17.68, "ff2x": 54.95, "ff2y": 2.54, "fn2x": 35.09, "fn2y": 13.84, "fn3x": 34.04, "fn3y": 47.72, "ff3x": 41.08, "ff3y": 26.28, "fn4a": -565, "ff4a": -177.7, "spineCurve": 27.5, "headRot": -20, "catX": 40.91, "catY": -5.87, "bn1x": -38.85, "bn1y": 29.16, "bf1x": -49.6, "bf1y": 25.11, "bn4x": 108.74, "bn4y": -9.29, "bf4x": 103.17, "bf4y": -1.07, "bn5a": 4.15, "bf5a": 49.8, "bn3x": -9.17, "bn3y": -27.87, "bn2x": 4.71, "bn2y": -6.32, "bf3x": 17.71, "bf3y": -10.36, "bf2x": 12.28, "bf2y": -16.38}, "lickReady": {"fn2x": -50.86, "fn2y": 15.65, "fn1x": -4, "fn1y": 6, "fn3x": 20.88, "fn3y": 5.82, "fn4a": -358.4, "ff1x": -12, "ff1y": -7, "ff2x": 5.53, "ff2y": -6.15, "ff3x": 14.66, "ff3y": 6.18, "ff4a": -326.7, "bellyX": -22.63, "bellyY": -22.58, "bellyTilt": 43, "bellyHr": 0.05, "bf1x": -11.52, "bf1y": 2.91, "bn4x": -6.39, "bn2x": -4.69, "bn2y": -4.5, "bf2x": 41.98, "bf2y": 46.2}, "lickDown": {"fn2x": -14.21, "fn2y": 2.49, "fn4a": -82, "fn3x": 5, "fn3y": 24, "headRot": -7, "headX": -1.32, "headY": -7.65, "fn1x": 0, "fn1y": 10, "bellyX": -28.02, "bellyY": 14.03, "groundFlat": 0.17, "groundReach": -3, "shoulderX": -7.5, "shoulderY": 4}, "runStart": {"fn1x": -38.84, "fn1y": -9.95, "ff1x": -28, "ff1y": -9.42, "ff3x": 6.97, "ff3y": -12.24, "ff2x": 58.82, "ff2y": -11.95, "headX": -6.32, "headY": 13.26, "ff4a": -2, "fn4a": -252.2, "fn3x": -63.44, "fn3y": -0.99, "fn2x": 12.81, "fn2y": -15.19, "spineCurve": 7.5, "tail1x": -4.35, "tail1y": -20.4, "tail2x": 11.1, "tail2y": 35.07, "tail3x": 0.48, "tail3y": 48.56, "bn1x": 1.2, "bn1y": 5.05, "bf1x": -3.35, "bf1y": 12.7, "bn4x": -19.66, "bn4y": 0.2, "bf4x": 5.26, "bf4y": -2.15, "bn5a": -47.45, "bf5a": -159.98}, "runLand": {"ff4a": -36.8, "tail1x": -4.27, "tail1y": -17.79, "tail3x": 5.45, "tail3y": -56.05, "tail2x": 16, "tail2y": 5.04, "headX": -4.77, "headY": -29.19, "spineCurve": 14, "fn1x": -20.39, "fn1y": 1.46, "bn1x": 12.99, "bn1y": -21.13, "bf1x": 7.99, "bf1y": -26.13, "bn4x": -16.52, "bn4y": -29.08, "bf4x": 17.36, "bf4y": -6.21, "bn5a": -33.31, "bf5a": 112.64, "bn3x": -29.4, "bn3y": 2.65, "bn2x": -30.59, "bn2y": 6.64, "bf3x": -22.42, "bf3y": -26.56, "bf2x": -22.64, "bf2y": 14.31}, "runGather": {"tail1x": -9.14, "tail1y": 8.8, "fn3x": -4.39, "fn3y": 5.78, "fn2x": -16.49, "fn2y": 32.95, "ff2x": -17.85, "ff2y": 20.17, "ff1x": -15.65, "ff1y": 1.73, "fn1x": -36.59, "fn1y": -2.34, "ff3x": 15.02, "ff3y": 1.27, "ff4a": -158.7, "fn4a": -208.4, "headRot": -3, "headX": -18.95, "headY": -9.84, "bn1x": -6.62, "bn1y": 23.98, "bf1x": 8.38, "bf1y": 23.98, "bn4x": -1.85, "bf4x": 0.36, "bf4y": 15.42}, "runPush": {"tail1x": -4.62, "tail1y": -6.16, "spineCurve": -2, "fn1x": -30.59, "fn1y": -5.65, "ff4a": -42.7, "fn4a": 62.8, "fn3x": -19.08, "fn3y": -17.5, "fn2x": -4.3, "fn2y": -8.17, "headX": -4.63, "headY": -4.42, "ff1x": -14.46, "ff1y": -5.2, "ff3x": 17.99, "ff3y": -8.68, "ff2x": 5.81, "ff2y": 8.15, "bn1x": 6.53, "bn1y": 23.83, "bf1x": 6.53, "bf1y": 23.83, "bn4x": 0.77, "bn4y": 6.5, "bf4x": -17.45, "bn5a": 40.75}, "runFly": {"catX": -6.32, "catY": -17.97, "fn1x": -18.71, "fn1y": 2.88, "fn2x": 32.77, "fn2y": -23.47, "fn3x": 25.13, "fn3y": -20.93, "ff2x": 68.94, "ff2y": -8.01, "ff3x": 82.04, "ff3y": -0.71, "ff4a": -156.2, "fn4a": -86.2, "spineCurve": 15.5, "headX": -6.01, "headY": -18.82, "tail1x": -14.69, "tail1y": 13.68, "bn1x": -16.68, "bn1y": 9.05, "bf1x": -16.68, "bf1y": 9.05, "bn4x": -90.78, "bn4y": 9.37, "bf4x": -48.46, "bf4y": -8.23, "bn5a": 64.62, "bf5a": 84.71}, "runLanding": {"tail1x": 8.47, "tail1y": -16.44, "tail3x": -1.38, "tail3y": -22.28, "tail2x": 10.64, "tail2y": 3.35, "spineCurve": -13, "bn1x": 13.33, "bn1y": -16.65, "bf1x": 16.65, "bf1y": -16.63, "bn4x": 2.81, "bn4y": 12.34, "bf4x": -3.89, "bf4y": 2.32, "bn5a": -17.54, "bf5a": 47.1, "bn3x": -13.79, "bn3y": -35.32, "bn2x": -15.73, "bn2y": 5.4, "bf3x": -27.21, "bf3y": -0.84, "bf2x": -27.37, "bf2y": -1.34}, "runStop": {"ff1x": -5, "ff1y": -15, "fn1x": -16.14, "fn1y": -11.2, "headX": -0.84, "headY": 5.7, "spineCurve": 6.5}, "spineTip": {"fn2x": 15, "fn2y": -1, "fn3x": -8, "fn3y": 19, "fn4a": 284.1, "ff2x": 21, "ff2y": -4, "ff3x": 54, "ff3y": -10, "ff4a": -9.5, "headX": -4, "headY": -18.88, "spineCurve": 2.5, "tail1x": 16.5, "tail1y": -3.5, "bn1x": -12.5, "bn1y": 0.5, "bn4x": -18, "bn4y": 6, "bf4x": -45, "bf4y": -4, "bn5a": 49.41, "bf5a": -15.2, "bn3x": -1.09, "bn3y": 8.22, "bn2x": 3.02, "bn2y": -3.11, "bf3x": 37.58, "bf3y": 0.79, "bf2x": 28.18, "bf2y": -34.74}, "spineBack": {"fn1x": -4.51, "fn1y": 3.07, "ff1x": 1.39, "ff1y": -4.78, "fn2x": 3, "fn2y": -16, "fn3x": -29, "fn3y": 13, "fn4a": 201.1, "ff2x": 6, "ff2y": -5, "bf4x": -35, "bf4y": 4, "bn5a": -11.93, "bf5a": 72.15, "bn3x": -2.67, "bn3y": 8.68, "bn2x": -4.5, "bn2y": 5.76, "bf3x": 5.26, "bf3y": -10.5, "bf2x": 0.4, "bf2y": -14.74}, "spineKickA": {"tail1x": 0, "tail1y": -8, "fn1x": 0, "fn1y": 0, "ff2x": 0, "ff2y": -10, "fn2x": 12, "fn2y": 5, "fn3x": -1, "fn3y": 8, "bf4x": -1, "bf4y": -24, "bn5a": 1.91, "bf5a": -178.12, "bn3x": 11.53, "bn3y": 1.6, "bn2x": 4.43, "bn2y": -5.1, "bf3x": 53.89, "bf3y": -11.15, "bf2x": 33.73, "bf2y": -43.28}, "spineKickB": {"fn1x": 0, "fn1y": 0, "fn2x": -4, "fn2y": -2, "fn3x": -14, "fn3y": 26, "fn4a": -65.3, "ff2x": 15, "ff2y": 5, "bn1x": 10, "bn4x": 32, "bn4y": -97, "bf4x": 9, "bf4y": -13, "bn5a": 96.34, "bf5a": 68.6, "bn3x": -20.59, "bn3y": 13.78, "bn2x": -21.15, "bn2y": 6.1, "bf3x": 3.81, "bf2x": -9.94, "bf2y": -11.28}, "spineUp": {"headX": -41.5, "headY": -42.18, "hipSize": -0.28, "headRot": -10, "fn2x": 2, "fn2y": -31, "ff2x": 8, "ff2y": -17, "ff3x": 15, "ff3y": 0, "tail1x": 60, "tail1y": 12, "spineCurve": 1, "bn1x": 47.8, "bn1y": -37.17, "bf1x": 14.25, "bf1y": -8.19, "bn4x": 25, "bn4y": -37, "bf4x": -20, "bf4y": -90.9, "bn5a": -20.14, "bf5a": -117.6, "bn3x": -8.62, "bn3y": 0.16, "bn2x": -7.83, "bn2y": 1.65, "bf3x": 19.96, "bf3y": -20.27, "bf2x": -3.2, "bf2y": -24.15}, "spineLean": {"headRot": 20, "headX": -42.5, "headY": -22.95, "tail1x": 10, "tail1y": 0, "thighW": 0.09, "hipSize": -0.4, "fn1x": -15.02, "fn1y": 3.58, "fn3x": -19, "fn3y": -17, "fn4a": 147.2, "ff3x": 28, "ff3y": 12, "ff2x": 31, "ff2y": -16, "fn2x": -3.55, "fn2y": -8.86, "spineCurve": -2.5, "bn1x": 9.75, "bn1y": -14.07, "bf1x": 11.16, "bf1y": 8.91, "bf4x": 35, "bn5a": -147.67, "bf5a": -45.19, "bn2x": 14.71, "bn2y": 16.34, "bn3x": 5.04, "bn3y": -10.22}, "spineCrouch": {"headX": -10.33, "headY": 19.76, "spineCurve": 18.5}, "lickUp": {"fn4a": 29.9, "fn3x": 0, "fn3y": 5, "fn2x": -15, "fn2y": -5}, "first:sit": {"tail1x": 1.08, "tail1y": 17.22, "bn1x": -6.11, "bn1y": 26.48, "bf1x": -25.1, "bf1y": 21.42, "bn4x": -0.81, "bf4x": 2.34, "bn5a": -21.22, "bf5a": -10.54}, "turnMid": {"bn1x": 9.84, "bn1y": 3.86, "spTx": 5.34, "spTy": 1.83, "bf1x": 13.14, "bf1y": -2.06, "bn2x": -3.75, "bn2y": -4.01}},
+  states:{"sitMid": {"ff1x": -10.46, "ff1y": -10.46, "fn1x": 11.5, "fn1y": -12.96, "ff2x": -44.658, "ff2y": -30.49, "ff3x": -16.351, "ff3y": -59.106, "ff4x": -15.72, "ff4y": 1.18, "fn3x": -23.625, "fn3y": -42.842, "fn4x": -10.03, "fn4y": 1.18, "fn2x": -33.809, "fn2y": -30.408, "headX": -26.979, "headY": -14.841, "tail1x": 2.67, "tail1y": -15.34, "catX": 18.227, "catY": 0.108, "ribW": -0.1762, "ribH": 0.1495, "neckW": -0.0213, "toeR": 0.1068, "legThick": 0.0373, "pawW": -0.1015, "pawH": -0.1549, "eyeSize": -0.0534, "eyeGap": -0.267, "eyeX": 1.0683, "eyeY": 0.267, "shoulderSpread": -0.5181, "shoulderX": 1.6025, "shoulderY": 3.2051, "hipSpread": -0.5822, "hipX": -2.6709, "hipY": -1.8696, "hipSize": 0.1015, "fPawX": 4.2734, "fPawY": 10.6837, "fMidX": 6.6773, "fMidY": -14.423, "spineCurve": -6.6773, "thighW": 0.5288, "foldR": -0.2297, "bellyShade": 16.8269, "bellyTilt": 7.4786, "bellyHf": -0.2403, "bellyHr": -0.0748, "muzzleSize": -0.032, "groundFlat": 0.267, "headRot": -2, "bellyX": 7.03, "bellyY": 9.07, "ff4a": 176.57, "fn4a": 18.685, "bn1x": 3.765, "bn1y": 39.236, "bf1x": 10.823, "bf1y": 38.283, "bn4x": -1.534, "bn4y": 3.956, "bf4x": 17.387, "bf4y": -0.637, "bn3x": 5.779, "bn3y": -44.128, "bn2x": 20.175, "bn2y": 6.947, "bf3x": -29.343, "bf3y": -6.895, "bf2x": 28.591, "bf2y": 17.114, "spTx": -39.67, "spTy": -19.718, "withers": -2.973, "withersX": -29.743, "spMx": -0.585, "spMy": -3.898, "bf5a": -5.26, "bn5a": -29.507, "bf0x": -48.698, "bf0y": -44.766, "bn0x": -47.361, "bn0y": -44.175, "bn6x": 19.359, "rf2": -0.12, "bf6x": -22.143, "bf6y": 7.345, "bn6y": 7.345, "fn6x": -10.683, "fn6y": 8.1, "ff6x": -10.685, "ff6y": 3.1, "spWbx": -6.14, "spWby": 2.11, "spMwx": 4.17, "spMwy": 0.83, "spTbx": 1.28, "spTby": -9.31, "spEx": -10.92, "spEy": 68, "spEtx": -29.96, "spEty": 23.21, "spTtx": 8.35, "spTty": 41.98, "tail2x": 6.16, "tail2y": -6.81, "tail3x": 3.9, "tail3y": -12.75}, "lieMid": {"fn4x": 1.44, "fn4y": 25.77, "fn3x": 4.24, "fn3y": 19.59, "ff3x": 1.81, "ff3y": 11.17, "ff4x": -3.55, "ff4y": 16.13, "fn2x": -1.32, "fn2y": 17.03, "ff2x": -13.91, "ff2y": 22.88, "ff1x": -18.33, "ff1y": 6.18, "catX": 16.99, "catY": 1, "bn4x": 6.88, "bn4y": 6.02, "bf4x": 8.9, "bf4y": 7.17, "bn5a": -166.75, "bn2x": -32.56, "bn2y": 11.97, "bf2x": 28.52, "bf2y": 44.89}, "reach": {"ff2x": -11.02, "ff2y": 6.97, "fn2x": -9.84, "fn2y": 11.01, "ff1x": -1.96, "ff1y": 6.42, "fn1x": -7.08, "fn1y": 13.08, "headX": 3.21, "headY": -7.35, "bn1x": -2.99, "bn1y": -8.5, "bf1x": -0.49, "bf1y": -8.5}, "faceMid": {"fn1x": -5.21, "fn1y": -18.11, "ff1x": -0.17, "ff1y": 13.49, "fn2x": -3.42, "fn2y": -17.1, "fn4x": -2.94, "fn4y": 2.36, "fn3x": -11.7, "fn3y": 1.18, "ff4x": -3.63, "ff4y": 14.09, "ff3x": -2.11, "ff3y": 14.09, "ff2x": -2.85, "ff2y": 5.91, "bn1x": -0.24, "bn1y": -1.18, "bn4x": -4.59, "bf5a": -100.46, "bf2x": -3.85, "bf2y": 32.77}, "jumpReady": {"fn1x": -15, "fn1y": -10, "headX": -32.38, "headY": 9.77, "spineCurve": -5.5, "bn1y": 5, "bf1y": 5}, "jumpPush": {"ff1x": 52.74, "ff1y": 35.23, "fn1x": 15.13, "fn1y": 54.16, "ff2x": 78.73, "ff2y": 49.6, "fn2x": 56.58, "fn2y": 47.75, "fn3x": 48.16, "fn3y": 58.18, "ff3x": 56.64, "ff3y": 49.38, "fn4x": 10.46, "fn4y": 73.86, "ff4x": 42.05, "ff4y": 59.08, "headX": 13.2, "headY": -18.02, "headRot": -3, "spineCurve": 5, "t1x": -7.66, "t1y": -3.23, "ff4a": -153, "fn4a": -180.3, "catX": 17.72, "catY": -2.3, "tail1x": -19.59, "tail1y": 22.95, "bn1x": -16.98, "bn1y": 57.29, "bf1x": -16.96, "bf1y": 52.28, "bn4x": -12.34, "bn4y": -16.13, "bf4y": -31.13, "bn5a": -108.71, "bf5a": -97.11, "bf3x": 14.51, "bf3y": -20.18, "bf2x": 13.26, "bf2y": -2}, "jumpFly": {"fn1x": 2.92, "fn1y": -89.72, "ff1x": -9.4, "ff1y": -71.58, "ff2x": -27.47, "ff2y": 17.05, "fn2x": -10.18, "fn2y": 10.24, "fn3x": -84.89, "fn3y": 15.58, "fn4x": -64.34, "fn4y": 46.38, "ff3x": -95.66, "ff3y": 31.98, "ff4x": -40.9, "ff4y": 39.48, "headX": -42.47, "headY": -5.52, "t1x": 8.11, "t1y": -42.52, "t2x": 0.92, "t2y": -36.49, "t4x": -0.18, "t4y": 23.74, "t5x": 2.32, "t5y": 57.08, "t3x": 0.53, "t3y": -10.55, "tail1x": 6.37, "tail1y": -163.49, "tail2x": 15.93, "tail2y": 1.44, "tail3x": 29.27, "tail3y": 0.83, "ff4a": 40.8, "fn4a": -9.4, "headRot": 6, "spineCurve": 28, "bn1x": 9.52, "bn1y": -111.01, "bf1x": 24.52, "bf1y": -121.01, "bn4x": -3.06, "bn4y": -30.58, "bf4x": 0.98, "bf4y": -70.18, "bn5a": 74.53, "bf5a": -79.77, "bn3x": -19.2, "bn3y": -36.92, "bn2x": -5.22, "bn2y": -6.45, "bf3x": -6.73, "bf3y": -13.93, "bf2x": -6.64, "bf2y": -5.92}, "jumpReach": {"t1x": -1.77, "t1y": -6.75, "t2x": -34.8, "t2y": 30.12, "t3x": -50.78, "t3y": 54.86, "t4x": -82.04, "t4y": 85.79, "t5x": -134.25, "t5y": 101.48, "ff1x": 5.42, "ff1y": -18.72, "fn1x": -31.7, "fn1y": -45.62, "fn2x": 27.85, "fn2y": 19.3, "ff2x": 27.24, "ff2y": 20.27, "headX": -59.2, "headY": -16.86, "headRot": -27, "tail1x": -93.53, "tail1y": 6.38, "tail2x": 17.31, "tail2y": -15.92, "tail3x": 55.2, "tail3y": -49.23, "spineCurve": -20.5, "bn1x": -69.36, "bn1y": 35.46, "bf1x": -64.4, "bf1y": 35.49, "bn4x": -15.59, "bn4y": 27.02, "bf4x": 16.15, "bf4y": 31.63, "bn5a": -123.28, "bf5a": -56.74}, "jumpAbsorb": {"headX": -51.8, "headY": -25.6, "ff2x": 17.95, "ff2y": 19.24, "fn2x": 8.56, "fn2y": 23.04, "fn1x": -14.12, "fn1y": 0.47, "spineCurve": 17.5, "tail1x": -4, "tail1y": -79.5, "tail2x": 32.56, "tail2y": -92.04, "tail3x": 10.08, "tail3y": -80.27, "bn1x": 16.23, "bn1y": -34.13, "bf1x": 26.23, "bf1y": -34.13, "bn4x": -26.78, "bn4y": -37.78, "bf4x": -20.25, "bf4y": -60, "bn5a": -74.91, "bf5a": -56.85, "bn3x": -22.21, "bn3y": -67.56, "bn2x": -24.3, "bn2y": -22.17, "bf3x": -7.79, "bf3y": -4.55, "bf2x": -8.42, "bf2y": -1.4}, "jumpRise": {"tail1x": -64.44, "tail1y": -8.25, "tail2x": 39.77, "tail2y": 22.37, "tail3x": 44.79, "tail3y": 64.69, "headX": -23.4, "headY": 34.57, "fn1x": -3.7, "fn1y": -11.14, "ff1x": -2.46, "ff1y": -17.68, "ff2x": 54.95, "ff2y": 2.54, "fn2x": 35.09, "fn2y": 13.84, "fn3x": 34.04, "fn3y": 47.72, "ff3x": 41.08, "ff3y": 26.28, "fn4a": -565, "ff4a": -177.7, "spineCurve": 27.5, "headRot": -20, "catX": 40.91, "catY": -5.87, "bn1x": -38.85, "bn1y": 29.16, "bf1x": -49.6, "bf1y": 25.11, "bn4x": 108.74, "bn4y": -9.29, "bf4x": 103.17, "bf4y": -1.07, "bn5a": 4.15, "bf5a": 49.8, "bn3x": -9.17, "bn3y": -27.87, "bn2x": 4.71, "bn2y": -6.32, "bf3x": 17.71, "bf3y": -10.36, "bf2x": 12.28, "bf2y": -16.38}, "lickReady": {"fn2x": -50.86, "fn2y": 15.65, "fn1x": -4, "fn1y": 6, "fn3x": 20.88, "fn3y": 5.82, "fn4a": -358.4, "ff1x": -12, "ff1y": -7, "ff2x": 5.53, "ff2y": -6.15, "ff3x": 14.66, "ff3y": 6.18, "ff4a": -326.7, "bellyX": -22.63, "bellyY": -22.58, "bellyTilt": 43, "bellyHr": 0.05, "bf1x": -11.52, "bf1y": 2.91, "bn4x": -6.39, "bn2x": -4.69, "bn2y": -4.5, "bf2x": 41.98, "bf2y": 46.2}, "lickDown": {"fn2x": -14.21, "fn2y": 2.49, "fn4a": -82, "fn3x": 5, "fn3y": 24, "headRot": -7, "headX": -1.32, "headY": -7.65, "fn1x": 0, "fn1y": 10, "bellyX": -28.02, "bellyY": 14.03, "groundFlat": 0.17, "groundReach": -3, "shoulderX": -7.5, "shoulderY": 4}, "runStart": {"fn1x": -38.84, "fn1y": -9.95, "ff1x": -28, "ff1y": -9.42, "ff3x": 6.97, "ff3y": -12.24, "ff2x": 58.82, "ff2y": -11.95, "headX": -6.32, "headY": 13.26, "ff4a": -2, "fn4a": -252.2, "fn3x": -63.44, "fn3y": -0.99, "fn2x": 12.81, "fn2y": -15.19, "spineCurve": 7.5, "tail1x": -4.35, "tail1y": -20.4, "tail2x": 11.1, "tail2y": 35.07, "tail3x": 0.48, "tail3y": 48.56, "bn1x": 1.2, "bn1y": 5.05, "bf1x": -3.35, "bf1y": 12.7, "bn4x": -19.66, "bn4y": 0.2, "bf4x": 5.26, "bf4y": -2.15, "bn5a": -47.45, "bf5a": -159.98}, "runLand": {"ff4a": -36.8, "tail1x": -4.27, "tail1y": -17.79, "tail3x": 5.45, "tail3y": -56.05, "tail2x": 16, "tail2y": 5.04, "headX": -4.77, "headY": -29.19, "spineCurve": 14, "fn1x": -20.39, "fn1y": 1.46, "bn1x": 12.99, "bn1y": -21.13, "bf1x": 7.99, "bf1y": -26.13, "bn4x": -16.52, "bn4y": -29.08, "bf4x": 17.36, "bf4y": -6.21, "bn5a": -33.31, "bf5a": 112.64, "bn3x": -29.4, "bn3y": 2.65, "bn2x": -30.59, "bn2y": 6.64, "bf3x": -22.42, "bf3y": -26.56, "bf2x": -22.64, "bf2y": 14.31}, "runGather": {"tail1x": -9.14, "tail1y": 8.8, "fn3x": -4.39, "fn3y": 5.78, "fn2x": -16.49, "fn2y": 32.95, "ff2x": -17.85, "ff2y": 20.17, "ff1x": -15.65, "ff1y": 1.73, "fn1x": -36.59, "fn1y": -2.34, "ff3x": 15.02, "ff3y": 1.27, "ff4a": -158.7, "fn4a": -208.4, "headRot": -3, "headX": -18.95, "headY": -9.84, "bn1x": -6.62, "bn1y": 23.98, "bf1x": 8.38, "bf1y": 23.98, "bn4x": -1.85, "bf4x": 0.36, "bf4y": 15.42}, "runPush": {"tail1x": -4.62, "tail1y": -6.16, "spineCurve": -2, "fn1x": -30.59, "fn1y": -5.65, "ff4a": -42.7, "fn4a": 62.8, "fn3x": -19.08, "fn3y": -17.5, "fn2x": -4.3, "fn2y": -8.17, "headX": -4.63, "headY": -4.42, "ff1x": -14.46, "ff1y": -5.2, "ff3x": 17.99, "ff3y": -8.68, "ff2x": 5.81, "ff2y": 8.15, "bn1x": 6.53, "bn1y": 23.83, "bf1x": 6.53, "bf1y": 23.83, "bn4x": 0.77, "bn4y": 6.5, "bf4x": -17.45, "bn5a": 40.75}, "runFly": {"catX": -6.32, "catY": -17.97, "fn1x": -18.71, "fn1y": 2.88, "fn2x": 32.77, "fn2y": -23.47, "fn3x": 25.13, "fn3y": -20.93, "ff2x": 68.94, "ff2y": -8.01, "ff3x": 82.04, "ff3y": -0.71, "ff4a": -156.2, "fn4a": -86.2, "spineCurve": 15.5, "headX": -6.01, "headY": -18.82, "tail1x": -14.69, "tail1y": 13.68, "bn1x": -16.68, "bn1y": 9.05, "bf1x": -16.68, "bf1y": 9.05, "bn4x": -90.78, "bn4y": 9.37, "bf4x": -48.46, "bf4y": -8.23, "bn5a": 64.62, "bf5a": 84.71}, "runLanding": {"tail1x": 8.47, "tail1y": -16.44, "tail3x": -1.38, "tail3y": -22.28, "tail2x": 10.64, "tail2y": 3.35, "spineCurve": -13, "bn1x": 13.33, "bn1y": -16.65, "bf1x": 16.65, "bf1y": -16.63, "bn4x": 2.81, "bn4y": 12.34, "bf4x": -3.89, "bf4y": 2.32, "bn5a": -17.54, "bf5a": 47.1, "bn3x": -13.79, "bn3y": -35.32, "bn2x": -15.73, "bn2y": 5.4, "bf3x": -27.21, "bf3y": -0.84, "bf2x": -27.37, "bf2y": -1.34}, "runStop": {"ff1x": -5, "ff1y": -15, "fn1x": -16.14, "fn1y": -11.2, "headX": -0.84, "headY": 5.7, "spineCurve": 6.5}, "spineTip": {"fn2x": 15, "fn2y": -1, "fn3x": -8, "fn3y": 19, "fn4a": 284.1, "ff2x": 21, "ff2y": -4, "ff3x": 54, "ff3y": -10, "ff4a": -9.5, "headX": -4, "headY": -18.88, "spineCurve": 2.5, "tail1x": 16.5, "tail1y": -3.5, "bn1x": -12.5, "bn1y": 0.5, "bn4x": -18, "bn4y": 6, "bf4x": -45, "bf4y": -4, "bn5a": 49.41, "bf5a": -15.2, "bn3x": -1.09, "bn3y": 8.22, "bn2x": 3.02, "bn2y": -3.11, "bf3x": 37.58, "bf3y": 0.79, "bf2x": 28.18, "bf2y": -34.74}, "spineBack": {"fn1x": -4.51, "fn1y": 3.07, "ff1x": 1.39, "ff1y": -4.78, "fn2x": 3, "fn2y": -16, "fn3x": -29, "fn3y": 13, "fn4a": 201.1, "ff2x": 6, "ff2y": -5, "bf4x": -35, "bf4y": 4, "bn5a": -11.93, "bf5a": 72.15, "bn3x": -2.67, "bn3y": 8.68, "bn2x": -4.5, "bn2y": 5.76, "bf3x": 5.26, "bf3y": -10.5, "bf2x": 0.4, "bf2y": -14.74}, "spineKickA": {"tail1x": 0, "tail1y": -8, "fn1x": 0, "fn1y": 0, "ff2x": 0, "ff2y": -10, "fn2x": 12, "fn2y": 5, "fn3x": -1, "fn3y": 8, "bf4x": -1, "bf4y": -24, "bn5a": 1.91, "bf5a": -178.12, "bn3x": 11.53, "bn3y": 1.6, "bn2x": 4.43, "bn2y": -5.1, "bf3x": 53.89, "bf3y": -11.15, "bf2x": 33.73, "bf2y": -43.28}, "spineKickB": {"fn1x": 0, "fn1y": 0, "fn2x": -4, "fn2y": -2, "fn3x": -14, "fn3y": 26, "fn4a": -65.3, "ff2x": 15, "ff2y": 5, "bn1x": 10, "bn4x": 32, "bn4y": -97, "bf4x": 9, "bf4y": -13, "bn5a": 96.34, "bf5a": 68.6, "bn3x": -20.59, "bn3y": 13.78, "bn2x": -21.15, "bn2y": 6.1, "bf3x": 3.81, "bf2x": -9.94, "bf2y": -11.28}, "spineUp": {"headX": -41.5, "headY": -42.18, "hipSize": -0.28, "headRot": -10, "fn2x": 2, "fn2y": -31, "ff2x": 8, "ff2y": -17, "ff3x": 15, "ff3y": 0, "tail1x": 60, "tail1y": 12, "spineCurve": 1, "bn1x": 47.8, "bn1y": -37.17, "bf1x": 14.25, "bf1y": -8.19, "bn4x": 25, "bn4y": -37, "bf4x": -20, "bf4y": -90.9, "bn5a": -20.14, "bf5a": -117.6, "bn3x": -8.62, "bn3y": 0.16, "bn2x": -7.83, "bn2y": 1.65, "bf3x": 19.96, "bf3y": -20.27, "bf2x": -3.2, "bf2y": -24.15}, "spineLean": {"headRot": 20, "headX": -42.5, "headY": -22.95, "tail1x": 10, "tail1y": 0, "thighW": 0.09, "hipSize": -0.4, "fn1x": -15.02, "fn1y": 3.58, "fn3x": -19, "fn3y": -17, "fn4a": 147.2, "ff3x": 28, "ff3y": 12, "ff2x": 31, "ff2y": -16, "fn2x": -3.55, "fn2y": -8.86, "spineCurve": -2.5, "bn1x": 9.75, "bn1y": -14.07, "bf1x": 11.16, "bf1y": 8.91, "bf4x": 35, "bn5a": -147.67, "bf5a": -45.19, "bn2x": 14.71, "bn2y": 16.34, "bn3x": 5.04, "bn3y": -10.22}, "spineCrouch": {"headX": -10.33, "headY": 19.76, "spineCurve": 18.5}, "lickUp": {"fn4a": 29.9, "fn3x": 0, "fn3y": 5, "fn2x": -15, "fn2y": -5}, "first:sit": {"tail1x": 1.08, "tail1y": 17.22, "bn1x": -6.11, "bn1y": 26.48, "bf1x": -25.1, "bf1y": 21.42, "bn4x": -0.81, "bf4x": 2.34, "bn5a": -21.22, "bf5a": -18.99, "bn0x": -24.244, "bn0y": -8.86, "bn2x": 26.617, "bn2y": 9.041, "bn3x": -11.068, "bn3y": -1.12, "bf2x": 37.715, "bf2y": 6.755, "bf3x": -31.794, "bf3y": -5.871, "spMx": 6.384, "spMy": -15.213, "withers": 21.243, "withersX": -16.6, "ff6x": -18.667, "ff6y": -27.108, "fn6x": -0.994, "fn6y": -32.284, "spWbx": -3.14, "spWby": -7.5, "spTbx": -10.45, "spTby": -16.27, "spTx": -10.57, "spTy": 6.441, "bf0x": -13.968, "bf0y": -2.599, "ff2x": -21.376, "ff2y": -13.684, "fn2x": -17.86, "fn2y": -17.196, "fn3x": -10.919, "fn3y": -34.976, "fn4a": -19.215, "ff3x": -6.52, "ff3y": -35.05, "ff4a": -27.15, "spEx": -7.41, "spEy": 5.97, "spEtx": 8.11, "spEty": -0.52, "spTtx": 8.3, "spTty": 10.67, "tail2x": -24.06, "tail2y": 12.86, "tail3x": -19.32, "tail3y": 9.05, "bf6x": -34, "bf6y": -15.5}, "turnMid": {"bn1x": 9.84, "bn1y": 3.86, "spTx": 5.34, "spTy": 1.83, "bf1x": 13.14, "bf1y": -2.06, "bn2x": -3.75, "bn2y": -4.01}},
   jumpKeys:{"push": 0.07, "rise": 0.29, "fly": 0.62, "reach": 0.94},
   tongue:{"cursor": {"up": {"pts": [[-7.5, -1.5, 0.45], [0, -1, 0], [7.5, -1.5, 0.45], [6.5, 7, 0], [5.5, 12, 1], [0, 14.5, 1], [-5.5, 12, 1], [-6.5, 7, 0]], "over": 0}, "out": {"pts": [[-7, -8, 1], [0, -4, 0], [7, -8, 1], [6, 1, 1], [5, 6.5, 1], [0, 11, 1], [-5, 6.5, 1], [-6, 1, 1]], "over": 0}, "back": {"pts": [[-7, 0.5, 1], [0, -0.5, 1], [7, 0.5, 1], [7, 3.5, 0], [6.5, 7.5, 1], [0, 1, 1], [-6.5, 7.5, 1], [-7, 3.5, 0]], "over": 0}, "in": {"pts": [[-8.5, -2.5, 1], [0, -9, 0], [8.5, -2.5, 1], [8.5, 0, 0], [6, 3, 1], [0, 6, 1], [-6, 3, 1], [-8.5, 0, 0]], "over": 0}}, "paw": {"in": {"pts": [[-3, -1, 1], [0, -1, 0], [3, -1, 1], [3, 0, 0], [3.5, 2.5, 1], [0, 3, 0], [-3.5, 2.5, 1], [-3, 0, 0]], "over": 0}, "out": {"pts": [[-4, -4, 1], [0, -4, 0], [4, -4, 1], [4.5, 2, 0], [5.5, 5, 1], [0, 5, 1], [-5.5, 5, 1], [-4.5, 2, 0]], "over": 0}, "on": {"pts": [[-5, -4, 1], [0, -4, 0], [5, -4, 1], [5.5, 3, 0], [6, 6, 1], [0, 5.5, 1], [-6, 6, 1], [-5.5, 3, 0]], "over": 0}, "off": {"pts": [[-3.5, -4, 1], [0, -4, 0], [3.5, -4, 1], [3.5, 1, 0], [3, 5, 1], [0, 6, 1], [-3, 5, 1], [-3.5, 1, 0]], "over": 0}}},
   legs5:1, haloBlur:{"round": [[1.45, 1.2, 2.45, 1.05]]},
@@ -2432,7 +2453,7 @@ function migrateShape(g){
 // tuned shape for each position (built in; "Reset this position" goes back to it)
 const SHAPE_PRESET = {
   stand: { headSize:1.24, headWidth:1, headX:-67.27, headY:-8.45, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.55, toeR:0.8, legThick:2, legLength:1.1, tailThick:1.25, tailLen:0.88, pawW:1.2, pawFront:1.05, bodyW:1.25, bodyH:1.28, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.82, hipX:6, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:5.5, fMidY:-9.5, bMidX:0, bMidY:0, spineCurve:-3, withers:22.5, withersX:-12, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.7, rf3:0.612, rf4:0.844, rb2:0.54, rb3:0.58, rb4:0.58, rb5:0.8, bellyX:-6.18, bellyY:2.74, bellyShade:51.5, bellyTilt:-1, bellyHf:1.56, bellyHr:1.02, spMx:0.06, spMy:2.42, spTx:-23.54, spTy:-3.58, spEx:-71.72, spEy:57.14, spWnx:-0.33, spWny:-2.8, spWbx:0.82, spWby:5.26, spMwx:0, spMwy:0, spMtx:0, spMty:0, spTbx:6.47, spTby:3.23, spTtx:-2.54, spTty:38.46, spEtx:2.07, spEty:33.58, spHnx:-2.83, spHny:-3.48, fn0x:0, fn0y:0, fn1x:-88.67, fn1y:41.75, fn2x:-80.04, fn2y:5.96, fn3x:-84.35, fn3y:19.43, ff0x:0, ff0y:0, ff1x:-50.87, ff1y:36.75, ff2x:-36.44, ff2y:6.72, ff3x:-36.54, ff3y:23.04, ff4x:-4.73, ff4y:1.18, bn1x:-37.52, bn1y:36.32, bn2x:-26.02, bn2y:1.87, bn3x:7.86, bn3y:-26.72, bn4x:-16.02, bn4y:4.96, bf1x:-34.78, bf1y:36.29, bf2x:-33.82, bf2y:11.35, bf3x:11.01, bf3y:-29.56, bf4x:-11.82, bf4y:17.18, fn6x:0, fn6y:0, ff6x:0, ff6y:0, bn0x:0, bn0y:0, bf0x:0, bf0y:0, bn6x:0, bn6y:0, bf6x:0, bf6y:0, fn4a:46.8, ff4a:-311.2, bn5a:50, bf5a:55, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp5p0w:7.123, stp5p1w:2.341, stp5p2w:2.701, stp5p3w:0.729, stp5p4w:-0.567, stp5p5w:-0.426, stp5p6w:0, stp6p0w:7.123, stp6p1w:2.341, stp6p2w:2.701, stp6p3w:0.729, stp6p4w:-0.567, stp6p5w:-0.426, stp6p6w:0, stp0p0y:25.645, stp0p0x:38, stp0p1y:56, stp0p1x:46.8, stp0p2y:57.5, stp0p2x:12.338, stp0p3y:12.083, stp0p3x:-53.7, stp0p4y:0.233, stp0p4x:-43.5, stp0p5y:-16.417, stp0p5x:1.7, stp0p6y:53.114, stp0p6x:-19.181, stp0p7y:-1.886, stp0p7x:19.331, stp2p0y:33.5, stp2p0x:11.5, stp2p1y:31, stp2p1x:18, stp2p2y:51.5, stp2p2x:12, stp2p3y:42, stp2p3x:-6, stp2p4y:42, stp2p4x:-15.5, stp2p5y:22.5, stp2p5x:-6, stp3p0y:-5, stp3p0x:-10, stp3p1y:-15, stp3p1x:6, stp3p2y:-7, stp3p2x:12, stp3p3y:9, stp3p3x:11, stp3p4y:7, stp3p4x:11, stp3p5y:1, stp3p5x:0, stp4p0y:-12, stp4p0x:-14.5, stp4p1y:-21, stp4p1x:-7, stp4p2y:-8, stp4p2x:7.5, stp4p3y:-5, stp4p3x:-6, stp4p4y:3, stp4p4x:-17.5, stp4p5y:5, stp4p5x:-16, stp5p0y:13.5, stp5p0x:10, stp5p1y:8, stp5p1x:5.5, stp5p2y:1.5, stp5p2x:8, stp5p3y:-1.5, stp5p3x:3, stp5p4y:1.5, stp5p4x:4, stp5p5y:-7.5, stp5p5x:-2.5, stp5p6y:-17.5, stp5p6x:-8.5, stp6p0y:13.5, stp6p0x:-10, stp6p1y:8, stp6p1x:-5.5, stp6p2y:1.5, stp6p2x:-8, stp6p3y:-1.5, stp6p3x:-3, stp6p4y:1.5, stp6p4x:-4, stp6p5y:-7.5, stp6p5x:2.5, stp6p6y:-17.5, stp6p6x:8.5, stp0y:-18, stp0x:-0.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.02, hs0p0x:0.5, hs0p0y:-42.98, hs0p0ix:-20.5, hs0p0iy:0.5, hs0p0ox:20.5, hs0p0oy:-0.5, hs0p1x:31.74, hs0p1y:-29.11, hs0p1ix:-5.455, hs0p1iy:-5.225, hs0p1ox:5.455, hs0p1oy:5.225, hs0p2x:47.36, hs0p2y:-5.86, hs0p2ix:-3.473, hs0p2iy:-8.067, hs0p2ox:3.473, hs0p2oy:8.067, hs0p3x:31.38, hs0p3y:33.9, hs0p3ix:16.329, hs0p3iy:-8.278, hs0p3ox:-16.329, hs0p3oy:8.278, hs0p4x:0.313, hs0p4y:43.405, hs0p4ix:8.317, hs0p4iy:0.114, hs0p4ox:-8.317, hs0p4oy:-0.114, hs0p5x:-31.38, hs0p5y:33.9, hs0p5ix:16.329, hs0p5iy:8.278, hs0p5ox:-16.329, hs0p5oy:-8.278, hs0p6x:-47.36, hs0p6y:-5.86, hs0p6ix:-3.473, hs0p6iy:8.067, hs0p6ox:3.473, hs0p6oy:-8.067, hs0p7x:-31.74, hs0p7y:-29.11, hs0p7ix:-5.455, hs0p7iy:5.225, hs0p7ox:5.455, hs0p7oy:-5.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:14.32, hs1p3y:41.46, hs1p3ix:8.8, hs1p3iy:-10.18, hs1p3ox:-8.8, hs1p3oy:10.18, hs1p4x:-14.82, hs1p4y:40.96, hs1p4ix:8.3, hs1p4iy:9.18, hs1p4ox:-8.3, hs1p4oy:-9.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0, groundReach:0, hipSquare:0.12, shoulderSquare:0, catX:0.43, catY:0.68, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:-18.7, tail0y:-6.17, tail1x:-6.5, tail1y:7.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
-  sit: { headSize:1.24, headWidth:1, headX:-143.95, headY:2.23, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.55, toeR:0.8, legThick:2, legLength:1.1, tailThick:1.25, tailLen:0.88, pawW:1.2, pawFront:1.05, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.9, shoulderX:6, shoulderY:2.5, hipSpread:2, hipX:9, hipY:-2.5, hipSize:0.4, fPawX:-6, fPawY:-13, bPawX:0, bPawY:-20, fMidX:13, fMidY:-6.5, bMidX:-11, bMidY:-12.5, spineCurve:32, withers:16, withersX:27.5, neckCurve:9.5, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.7, rf3:0.612, rf4:0.844, rb2:0.54, rb3:0.58, rb4:0.58, rb5:0.8, bellyX:-17.71, bellyY:-4.03, bellyShade:51.5, bellyTilt:-7, bellyHf:0.82, bellyHr:0.55, spMx:2.17, spMy:-0.2, spTx:-20.57, spTy:-4.96, spEx:-79.61, spEy:0.49, spWnx:7.65, spWny:9.3, spWbx:7.16, spWby:1.81, spMwx:0, spMwy:0, spMtx:0, spMty:0, spTbx:0, spTby:0, spTtx:-39.46, spTty:11.11, spEtx:3.74, spEty:-8.57, spHnx:2.44, spHny:4.85, fn0x:0, fn0y:0, fn1x:-158.75, fn1y:-13.83, fn2x:-164.76, fn2y:-11.78, fn3x:-158.87, fn3y:0.87, ff0x:0, ff0y:0, ff1x:-142.55, ff1y:-13.83, ff2x:-153.9, ff2y:-11.07, ff3x:-140.48, ff3y:2.68, ff4x:-4.73, ff4y:1.18, bn1x:-161.62, bn1y:22.17, bn2x:21.67, bn2y:-35.49, bn3x:20.01, bn3y:72.49, bn4x:-172.22, bn4y:-0.77, bf1x:-175.77, bf1y:25.24, bf2x:15.12, bf2y:-34.26, bf3x:20.46, bf3y:0.16, bf4x:-188.65, bf4y:-3.76, fn6x:0, fn6y:0, ff6x:0, ff6y:0, bn0x:0, bn0y:0, bf0x:0, bf0y:0, bn6x:0, bn6y:0, bf6x:0, bf6y:0, fn4a:4, ff4a:-5.6, bn5a:60, bf5a:45, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp5p0w:7.123, stp5p1w:2.341, stp5p2w:2.701, stp5p3w:0.729, stp5p4w:-0.567, stp5p5w:-0.426, stp5p6w:0, stp6p0w:7.123, stp6p1w:2.341, stp6p2w:2.701, stp6p3w:0.729, stp6p4w:-0.567, stp6p5w:-0.426, stp6p6w:0, stp0p0y:25.645, stp0p0x:38, stp0p1y:56, stp0p1x:46.8, stp0p2y:57.5, stp0p2x:12.338, stp0p3y:12.083, stp0p3x:-53.7, stp0p4y:0.233, stp0p4x:-43.5, stp0p5y:-16.417, stp0p5x:1.7, stp0p6y:53.114, stp0p6x:-19.181, stp0p7y:-1.886, stp0p7x:19.331, stp2p0y:33.5, stp2p0x:11.5, stp2p1y:31, stp2p1x:18, stp2p2y:51.5, stp2p2x:12, stp2p3y:42, stp2p3x:-6, stp2p4y:42, stp2p4x:-15.5, stp2p5y:22.5, stp2p5x:-6, stp3p0y:-5, stp3p0x:-10, stp3p1y:-15, stp3p1x:6, stp3p2y:-7, stp3p2x:12, stp3p3y:9, stp3p3x:11, stp3p4y:7, stp3p4x:11, stp3p5y:1, stp3p5x:0, stp4p0y:-12, stp4p0x:-14.5, stp4p1y:-21, stp4p1x:-7, stp4p2y:-8, stp4p2x:7.5, stp4p3y:-5, stp4p3x:-6, stp4p4y:3, stp4p4x:-17.5, stp4p5y:5, stp4p5x:-16, stp5p0y:13.5, stp5p0x:10, stp5p1y:8, stp5p1x:5.5, stp5p2y:1.5, stp5p2x:8, stp5p3y:-1.5, stp5p3x:3, stp5p4y:1.5, stp5p4x:4, stp5p5y:-7.5, stp5p5x:-2.5, stp5p6y:-17.5, stp5p6x:-8.5, stp6p0y:13.5, stp6p0x:-10, stp6p1y:8, stp6p1x:-5.5, stp6p2y:1.5, stp6p2x:-8, stp6p3y:-1.5, stp6p3x:-3, stp6p4y:1.5, stp6p4x:-4, stp6p5y:-7.5, stp6p5x:2.5, stp6p6y:-17.5, stp6p6x:8.5, stp0y:-18, stp0x:-0.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.02, hs0p0x:0.5, hs0p0y:-42.98, hs0p0ix:-20.5, hs0p0iy:0.5, hs0p0ox:20.5, hs0p0oy:-0.5, hs0p1x:31.74, hs0p1y:-29.11, hs0p1ix:-5.455, hs0p1iy:-5.225, hs0p1ox:5.455, hs0p1oy:5.225, hs0p2x:47.36, hs0p2y:-5.86, hs0p2ix:-3.473, hs0p2iy:-8.067, hs0p2ox:3.473, hs0p2oy:8.067, hs0p3x:31.38, hs0p3y:33.9, hs0p3ix:16.329, hs0p3iy:-8.278, hs0p3ox:-16.329, hs0p3oy:8.278, hs0p4x:0.313, hs0p4y:43.405, hs0p4ix:8.317, hs0p4iy:0.114, hs0p4ox:-8.317, hs0p4oy:-0.114, hs0p5x:-31.38, hs0p5y:33.9, hs0p5ix:16.329, hs0p5iy:8.278, hs0p5ox:-16.329, hs0p5oy:-8.278, hs0p6x:-47.36, hs0p6y:-5.86, hs0p6ix:-3.473, hs0p6iy:8.067, hs0p6ox:3.473, hs0p6oy:-8.067, hs0p7x:-31.74, hs0p7y:-29.11, hs0p7ix:-5.455, hs0p7iy:5.225, hs0p7ox:5.455, hs0p7oy:-5.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:14.32, hs1p3y:41.46, hs1p3ix:8.8, hs1p3iy:-10.18, hs1p3ox:-8.8, hs1p3oy:10.18, hs1p4x:-14.82, hs1p4y:40.96, hs1p4ix:8.3, hs1p4iy:9.18, hs1p4ox:-8.3, hs1p4oy:-9.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.39, groundReach:9, hipSquare:0, shoulderSquare:0, catX:117.13, catY:3.27, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:-149.96, tail0y:136.03, tail1x:-129.97, tail1y:-4.57, tail2x:3.68, tail2y:-29.8, tail3x:7.25, tail3y:-70.17, chestR:1.34 },
+  sit: { headSize:1.24, headWidth:1, headX:-156.033, headY:9.511, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.55, toeR:0.8, legThick:2, legLength:1.1, tailThick:1.25, tailLen:0.88, pawW:1.2, pawFront:1.05, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.9, shoulderX:6, shoulderY:2.5, hipSpread:2, hipX:9, hipY:-2.5, hipSize:0.4, fPawX:-6, fPawY:-13, bPawX:0, bPawY:-20, fMidX:13, fMidY:-6.5, bMidX:-11, bMidY:-12.5, spineCurve:32, withers:12.342, withersX:32.008, neckCurve:9.5, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.7, rf3:0.612, rf4:0.844, rb2:0.54, rb3:0.58, rb4:0.58, rb5:0.8, bellyX:-17.71, bellyY:-4.03, bellyShade:51.5, bellyTilt:-7, bellyHf:0.82, bellyHr:0.55, spMx:-0.023, spMy:1.702, spTx:-20.57, spTy:-4.96, spEx:-79.61, spEy:0.49, spWnx:7.65, spWny:9.3, spWbx:7.16, spWby:1.81, spMwx:0, spMwy:0, spMtx:0, spMty:0, spTbx:0, spTby:0, spTtx:-39.46, spTty:11.11, spEtx:3.74, spEty:-8.57, spHnx:11.69, spHny:11.02, fn0x:0, fn0y:0, fn1x:-158.75, fn1y:-13.83, fn2x:-164.76, fn2y:-11.78, fn3x:-158.207, fn3y:3.762, ff0x:0, ff0y:0, ff1x:-142.55, ff1y:-13.83, ff2x:-153.9, ff2y:-11.07, ff3x:-140.48, ff3y:2.68, ff4x:-4.73, ff4y:1.18, bn1x:-161.62, bn1y:22.17, bn2x:58.132, bn2y:-25.563, bn3x:6.364, bn3y:72.49, bn4x:-172.22, bn4y:-0.77, bf1x:-175.77, bf1y:25.24, bf2x:45.415, bf2y:-24.217, bf3x:20.46, bf3y:0.863, bf4x:-188.65, bf4y:-3.76, fn6x:4.385, fn6y:-3.805, ff6x:4.385, ff6y:-3.805, bn0x:-29.244, bn0y:-6.611, bf0x:-24.571, bf0y:-7.263, bn6x:5.664, bn6y:-0.465, bf6x:-14.328, bf6y:7.525, fn4a:1.24, ff4a:35.6, bn5a:29.998, bf5a:43.787, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp5p0w:7.123, stp5p1w:2.341, stp5p2w:2.701, stp5p3w:0.729, stp5p4w:-0.567, stp5p5w:-0.426, stp5p6w:0, stp6p0w:7.123, stp6p1w:2.341, stp6p2w:2.701, stp6p3w:0.729, stp6p4w:-0.567, stp6p5w:-0.426, stp6p6w:0, stp0p0y:25.645, stp0p0x:38, stp0p1y:56, stp0p1x:46.8, stp0p2y:57.5, stp0p2x:12.338, stp0p3y:12.083, stp0p3x:-53.7, stp0p4y:0.233, stp0p4x:-43.5, stp0p5y:-16.417, stp0p5x:1.7, stp0p6y:53.114, stp0p6x:-19.181, stp0p7y:-1.886, stp0p7x:19.331, stp2p0y:33.5, stp2p0x:11.5, stp2p1y:31, stp2p1x:18, stp2p2y:51.5, stp2p2x:12, stp2p3y:42, stp2p3x:-6, stp2p4y:42, stp2p4x:-15.5, stp2p5y:22.5, stp2p5x:-6, stp3p0y:-5, stp3p0x:-10, stp3p1y:-15, stp3p1x:6, stp3p2y:-7, stp3p2x:12, stp3p3y:9, stp3p3x:11, stp3p4y:7, stp3p4x:11, stp3p5y:1, stp3p5x:0, stp4p0y:-12, stp4p0x:-14.5, stp4p1y:-21, stp4p1x:-7, stp4p2y:-8, stp4p2x:7.5, stp4p3y:-5, stp4p3x:-6, stp4p4y:3, stp4p4x:-17.5, stp4p5y:5, stp4p5x:-16, stp5p0y:13.5, stp5p0x:10, stp5p1y:8, stp5p1x:5.5, stp5p2y:1.5, stp5p2x:8, stp5p3y:-1.5, stp5p3x:3, stp5p4y:1.5, stp5p4x:4, stp5p5y:-7.5, stp5p5x:-2.5, stp5p6y:-17.5, stp5p6x:-8.5, stp6p0y:13.5, stp6p0x:-10, stp6p1y:8, stp6p1x:-5.5, stp6p2y:1.5, stp6p2x:-8, stp6p3y:-1.5, stp6p3x:-3, stp6p4y:1.5, stp6p4x:-4, stp6p5y:-7.5, stp6p5x:2.5, stp6p6y:-17.5, stp6p6x:8.5, stp0y:-18, stp0x:-0.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.02, hs0p0x:0.5, hs0p0y:-42.98, hs0p0ix:-20.5, hs0p0iy:0.5, hs0p0ox:20.5, hs0p0oy:-0.5, hs0p1x:31.74, hs0p1y:-29.11, hs0p1ix:-5.455, hs0p1iy:-5.225, hs0p1ox:5.455, hs0p1oy:5.225, hs0p2x:47.36, hs0p2y:-5.86, hs0p2ix:-3.473, hs0p2iy:-8.067, hs0p2ox:3.473, hs0p2oy:8.067, hs0p3x:31.38, hs0p3y:33.9, hs0p3ix:16.329, hs0p3iy:-8.278, hs0p3ox:-16.329, hs0p3oy:8.278, hs0p4x:0.313, hs0p4y:43.405, hs0p4ix:8.317, hs0p4iy:0.114, hs0p4ox:-8.317, hs0p4oy:-0.114, hs0p5x:-31.38, hs0p5y:33.9, hs0p5ix:16.329, hs0p5iy:8.278, hs0p5ox:-16.329, hs0p5oy:-8.278, hs0p6x:-47.36, hs0p6y:-5.86, hs0p6ix:-3.473, hs0p6iy:8.067, hs0p6ox:3.473, hs0p6oy:-8.067, hs0p7x:-31.74, hs0p7y:-29.11, hs0p7ix:-5.455, hs0p7iy:5.225, hs0p7ox:5.455, hs0p7oy:-5.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:14.32, hs1p3y:41.46, hs1p3ix:8.8, hs1p3iy:-10.18, hs1p3ox:-8.8, hs1p3oy:10.18, hs1p4x:-14.82, hs1p4y:40.96, hs1p4ix:8.3, hs1p4iy:9.18, hs1p4ox:-8.3, hs1p4oy:-9.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.39, groundReach:9, hipSquare:0, shoulderSquare:0, catX:59.213, catY:0.551, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:-149.96, tail0y:136.03, tail1x:-129.97, tail1y:-4.57, tail2x:3.68, tail2y:-29.8, tail3x:7.25, tail3y:-70.17, chestR:1.34 },
   lie: { headSize:1.24, headWidth:1, headX:1.22, headY:15.77, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.55, toeR:0.8, legThick:2, legLength:1.1, tailThick:1.25, tailLen:0.88, pawW:1.2, pawFront:1.05, bodyW:1.25, bodyH:1, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:15.5, withersX:4.5, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.7, rf3:0.612, rf4:0.844, rb2:0.54, rb3:0.58, rb4:0.58, rb5:0.8, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:-11.55, spMy:-26.7, spTx:-52.07, spTy:3.53, spEx:-17.76, spEy:-11.65, spWnx:0, spWny:0, spWbx:11.77, spWby:-18.89, spMwx:14.27, spMwy:0.75, spMtx:-9.27, spMty:4.25, spTbx:-5.3, spTby:-11.88, spTtx:-35.23, spTty:-35.39, spEtx:-130.08, spEty:-103.22, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-54.04, fn1y:-3.42, fn2x:-64.02, fn2y:-1.54, fn3x:-3.46, fn3y:29.52, ff0x:0, ff0y:0, ff1x:-8.92, ff1y:-3.42, ff2x:-19.34, ff2y:-6.63, ff3x:16.18, ff3y:4.5, ff4x:-4.73, ff4y:1.18, bn1x:-8.3, bn1y:7.5, bn2x:-3.18, bn2y:36.72, bn3x:-19.3, bn3y:-30, bn4x:39.03, bn4y:4, bf1x:-4.35, bf1y:2.58, bf2x:5.68, bf2y:49.91, bf3x:-14.3, bf3y:-20, bf4x:63.73, bf4y:-11, fn6x:0, fn6y:0, ff6x:0, ff6y:0, bn0x:0, bn0y:0, bf0x:0, bf0y:0, bn6x:0, bn6y:0, bf6x:0, bf6y:0, fn4a:59.9, ff4a:-183, bn5a:-350, bf5a:5, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp5p0w:7.123, stp5p1w:2.341, stp5p2w:2.701, stp5p3w:0.729, stp5p4w:-0.567, stp5p5w:-0.426, stp5p6w:0, stp6p0w:7.123, stp6p1w:2.341, stp6p2w:2.701, stp6p3w:0.729, stp6p4w:-0.567, stp6p5w:-0.426, stp6p6w:0, stp0p0y:25.645, stp0p0x:38, stp0p1y:56, stp0p1x:46.8, stp0p2y:57.5, stp0p2x:12.338, stp0p3y:12.083, stp0p3x:-53.7, stp0p4y:0.233, stp0p4x:-43.5, stp0p5y:-16.417, stp0p5x:1.7, stp0p6y:53.114, stp0p6x:-19.181, stp0p7y:-1.886, stp0p7x:19.331, stp2p0y:33.5, stp2p0x:11.5, stp2p1y:31, stp2p1x:18, stp2p2y:51.5, stp2p2x:12, stp2p3y:42, stp2p3x:-6, stp2p4y:42, stp2p4x:-15.5, stp2p5y:22.5, stp2p5x:-6, stp3p0y:-5, stp3p0x:-10, stp3p1y:-15, stp3p1x:6, stp3p2y:-7, stp3p2x:12, stp3p3y:9, stp3p3x:11, stp3p4y:7, stp3p4x:11, stp3p5y:1, stp3p5x:0, stp4p0y:-12, stp4p0x:-14.5, stp4p1y:-21, stp4p1x:-7, stp4p2y:-8, stp4p2x:7.5, stp4p3y:-5, stp4p3x:-6, stp4p4y:3, stp4p4x:-17.5, stp4p5y:5, stp4p5x:-16, stp5p0y:13.5, stp5p0x:10, stp5p1y:8, stp5p1x:5.5, stp5p2y:1.5, stp5p2x:8, stp5p3y:-1.5, stp5p3x:3, stp5p4y:1.5, stp5p4x:4, stp5p5y:-7.5, stp5p5x:-2.5, stp5p6y:-17.5, stp5p6x:-8.5, stp6p0y:13.5, stp6p0x:-10, stp6p1y:8, stp6p1x:-5.5, stp6p2y:1.5, stp6p2x:-8, stp6p3y:-1.5, stp6p3x:-3, stp6p4y:1.5, stp6p4x:-4, stp6p5y:-7.5, stp6p5x:2.5, stp6p6y:-17.5, stp6p6x:8.5, stp0y:-18, stp0x:-0.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.02, hs0p0x:0.5, hs0p0y:-42.98, hs0p0ix:-20.5, hs0p0iy:0.5, hs0p0ox:20.5, hs0p0oy:-0.5, hs0p1x:31.74, hs0p1y:-29.11, hs0p1ix:-5.455, hs0p1iy:-5.225, hs0p1ox:5.455, hs0p1oy:5.225, hs0p2x:47.36, hs0p2y:-5.86, hs0p2ix:-3.473, hs0p2iy:-8.067, hs0p2ox:3.473, hs0p2oy:8.067, hs0p3x:31.38, hs0p3y:33.9, hs0p3ix:16.329, hs0p3iy:-8.278, hs0p3ox:-16.329, hs0p3oy:8.278, hs0p4x:0.313, hs0p4y:43.405, hs0p4ix:8.317, hs0p4iy:0.114, hs0p4ox:-8.317, hs0p4oy:-0.114, hs0p5x:-31.38, hs0p5y:33.9, hs0p5ix:16.329, hs0p5iy:8.278, hs0p5ox:-16.329, hs0p5oy:-8.278, hs0p6x:-47.36, hs0p6y:-5.86, hs0p6ix:-3.473, hs0p6iy:8.067, hs0p6ox:3.473, hs0p6oy:-8.067, hs0p7x:-31.74, hs0p7y:-29.11, hs0p7ix:-5.455, hs0p7iy:5.225, hs0p7ox:5.455, hs0p7oy:-5.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:14.32, hs1p3y:41.46, hs1p3ix:8.8, hs1p3iy:-10.18, hs1p3ox:-8.8, hs1p3oy:10.18, hs1p4x:-14.82, hs1p4y:40.96, hs1p4ix:8.3, hs1p4iy:9.18, hs1p4ox:-8.3, hs1p4oy:-9.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.23, groundReach:8, hipSquare:0.12, shoulderSquare:0, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-8.5, tail1y:17.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
   stretch: { headSize:1.24, headWidth:1, headX:-21.12, headY:24.5, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.55, toeR:0.8, legThick:2, legLength:1.1, tailThick:1.25, tailLen:0.88, pawW:1.2, pawFront:1.05, bodyW:1.25, bodyH:0.93, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:21.752, withersX:-28.044, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.7, rf3:0.612, rf4:0.844, rb2:0.54, rb3:0.58, rb4:0.58, rb5:0.8, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:10.19, spMy:19.54, spTx:9.47, spTy:-16.08, spEx:-13.66, spEy:-84.88, spWnx:0, spWny:0, spWbx:4.45, spWby:6.19, spMwx:2.48, spMwy:7.56, spMtx:-5.37, spMty:-36.91, spTbx:8.4, spTby:-3.45, spTtx:-20.68, spTty:-5.16, spEtx:45.2, spEty:43.5, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-27.72, fn1y:31.03, fn2x:-23.06, fn2y:-4.55, fn3x:-28.94, fn3y:14.18, ff0x:0, ff0y:0, ff1x:-17.83, ff1y:29.07, ff2x:-6.28, ff2y:-5.28, ff3x:6.79, ff3y:3.51, ff4x:-4.73, ff4y:1.18, bn1x:-21.05, bn1y:-0.51, bn2x:-24.44, bn2y:5.72, bn3x:-0.39, bn3y:-30.45, bn4x:-4.42, bn4y:-10.04, bf1x:-24.1, bf1y:1.5, bf2x:-38.16, bf2y:6.8, bf3x:-13.9, bf3y:-27.61, bf4x:0.82, bf4y:-10.04, fn6x:0, fn6y:0, ff6x:0, ff6y:0, bn0x:0, bn0y:0, bf0x:0, bf0y:0, bn6x:0, bn6y:0, bf6x:0, bf6y:0, fn4a:22.4, ff4a:-172.2, bn5a:10, bf5a:10, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp5p0w:7.123, stp5p1w:2.341, stp5p2w:2.701, stp5p3w:0.729, stp5p4w:-0.567, stp5p5w:-0.426, stp5p6w:0, stp6p0w:7.123, stp6p1w:2.341, stp6p2w:2.701, stp6p3w:0.729, stp6p4w:-0.567, stp6p5w:-0.426, stp6p6w:0, stp0p0y:25.645, stp0p0x:38, stp0p1y:56, stp0p1x:46.8, stp0p2y:57.5, stp0p2x:12.338, stp0p3y:12.083, stp0p3x:-53.7, stp0p4y:0.233, stp0p4x:-43.5, stp0p5y:-16.417, stp0p5x:1.7, stp0p6y:53.114, stp0p6x:-19.181, stp0p7y:-1.886, stp0p7x:19.331, stp2p0y:33.5, stp2p0x:11.5, stp2p1y:31, stp2p1x:18, stp2p2y:51.5, stp2p2x:12, stp2p3y:42, stp2p3x:-6, stp2p4y:42, stp2p4x:-15.5, stp2p5y:22.5, stp2p5x:-6, stp3p0y:-5, stp3p0x:-10, stp3p1y:-15, stp3p1x:6, stp3p2y:-7, stp3p2x:12, stp3p3y:9, stp3p3x:11, stp3p4y:7, stp3p4x:11, stp3p5y:1, stp3p5x:0, stp4p0y:-12, stp4p0x:-14.5, stp4p1y:-21, stp4p1x:-7, stp4p2y:-8, stp4p2x:7.5, stp4p3y:-5, stp4p3x:-6, stp4p4y:3, stp4p4x:-17.5, stp4p5y:5, stp4p5x:-16, stp5p0y:13.5, stp5p0x:10, stp5p1y:8, stp5p1x:5.5, stp5p2y:1.5, stp5p2x:8, stp5p3y:-1.5, stp5p3x:3, stp5p4y:1.5, stp5p4x:4, stp5p5y:-7.5, stp5p5x:-2.5, stp5p6y:-17.5, stp5p6x:-8.5, stp6p0y:13.5, stp6p0x:-10, stp6p1y:8, stp6p1x:-5.5, stp6p2y:1.5, stp6p2x:-8, stp6p3y:-1.5, stp6p3x:-3, stp6p4y:1.5, stp6p4x:-4, stp6p5y:-7.5, stp6p5x:2.5, stp6p6y:-17.5, stp6p6x:8.5, stp0y:-18, stp0x:-0.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.02, hs0p0x:0.5, hs0p0y:-42.98, hs0p0ix:-20.5, hs0p0iy:0.5, hs0p0ox:20.5, hs0p0oy:-0.5, hs0p1x:31.74, hs0p1y:-29.11, hs0p1ix:-5.455, hs0p1iy:-5.225, hs0p1ox:5.455, hs0p1oy:5.225, hs0p2x:47.36, hs0p2y:-5.86, hs0p2ix:-3.473, hs0p2iy:-8.067, hs0p2ox:3.473, hs0p2oy:8.067, hs0p3x:31.38, hs0p3y:33.9, hs0p3ix:16.329, hs0p3iy:-8.278, hs0p3ox:-16.329, hs0p3oy:8.278, hs0p4x:0.313, hs0p4y:43.405, hs0p4ix:8.317, hs0p4iy:0.114, hs0p4ox:-8.317, hs0p4oy:-0.114, hs0p5x:-31.38, hs0p5y:33.9, hs0p5ix:16.329, hs0p5iy:8.278, hs0p5ox:-16.329, hs0p5oy:-8.278, hs0p6x:-47.36, hs0p6y:-5.86, hs0p6ix:-3.473, hs0p6iy:8.067, hs0p6ox:3.473, hs0p6oy:-8.067, hs0p7x:-31.74, hs0p7y:-29.11, hs0p7ix:-5.455, hs0p7iy:5.225, hs0p7ox:5.455, hs0p7oy:-5.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:14.32, hs1p3y:41.46, hs1p3ix:8.8, hs1p3iy:-10.18, hs1p3ox:-8.8, hs1p3oy:10.18, hs1p4x:-14.82, hs1p4y:40.96, hs1p4ix:8.3, hs1p4iy:9.18, hs1p4ox:-8.3, hs1p4oy:-9.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.23, groundReach:8, hipSquare:0.12, shoulderSquare:0, headRot:-12, catX:-53.88, catY:-2.46, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-8.5, tail1y:17.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
   jump: { headSize:1.24, headWidth:1, headX:-14, headY:17.79, ribW:0.7, ribH:0.95, waistLen:0.94, waistH:0.99, pelW:0.6, pelH:1.15, neckW:1.55, toeR:0.8, legThick:2, legLength:1.1, tailThick:1.25, tailLen:0.88, pawW:1.2, pawFront:1.05, bodyW:1.25, bodyH:0.92, pawH:0.42, eyeSize:1.12, eyeGap:19.5, eyeX:0.3, eyeShift:-0.5, eyeY:-14, earScale:0.91, shoulderSpread:0.64, shoulderX:7, shoulderY:-8, hipSpread:0.78, hipX:13, hipY:-2.5, hipSize:0.4, fPawX:9.5, fPawY:0.5, bPawX:0, bPawY:0, fMidX:8.5, fMidY:-5.5, bMidX:0, bMidY:0, spineCurve:-4, withers:14, withersX:8, neckCurve:0, thighW:1.04, bladeSize:3.14, kneeF:1, kneeB:1, kneeOut:1, hipW:1, hipLen:1.04, foldR:1.09, rf2:0.7, rf3:0.612, rf4:0.844, rb2:0.54, rb3:0.58, rb4:0.58, rb5:0.8, bellyX:-2.07, bellyY:7.62, bellyShade:51.5, bellyTilt:2, bellyHf:1.24, bellyHr:1.41, spMx:2.35, spMy:-44.72, spTx:-49.27, spTy:-3.36, spEx:-31.47, spEy:-19.18, spWnx:0, spWny:0, spWbx:8.35, spWby:-13.87, spMwx:7.26, spMwy:31.42, spMtx:4.53, spMty:-7.78, spTbx:-3.2, spTby:-39.57, spTtx:-28.12, spTty:16.19, spEtx:-5.14, spEty:-48.82, spHnx:0, spHny:0, fn0x:0, fn0y:0, fn1x:-65.84, fn1y:-2.14, fn2x:-70.69, fn2y:-22.92, fn3x:-56.47, fn3y:6.72, ff0x:0, ff0y:0, ff1x:-59.32, ff1y:-7.14, ff2x:-58.68, ff2y:-23.66, ff3x:-12.76, ff3y:1.05, ff4x:-4.73, ff4y:1.18, bn1x:-67.52, bn1y:23.12, bn2x:3.09, bn2y:-17.6, bn3x:12.62, bn3y:-15.66, bn4x:-29.67, bn4y:3.96, bf1x:-58.66, bf1y:14.1, bf2x:-12.91, bf2y:-15.26, bf3x:18.21, bf3y:-33.45, bf4x:-24.03, bf4y:-7.5, fn6x:0, fn6y:0, ff6x:0, ff6y:0, bn0x:0, bn0y:0, bf0x:0, bf0y:0, bn6x:0, bn6y:0, bf6x:0, bf6y:0, fn4a:22.4, ff4a:-172.2, bn5a:20, bf5a:5, zbf:1, zff:2, zbn:4, zfn:3, zbelly:2.5, zhead:4.5, ztail:0.25, stb0y:-30, stb0ox:12, stb0oy:-0.5, stb1x:9, stb1y:-6, stb1ix:-3.5, stb1iy:11, stb1ox:4.5, stb1oy:-30.5, stb2x:48, stb2y:0, stb2ix:-1.5, stb2iy:-15, stb2ox:0.5, stb2oy:20, stb3x:30, stb3y:30, stb3ix:11, stb3iy:-5, stb3ox:-12.5, stb3oy:3, stb4y:30, stb4ix:8, stb4iy:7.5, stp5p0w:7.123, stp5p1w:2.341, stp5p2w:2.701, stp5p3w:0.729, stp5p4w:-0.567, stp5p5w:-0.426, stp5p6w:0, stp6p0w:7.123, stp6p1w:2.341, stp6p2w:2.701, stp6p3w:0.729, stp6p4w:-0.567, stp6p5w:-0.426, stp6p6w:0, stp0p0y:25.645, stp0p0x:38, stp0p1y:56, stp0p1x:46.8, stp0p2y:57.5, stp0p2x:12.338, stp0p3y:12.083, stp0p3x:-53.7, stp0p4y:0.233, stp0p4x:-43.5, stp0p5y:-16.417, stp0p5x:1.7, stp0p6y:53.114, stp0p6x:-19.181, stp0p7y:-1.886, stp0p7x:19.331, stp2p0y:33.5, stp2p0x:11.5, stp2p1y:31, stp2p1x:18, stp2p2y:51.5, stp2p2x:12, stp2p3y:42, stp2p3x:-6, stp2p4y:42, stp2p4x:-15.5, stp2p5y:22.5, stp2p5x:-6, stp3p0y:-5, stp3p0x:-10, stp3p1y:-15, stp3p1x:6, stp3p2y:-7, stp3p2x:12, stp3p3y:9, stp3p3x:11, stp3p4y:7, stp3p4x:11, stp3p5y:1, stp3p5x:0, stp4p0y:-12, stp4p0x:-14.5, stp4p1y:-21, stp4p1x:-7, stp4p2y:-8, stp4p2x:7.5, stp4p3y:-5, stp4p3x:-6, stp4p4y:3, stp4p4x:-17.5, stp4p5y:5, stp4p5x:-16, stp5p0y:13.5, stp5p0x:10, stp5p1y:8, stp5p1x:5.5, stp5p2y:1.5, stp5p2x:8, stp5p3y:-1.5, stp5p3x:3, stp5p4y:1.5, stp5p4x:4, stp5p5y:-7.5, stp5p5x:-2.5, stp5p6y:-17.5, stp5p6x:-8.5, stp6p0y:13.5, stp6p0x:-10, stp6p1y:8, stp6p1x:-5.5, stp6p2y:1.5, stp6p2x:-8, stp6p3y:-1.5, stp6p3x:-3, stp6p4y:1.5, stp6p4x:-4, stp6p5y:-7.5, stp6p5x:2.5, stp6p6y:-17.5, stp6p6x:8.5, stp0y:-18, stp0x:-0.5, stp2y:30, stp2x:-3.5, stp3y:-5.5, stp3x:5, stp4y:-0.5, stp4x:-1, muzzleY:-2.98, muzzleSize:1.02, hs0p0x:0.5, hs0p0y:-42.98, hs0p0ix:-20.5, hs0p0iy:0.5, hs0p0ox:20.5, hs0p0oy:-0.5, hs0p1x:31.74, hs0p1y:-29.11, hs0p1ix:-5.455, hs0p1iy:-5.225, hs0p1ox:5.455, hs0p1oy:5.225, hs0p2x:47.36, hs0p2y:-5.86, hs0p2ix:-3.473, hs0p2iy:-8.067, hs0p2ox:3.473, hs0p2oy:8.067, hs0p3x:31.38, hs0p3y:33.9, hs0p3ix:16.329, hs0p3iy:-8.278, hs0p3ox:-16.329, hs0p3oy:8.278, hs0p4x:0.313, hs0p4y:43.405, hs0p4ix:8.317, hs0p4iy:0.114, hs0p4ox:-8.317, hs0p4oy:-0.114, hs0p5x:-31.38, hs0p5y:33.9, hs0p5ix:16.329, hs0p5iy:8.278, hs0p5ox:-16.329, hs0p5oy:-8.278, hs0p6x:-47.36, hs0p6y:-5.86, hs0p6ix:-3.473, hs0p6iy:8.067, hs0p6ox:3.473, hs0p6oy:-8.067, hs0p7x:-31.74, hs0p7y:-29.11, hs0p7ix:-5.455, hs0p7iy:5.225, hs0p7ox:5.455, hs0p7oy:-5.225, hs1p0x:-7.68, hs1p0y:8.55, hs1p0ix:0, hs1p0iy:0, hs1p0ox:2.61, hs1p0oy:-5.36, hs1p1x:7.68, hs1p1y:8.55, hs1p1ix:-2.61, hs1p1iy:-5.36, hs1p1ox:0, hs1p1oy:0, hs1p2x:32.72, hs1p2y:23.53, hs1p2ix:0, hs1p2iy:0, hs1p2ox:-4.35, hs1p2oy:3.19, hs1p3x:14.32, hs1p3y:41.46, hs1p3ix:8.8, hs1p3iy:-10.18, hs1p3ox:-8.8, hs1p3oy:10.18, hs1p4x:-14.82, hs1p4y:40.96, hs1p4ix:8.3, hs1p4iy:9.18, hs1p4ox:-8.3, hs1p4oy:-9.18, hs1p5x:-29.72, hs1p5y:22.53, hs1p5ix:4.35, hs1p5iy:3.19, hs1p5ox:0, hs1p5oy:0, groundFlat:0.23, groundReach:8, hipSquare:0.12, shoulderSquare:0, headFx:0, fsMx:0, fsMy:0, fNx:0, fNy:0, tail0x:0, tail0y:0, tail1x:-8.5, tail1y:17.4, tail2x:-16.97, tail2y:20.09, chestR:1 },
@@ -2745,8 +2766,10 @@ function pawBelowMouth(p, x, y, hs){
 function mix(a, b, t){
   if (typeof a === 'number') return a + (b - a)*t;
   if (Array.isArray(a)) return a.map((v,i) => mix(v, b[i], t));
-  const o = {}; for (const k in a) o[k] = mix(a[k], b[k], t); return o;
+  const o = {}; for (const k in a) o[k] = mix(a[k], PAW_KEY.test(k) ? turnNear(b[k], a[k]) : b[k], t); return o;
 }
+// two positions' shapes half way, as plain numbers (an in-between position's base, see baseShape: its saved changes are added to this)
+function mixFlat(a, b, t){ const o = {}; for (const k in a) o[k] = typeof a[k] === 'number' ? a[k] + (b[k] - a[k]) * t : a[k]; return o; }
 // Catmull-Rom: from b (t 0) to c (t 1), a and d the poses before and after, so a chain of poses flows through every one
 // of them without stopping or turning a corner there; with no pose before (after), it runs on at its own pace there
 function crPose(a, b, c, d, t){
@@ -2756,7 +2779,9 @@ function crPose(a, b, c, d, t){
     const t2 = t * t; return 0.5 * (2*b + (c - a)*t + (2*a - 5*b + 4*c - d)*t2 + (3*b - a - 3*c + d)*t2*t);
   }
   if (Array.isArray(b)) return b.map((v, i) => crPose(a?.[i], v, c[i], d?.[i], t));
-  const o = {}; for (const k in b) o[k] = crPose(a?.[k], b[k], c[k], d?.[k], t); return o;
+  const o = {};
+  for (const k in b){ if (PAW_KEY.test(k)){ const c1 = turnNear(c[k], b[k]); o[k] = crPose(turnNear(a?.[k], b[k]), b[k], c1, turnNear(d?.[k], c1), t); } else o[k] = crPose(a?.[k], b[k], c[k], d?.[k], t); }
+  return o;
 }
 // the poses K passed one after another, evenly over e (0 the first … 1 the last); before / after: the poses of the steps
 // either side, so the move runs on through its ends in the same direction instead of turning a corner there
@@ -2778,7 +2803,9 @@ function keyAt(p, X, s0, s1){
 function arc(a, v, b, t){
   if (typeof a === 'number'){ const c = 2*v - (a + b)/2, m = 1 - t; return m*m*a + 2*m*t*c + t*t*b; }
   if (Array.isArray(a)) return a.map((x,i) => arc(x, v[i], b[i], t));
-  const o = {}; for (const k in a) o[k] = arc(a[k], v[k], b[k], t); return o;
+  const o = {};
+  for (const k in a){ if (PAW_KEY.test(k)){ const v1 = turnNear(v[k], a[k]); o[k] = arc(a[k], v1, turnNear(b[k], v1), t); } else o[k] = arc(a[k], v[k], b[k], t); }
+  return o;
 }
 // a move through several key poses in one go: at x (between key b at xb and c at xc; a and d the keys before and after,
 // undefined at the ends) every number follows a smooth curve through its values that never overshoots them (slopes:
@@ -2791,7 +2818,9 @@ function keyMix(a, b, c, d, xa, xb, xc, xd, x){
     return (2*t3 - 3*t2 + 1) * b + (t3 - 2*t2 + t) * h * mb + (-2*t3 + 3*t2) * c + (t3 - t2) * h * mc;
   }
   if (Array.isArray(b)) return b.map((v, j) => keyMix(a && a[j], v, c[j], d && d[j], xa, xb, xc, xd, x));
-  const o = {}; for (const k in b) o[k] = keyMix(a && a[k], b[k], c[k], d && d[k], xa, xb, xc, xd, x); return o;
+  const o = {};
+  for (const k in b){ if (PAW_KEY.test(k)){ const c1 = turnNear(c[k], b[k]); o[k] = keyMix(a && turnNear(a[k], b[k]), b[k], c1, d && turnNear(d[k], c1), xa, xb, xc, xd, x); } else o[k] = keyMix(a && a[k], b[k], c[k], d && d[k], xa, xb, xc, xd, x); }
+  return o;
 }
 // a step through its key poses (keys, reached at shares at of the step) from where it starts to its pose, at share e
 function keyPose(s, e){
@@ -6031,8 +6060,9 @@ function headFurStart(){
   H.probe = svgEl('path', { visibility:'hidden' });   // measures an outline's box
   $('headOverEars').before(H.img, H.probe);
 }
+let prevDraw = false;   // the animation's preview being drawn on the stage (see trPrevFrame): it leaves the head's picture alone
 function headFur(p){
-  const H = HEAD_FUR; if (!RIM_FUR.ready) return;
+  const H = HEAD_FUR; if (!RIM_FUR.ready || prevDraw) return;
   { const A = H.img.getCTM(), B = $('catBody').getCTM();   // the floor in the head picture's own units (it turns with the head): it is cut there
     if (A && B){ const m = A.inverse().multiply(B), y = p.ground.floor - (p.shape.catY || 0), pts = [[-1e4, -1e4], [1e4, -1e4], [1e4, y], [-1e4, y]].map(([x, v]) => { const q = new DOMPoint(x, v).matrixTransform(m); return q.x.toFixed(2) + ',' + q.y.toFixed(2); }).join(' ');
       if (pts !== H.floor.getAttribute('points')) H.floor.setAttribute('points', pts); } }
@@ -7302,8 +7332,11 @@ function dotRing(p, u){
 $('dotPrev').onclick = () => dotCopy(-1); $('dotNext').onclick = () => dotCopy(1);
 addEventListener('pointerdown', e => { if (dotSel && !e.target.closest('#dotCopy')) dotPick(null); }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape' && dotSel) dotPick(null); });
+// the skeleton and the zoomed-in stage: while a position is edited (Live), or a frame of an animation is held or its move plays (Animation)
+const posEditing = () => !WALL && !FURPAGE && !$('tab-anim').hidden && !!UI.posEdit;
+const shapeWanted = () => !panel.hidden && !UI.collapsed && (posEditing() || (!$('tab-shape').hidden && (stateSel !== null || (!!playGhost && plan === playGhost))));
 function syncSkel(){
-  shapeOpen = !$('tab-shape').hidden && !panel.hidden && !UI.collapsed;
+  shapeOpen = shapeWanted(); $('viewRow').hidden = !shapeOpen;
   skelShown = (!!S.showSkel || !UI.ctlOff) && shapeOpen;
   document.documentElement.classList.toggle('skel-bare', !S.showSkel);
   document.documentElement.classList.toggle('skel-noctl', !!UI.ctlOff);
@@ -7874,8 +7907,10 @@ function frame(now){
   if (gv !== ghostVis){ ghostVis = gv; $('ghosts').toggleAttribute('hidden', !gv); }
   tgView += ((tgEditing ? 1 : 0) - tgView) * Math.min(1, dt * 6);
   if (tgEditing) tgLight(shown);
+  if (!FURPAGE && shapeWanted() !== shapeOpen) syncSkel();
   editView += ((FURPAGE || shapeOpen && (holding || gv && ghostOn.length) ? 1 : 0) - editView) * Math.min(1, dt * 6);   // a move played with its ghosts stays zoomed in
   if (FURPAGE && furStill(shown, lifted, r.x)) return;
+  trPrevFrame(now);   // (drawn on the stage and copied, before the cat is drawn over it)
   lastLift = lifted; applyTransform(r.x, lifted);
   draw(shown, lifted, playing ? dt : 0); lastShown = shown;
   updateCursor(playing ? dt : 0, now);
@@ -8071,17 +8106,17 @@ function showTab(t){
     $('tab-' + id).hidden = id !== t;
     $('tabBtn-' + id).setAttribute('aria-selected', String(id === t));
   }
-  UI.tab = t; saveUI(); syncSkel(); $('viewRow').hidden = t !== 'shape';
-  if (t !== 'shape' && stateTr && typeof closeTransition === 'function') closeTransition();   // the states panel belongs to the Shape tab
+  UI.tab = t; saveUI(); syncSkel(); livePanel();
+  if (t !== 'shape' && stateTr && typeof closeTransition === 'function') closeTransition();   // the states panel belongs to the Animation tab
   const wasEditing = eyeEditing; eyeEditing = t === 'eyes'; tgEditing = t === 'tongue';
   $(eyeEditing ? 'edRefHome' : 'shapeRefHome').append($('refControls'));
   if (eyeEditing) edPicList();
   mkHome($(eyeEditing ? 'edStainHome' : 'shapeStainHome'));   // one stain editor: in the Eyes tab it shapes the emotion's stain
   if (typeof holdPosition === 'function'){
-    if (t === 'shape') holdPosition(true);
+    if (t === 'anim') holdPosition(posEditing());   // Live: the cat plays, or holds the position being edited
+    else if (t === 'shape') holdPosition(false);    // Animation: it plays until a frame is picked
     else if (t === 'eyes') holdPosition(true, 'sit');     // eyes are edited on the sitting cat (head still, eyes open)
     else if (t === 'tongue'){ tgListOf = null; tgSelect(); }
-    else holdPosition(false);
   }
   if (eyeEditing && typeof edSelect === 'function') edSelect(edId);
   else if (wasEditing) setLook('round', Infinity);
@@ -8102,8 +8137,8 @@ function groupControls(){
     lab.textContent = t; el.min = a; el.max = b;
   }
   const has = (el, a) => el.dataset[a].split(' ').includes(eg);
-  document.querySelectorAll('#tab-shape [data-only]').forEach(el => { el.hidden = !has(el, 'only'); });
-  document.querySelectorAll('#tab-shape [data-not]').forEach(el => { el.hidden = has(el, 'not'); });
+  document.querySelectorAll('#posEdit [data-only]').forEach(el => { el.hidden = !has(el, 'only'); });
+  document.querySelectorAll('#posEdit [data-not]').forEach(el => { el.hidden = has(el, 'not'); });
 }
 function shapeView(){ return stateEdit ? withDelta(stateBase(stateEdit), S.states[stateEdit] || {}) : S.shapes[editGroup]; }
 // the position (or state) being edited faces you (Front): Head left / right then moves the head across (headFx)
@@ -8117,7 +8152,7 @@ function syncShapeInputs(){
     el.value = val;
     const out = document.querySelector(`output[for="${k}"]`); if (out) out.textContent = fmtOut[k](val);
   }
-  document.querySelectorAll('.ptab').forEach(b => b.setAttribute('aria-selected', String(!stateEdit && b.dataset.group === editGroup)));
+  document.querySelectorAll('.ptab').forEach(b => b.setAttribute('aria-selected', String(!!UI.posEdit && b.dataset.group === editGroup)));
   const st = stateEdit && TRANSITIONS[stateTr].states.find(e => e[0] === stateEdit);
   $('stateNote').hidden = !st;
   if (st) $('stateNote').textContent = `Editing ${TRANSITIONS[stateTr].label}: ${st[1]}. Changes go to this state only.`;
@@ -8171,9 +8206,18 @@ function holdPosition(on, g = editGroup){
 function selectGroup(g){
   leaveState();
   editGroup = g; UI.shapeGroup = g; saveUI(); syncShapeInputs();
-  if (!$('tab-shape').hidden) holdPosition(true);
+  if (posEditing()) holdPosition(true);
 }
-document.querySelectorAll('.ptab').forEach(b => b.onclick = () => selectGroup(b.dataset.group));
+// the Live tab: its controls, or (a position picked) that position's editor
+function livePanel(){
+  $('liveBody').hidden = !!UI.posEdit; $('posEdit').hidden = !UI.posEdit;
+  document.querySelectorAll('.ptab').forEach(b => b.setAttribute('aria-selected', String(!!UI.posEdit && b.dataset.group === editGroup)));
+}
+document.querySelectorAll('.ptab').forEach(b => b.onclick = () => {
+  const off = UI.posEdit && editGroup === b.dataset.group;
+  UI.posEdit = !off; saveUI(); livePanel(); syncSkel();
+  if (off) holdPosition(false); else selectGroup(b.dataset.group);
+});
 $('refOn').addEventListener('change', () => { refState.on = $('refOn').checked; refShow(); });
 $('refFade').addEventListener('input', () => { refState.fade = +$('refFade').value; refShow(); });
 // one hold moves the picture, by its handle or on the picture itself, as far as the pointer goes; on its corners' handles it turns and sizes it round its
@@ -8321,14 +8365,14 @@ function resumeState(){
   }
   setPlaying(true);
 }
-// the face editor sits under the frame of a move being edited, in its section of the panel otherwise
+// the face editor: in the left panel (with a frame of a move picked, on its own there: see frameMode)
 function placeMaskBox(){
-  const sec = stateEdit && document.querySelector(`#stList .st[data-i="${stateSel}"]`);
-  mkHome(sec || $(eyeEditing ? 'edStainHome' : 'shapeStainHome'));
+  mkHome($(eyeEditing ? 'edStainHome' : 'shapeStainHome'));
+  const sec = stateSel !== null && document.querySelector(`#stList .st[data-i="${stateSel}"]`);
   if (sec) sec.scrollIntoView({ block:'nearest' });
 }
 function leaveState(){
-  stateSel = null; playGhost = null; drawGhosts(); drawJumpCurve();
+  stateSel = null; playGhost = null; drawGhosts(); drawJumpCurve(); frameMode();
   document.querySelectorAll('#stList .st').forEach(e => e.classList.remove('on'));
   if (!stateEdit) return resumeState();
   stateEdit = null; placeMaskBox(); resumeState(); syncShapeInputs();
@@ -8386,6 +8430,30 @@ function poseAt(P, T){
 }
 // previews: each state is drawn on the stage between two frames (never seen there) and copied into its window
 let snapTimer = 0;
+// a copy of the cat as drawn just now, with no skeleton, ghosts or controls (tag: the end of its gradients' ids, one per window)
+function catSnap(tag){
+  const g = catBody.cloneNode(true); g.removeAttribute('transform');
+  // a <use> of one of its own parts (the tail's copies over the legs, its tip …) shows the copy's part, not the live cat's: once their ids
+  // go, they pointed at the live cat's, which stands on the stage (a second, still tail in every window)
+  for (let pass = 0; pass < 3; pass++) for (const u of g.querySelectorAll('use')){
+    const id = (u.getAttribute('href') || u.getAttribute('xlink:href') || '').slice(1), t = id && g.querySelector('#' + CSS.escape(id)); if (!t) continue;
+    const w = document.createElementNS('http://www.w3.org/2000/svg', 'g'), c = t.cloneNode(true); c.removeAttribute('id');
+    for (const a of u.attributes) if (!['href', 'xlink:href', 'x', 'y', 'width', 'height'].includes(a.name)) w.setAttribute(a.name, a.value);
+    const x = +u.getAttribute('x') || 0, y = +u.getAttribute('y') || 0; if (x || y) w.setAttribute('transform', `${w.getAttribute('transform') || ''} translate(${x} ${y})`);
+    w.appendChild(c); u.replaceWith(w);
+  }
+  // (no coat markings: they are cut to the live cat's parts, which go on moving)
+  g.querySelectorAll('#skel, #ghosts, #edgeFurG, #skullOverLegs, #tailTip, .coat, .earSpine, .gooCopy, [id^="legTop-"]').forEach(e => e.remove());   // (#tailTip: cut by the live cat's mask)
+  g.querySelectorAll('[mask="url(#gooJoints)"]').forEach(e => e.removeAttribute('mask'));   // (the joints' mask is the live cat's: see gooJoints)   // (the previews keep the parts' own paint)
+  g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); g.removeAttribute('id');
+  // the leg gradients are placed for the live cat: each preview keeps a copy placed for its own state
+  for (const k in els.legs){ const c = $('legFill-' + k).cloneNode(true); c.id += tag; g.prepend(c); g.querySelectorAll(`[fill="url(#legFill-${k})"]`).forEach(e => e.setAttribute('fill', `url(#${c.id})`)); }
+  { const c = els.bellyFill.cloneNode(true); c.id += tag; g.prepend(c); g.querySelectorAll('[fill="url(#bellyFill)"]').forEach(e => e.setAttribute('fill', `url(#${c.id})`)); }
+  { const fd = els.bellyFade.cloneNode(true), m = $('bellyMask').cloneNode(true); fd.id += tag; m.id += tag;
+    m.firstElementChild.setAttribute('fill', `url(#${fd.id})`); g.prepend(m); g.prepend(fd);
+    g.querySelectorAll('[mask="url(#bellyMask)"]').forEach(e => e.setAttribute('mask', `url(#${m.id})`)); }
+  return g;
+}
 function refreshSnaps(){ clearTimeout(snapTimer); snapTimer = setTimeout(drawSnaps, 120); }
 function drawSnaps(){
   if (!stateTr) return;
@@ -8394,18 +8462,7 @@ function drawSnaps(){
   document.querySelectorAll('#stList .st').forEach(sec => {
     const { P, T } = stateMoment(TRANSITIONS[stateTr].states[+sec.dataset.i]), pose = poseAt(P, T);
     draw(pose, 0);
-    const g = catBody.cloneNode(true); g.removeAttribute('transform');
-    // (no coat markings: they are cut to the live cat's parts, which go on moving)
-    g.querySelectorAll('#skel, #ghosts, #edgeFurG, #skullOverLegs, .coat, .earSpine, .gooCopy, [id^="legTop-"]').forEach(e => e.remove());
-    g.querySelectorAll('[mask="url(#gooJoints)"]').forEach(e => e.removeAttribute('mask'));   // (the joints' mask is the live cat's: see gooJoints)   // (the previews keep the parts' own paint)
-    g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); g.removeAttribute('id');
-    // the leg gradients are placed for the live cat: each preview keeps a copy placed for its own state
-    for (const k in els.legs){ const c = $('legFill-' + k).cloneNode(true); c.id += '-st' + sec.dataset.i; g.prepend(c); g.querySelectorAll(`[fill="url(#legFill-${k})"]`).forEach(e => e.setAttribute('fill', `url(#${c.id})`)); }
-    { const c = els.bellyFill.cloneNode(true); c.id += '-st' + sec.dataset.i; g.prepend(c); g.querySelectorAll('[fill="url(#bellyFill)"]').forEach(e => e.setAttribute('fill', `url(#${c.id})`)); }
-    { const fd = els.bellyFade.cloneNode(true), m = $('bellyMask').cloneNode(true); fd.id += '-st' + sec.dataset.i; m.id += '-st' + sec.dataset.i;
-      m.firstElementChild.setAttribute('fill', `url(#${fd.id})`); g.prepend(m); g.prepend(fd);
-      g.querySelectorAll('[mask="url(#bellyMask)"]').forEach(e => e.setAttribute('mask', `url(#${m.id})`)); }
-    sec.querySelector('.snap').replaceChildren(g);
+    sec.querySelector('.snap').replaceChildren(catSnap('-st' + sec.dataset.i));
     // its ghost: the shape without the face, and its points
     const gs = mk('g', { class:'gShape', filter:'url(#ghostLine)' });
     for (const id of ['silhouette', 'ears', 'lowerLegs', 'lowerFront', 'legsTop']) gs.appendChild($(id).cloneNode(true));
@@ -8425,6 +8482,62 @@ function drawSnaps(){
   let grid = ''; for (let v = Math.ceil(x0 / 50) * 50; v <= x0 + w; v += 50) grid += `M${v} ${y0}V${y0 + w}`;
   for (let v = Math.ceil(y0 / 50) * 50; v <= y0 + w; v += 50) grid += `M${x0} ${v}H${x0 + w}`;
   document.querySelectorAll('#stList .stView').forEach(v => { v.setAttribute('viewBox', `${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${w.toFixed(1)}`); v.querySelector('.stGrid').setAttribute('d', grid); });
+  trPrevBuild(box);
+}
+/* the preview (left panel, while a frame of a move is picked): the whole move looping, played from the frames as they are
+   now (made again after every change, see save), the cat alone. Each of its frames is drawn on the stage just before the
+   cat is (see frame) and copied, as the frames' windows are, about 30 times a second. It goes forward and up as the move
+   does, side on as at its start; a move that goes further than the cat is long is followed across */
+const TP = { P: null, end: 0, t: 0, last: 0, speed: [1, 0.5].includes(UI.prevSpeed) ? UI.prevSpeed : 1 };
+const TP_REST = 0.6;   // s held at the end before it starts again
+function trPrevBuild(box){
+  if (!stateTr) return;
+  const P = trRef(stateTr); let end = 0;
+  for (const s of P.steps){ if (Number.isFinite(s.dur)){ end = s.start + s.dur; continue; } end = s.start + 1; break; }   // (a step held for ever: a second of it)
+  const k = stageW / catScale(), sf = screenFacing(P.startFacing);
+  let lo = 0, hi = 0, up = 0;
+  for (let i = 0; i <= 80; i++){ const m = trPrevAt(P, end * i / 80, k, sf); lo = Math.min(lo, m.dx); hi = Math.max(hi, m.dx); up = Math.max(up, m.lift); }
+  const bw = box[2] - box[0], pad = 20, far = hi - lo > bw;
+  const w = (far ? bw * 1.5 : bw + hi - lo) + 2 * pad, h = Math.max(box[3] - box[1] + up + 2 * pad, w / 2.2), y0 = box[3] + pad - h;
+  if (TP.end && Math.abs(TP.end - end) > 0.01) TP.t = 0;
+  Object.assign(TP, { P, end, k, sf, far, box, lo, hi, w, h, y0, pad });
+  const v = $('trPrev'); v.style.aspectRatio = `${w.toFixed(1)} / ${h.toFixed(1)}`;
+  let grid = ''; const gx0 = Math.floor((box[0] + lo - w) / 50) * 50, gx1 = box[2] + hi + w;
+  for (let x = gx0; x <= gx1; x += 50) grid += `M${x} ${y0.toFixed(1)}V${(y0 + h).toFixed(1)}`;
+  for (let y = Math.ceil(y0 / 50) * 50; y <= y0 + h; y += 50) grid += `M${gx0} ${y}H${gx1}`;
+  v.querySelector('.stGrid').setAttribute('d', grid);
+  $('trPrevName').textContent = TRANSITIONS[stateTr].label;
+}
+// where the cat is at time T of the move: how far it has gone (side on, forward = right) and how high
+function trPrevAt(P, T, k, sf){
+  const r = evalPlan(T, P), s = r.step, G = s && s.gait ? s : null;
+  return { r, dx: (r.x - P.startX) * k * sf, lift: r.lift + (G ? gaitLift(G.gait, clamp(T - G.start, 0, G.dur)) : 0) };
+}
+function trPrevFrame(now){
+  if (!TP.P || $('frameEdit').hidden || panel.hidden || UI.collapsed){ TP.last = now; return; }
+  if (now - TP.last < 40) return;   // (25 a second: each costs a drawing of the whole cat)
+  TP.t = (TP.t + Math.min(0.1, (now - TP.last) / 1000) * TP.speed) % (TP.end + TP_REST); TP.last = now;
+  const T = Math.min(TP.t, TP.end), m = trPrevAt(TP.P, T, TP.k, TP.sf), pose = poseAt(TP.P, T), f = m.r.facing * TP.P.startFacing;
+  const was = skelShown; skelShown = false; prevDraw = true; draw(pose, m.lift); prevDraw = false; skelShown = was;
+  const g = catSnap('-pv'), o = mk('g', { transform: `translate(${m.dx.toFixed(1)} ${(-m.lift).toFixed(1)}) translate(${TURN_AXIS} 0) scale(${f} 1) translate(${-TURN_AXIS} 0)` });
+  o.appendChild(g);
+  const v = $('trPrev'); v.querySelector('.snap').replaceChildren(o);
+  const x0 = TP.far ? clamp((TP.box[0] + TP.box[2]) / 2 + m.dx - TP.w / 2, TP.box[0] + TP.lo - TP.pad, TP.box[2] + TP.hi + TP.pad - TP.w) : TP.box[0] + TP.lo - TP.pad;
+  v.setAttribute('viewBox', `${x0.toFixed(1)} ${TP.y0.toFixed(1)} ${TP.w.toFixed(1)} ${TP.h.toFixed(1)}`);
+}
+document.querySelectorAll('input[name="trPrevSpeed"]').forEach(r => {
+  r.checked = +r.value === TP.speed;
+  r.addEventListener('change', () => { TP.speed = +r.value; UI.prevSpeed = TP.speed; saveUI(); });
+});
+/* a frame of a move picked: the left panel shows only the preview and the face (stains, eyes, nose) of that frame; the
+   list of moves again when none is */
+let faceWasOpen = false;
+function frameMode(){
+  const on = stateSel !== null && !!stateTr, fe = $('frameEdit'), d = $('d-face');
+  if (on === !fe.hidden) return;
+  $('trMenu').hidden = on; fe.hidden = !on;
+  if (on){ faceWasOpen = d.open; $('frameFaceHome').append(d); d.open = true; TP.t = 0; if (!TP.P) refreshSnaps(); }
+  else { $('faceHome').append(d); d.open = faceWasOpen; }
 }
 /* ghosts: while a state is held, the move's start and finish are drawn over the cat as outlines with their leg and
    tail points, so the state can be lined up with them; while the move plays (Play) too. A move that starts and ends
@@ -8456,7 +8569,7 @@ function drawGhosts(){
   }
 }
 function openTransition(id){
-  leaveState(); stateTr = id; snapGhost = [];
+  leaveState(); holdPosition(false); stateTr = id; snapGhost = []; TP.P = null;
   const T = TRANSITIONS[id], last = T.states.length - 1, loop = T.states[0][0] === T.states[last][0];
   $('ghost0Name').textContent = loop ? 'Previous' : 'Start'; $('ghost1Name').textContent = loop ? 'Next' : 'Finish';
   let grid = ''; for (let v = 0; v <= GRID.size; v += 50) grid += `M${GRID.x + v} ${GRID.y}V${GRID.y + GRID.size}M${GRID.x} ${GRID.y + v}H${GRID.x + GRID.size}`;
@@ -8548,7 +8661,7 @@ function samePrevFrame(i){
 }
 function closeTransition(){
   leaveState(); stateTr = null; $('statesPanel').hidden = true; if (typeof markTr === 'function') markTr();
-  if (!$('tab-shape').hidden) selectGroup(editGroup);
+  holdPosition(posEditing()); TP.P = null;
 }
 // a frame picked in the panel is there at once and quite still (no move into it, no breathing, no tail sway), so one frame compares with the next
 function holdStill(rep, home, label){
@@ -8577,7 +8690,7 @@ function selectState(i){
   document.querySelectorAll('#stList .st').forEach(e => e.classList.toggle('on', +e.dataset.i === i));
   if (evalPlan(planT).facing !== way){ plan.startFacing *= -1; plan.endFacing *= -1; }   // (a close jump may start by turning round: he faces the same way in every frame here)
   facing = way;
-  stateSel = i; placeMaskBox(); drawGhosts(); drawJumpCurve();
+  stateSel = i; placeMaskBox(); drawGhosts(); drawJumpCurve(); frameMode(); syncSkel();
   if (shapeOpen) editView = 1;   // (and the stage zoomed in already)
 }
 $('trBtns').innerHTML = Object.entries(TRANSITIONS).map(([id, T]) => `<button class="btn" type="button" data-tr="${id}">${T.btn}</button>`).join('');
