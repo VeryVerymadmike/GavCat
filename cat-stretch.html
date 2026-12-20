@@ -269,8 +269,8 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
       <!-- the belly's shade, along the body: all of it from the shade's centre back, none by the front of the chest -->
       <linearGradient id="bellyFade" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="1.000"/><stop offset="0.2" stop-color="#fff" stop-opacity="0.896"/><stop offset="0.4" stop-color="#fff" stop-opacity="0.648"/><stop offset="0.6" stop-color="#fff" stop-opacity="0.352"/><stop offset="0.8" stop-color="#fff" stop-opacity="0.104"/><stop offset="1" stop-color="#fff" stop-opacity="0.000"/></linearGradient>
       <mask id="bellyMask" maskUnits="userSpaceOnUse" x="-1000" y="-1000" width="3000" height="3000"><rect x="-1000" y="-1000" width="3000" height="3000" fill="url(#bellyFade)"/></mask>
-      <linearGradient id="tongueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0"/><stop offset="0.45"/><stop offset="1"/></linearGradient>
-      <clipPath id="cpTongueTop"><path id="tongueTop"/><rect id="tongueSideL" y="-30" width="0" height="60"/><rect id="tongueSideR" y="-30" width="0" height="60"/></clipPath>
+      <linearGradient id="tongueFill" gradientUnits="userSpaceOnUse" x1="0" y1="-3" x2="0" y2="14"><stop offset="0"/><stop offset="0.45"/><stop offset="1"/></linearGradient>
+      <clipPath id="cpTongueTop"><path id="tongueTop"/></clipPath>
       <clipPath id="cpLegBoxes"><rect id="box-bf"/><rect id="box-ff"/><rect id="box-bn"/><rect id="box-fn"/></clipPath>
       <!-- each upper leg: body colour at the shoulder / hip, easing darker toward its first fold (placed in draw) -->
       <linearGradient id="legFill-bf" gradientUnits="userSpaceOnUse"><stop offset="0"/><stop offset="0.8"/></linearGradient>
@@ -424,7 +424,7 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
         <!-- Siamese: the tail painted again over the lower legs under its layer; placed among them in draw -->
         <g id="tailOnTop" class="coat"><use href="#tail" mask="url(#tailTopMask)"/><use href="#ptTailCoat"/></g>
         <g id="face">
-          <g id="tongueG" display="none"><g clip-path="url(#cpTongueTop)"><path id="tongue" fill="url(#tongueFill)"/><path id="tongueCrease" fill="none" stroke-width="0.6" stroke-linecap="round"/></g></g>
+          <g id="tongueG" display="none"><g clip-path="url(#cpTongueTop)"><path id="tongue" fill="none" stroke="url(#tongueFill)" stroke-linecap="round"/><path id="tongueCrease" fill="none" stroke-width="0.45" stroke-opacity="0.55" stroke-linecap="round"/></g></g>
           <g id="whiskers" stroke="none"></g>
           <g id="whiskers2" stroke="none"></g>
           <g id="eyesIn" clip-path="url(#headClip)">
@@ -774,9 +774,9 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
     <div class="moves" id="tgLicks" role="group" aria-label="Lick to edit"></div>
     <p class="sub">Moment</p>
     <div class="moves looks" id="tgKeys" role="group" aria-label="Moment of the lick to edit"></div>
-    <div class="chips"><label class="chip"><input type="checkbox" id="tgMirror" checked>Mirror sides</label><label class="chip"><input type="checkbox" id="tgOver">In front of the lips</label></div>
+    <div class="chips"><label class="chip"><input type="checkbox" id="tgOver">In front of the lips</label></div>
     <div class="edBox" id="tgBox"></div>
-    <div class="row"><label for="tgRd">Roundness</label><input type="range" id="tgRd" min="0" max="1" step="0.05" disabled><output for="tgRd">–</output></div>
+    <div class="row"><label for="tgW">Thickness</label><input type="range" id="tgW" min="1" max="14" step="0.5"><output for="tgW">–</output></div>
     <div class="actions"><button class="btn" id="tgPlay" type="button">Play this lick</button></div>
   </div>
   <div class="tabpane" id="tab-shape" role="tabpanel" hidden>
@@ -1040,7 +1040,7 @@ const POSES = {
 // fx.round: the back bowed out, the cat curled up (units at the waist; toward its back whichever way up it lies)
 // fx.fore 0…1: the front legs drawn in front of the head (over 0.5; on its spine, paws curled up before its face)
 // fx.flat 0…1: sitting or lying, a back paw on the floor has its whole foot on it, hock to toes (see solveLegs)
-const EXTRAS = { head:{ ear:0 }, eye:{ lid:0, lx:0, ly:0, pr:3.8, cx:4, mood:1, hunt:0 }, mouth:{ tongue:0, tk:0, grip:0, slide:0, cx:38 }, fx:{ swish:0, front:0, spin:0, paw:0, curl:0, view:0, air:0, chest:0, arch:0, round:0, fore:0, flat:0 }, bend:{ bf:1, ff:1, bn:1, fn:1 }, fold:{ bf:0, ff:0, bn:0, fn:0 } };
+const EXTRAS = { head:{ ear:0 }, eye:{ lid:0, lx:0, ly:0, pr:3.8, cx:4, mood:1, hunt:0 }, mouth:{ tongue:0, tk:0, grip:0, slide:0, cx:38 }, fx:{ swish:0, lean:0, front:0, spin:0, axis:0, paw:0, curl:0, view:0, air:0, chest:0, arch:0, round:0, fore:0, flat:0 }, bend:{ bf:1, ff:1, bn:1, fn:1 }, fold:{ bf:0, ff:0, bn:0, fn:0 } };
 function derive(base, ch){
   const o = structuredClone(base);
   for (const k in ch){
@@ -1068,10 +1068,11 @@ POSES.lickReady = derive(POSES.sit, {
   // elbow pushed forward past the chest so the arm shows in the silhouette, wrist up at the mouth
   legs:{ fn:[[290,156],[325,148],[292,126]] },
 });
-POSES.lickDown = derive(POSES.lickReady, { head:{ x:290, y:80, rot:18 }, mouth:{ tongue:1 } });
-// the pull: the tongue stuck on the paw, the head sweeps off to the side at the same height, tilting a little (then the
-// next lick brings it back down onto the paw). It sets off from lickDown's head, edits included (see refreshShapes)
-POSES.lickUp   = derive(POSES.lickReady, { head:{ x:270, y:81, rot:21 }, mouth:{ tongue:1 } });
+// a lick: the paw stays where it was raised to; the tongue comes down just past the elbow (3; lickDown) and the head carries it along the
+// paw to its tip (lickUp), then, tongue in, comes back for the next one (the user, 2026-12-20: it went the other way, toward the body)
+POSES.lickDown = derive(POSES.lickReady, { head:{ x:296, y:87, rot:19 }, mouth:{ tongue:1 } });
+// (it sets off from lickDown's head, edits included: see refreshShapes)
+POSES.lickUp   = derive(POSES.lickReady, { head:{ x:327, y:85, rot:13 }, mouth:{ tongue:1 } });
 // napping: peeks with eyes open and flicks the tail out straight
 POSES.lieAwake = derive(POSES.lie, {
   head:{ y:181, rot:0, ear:2 }, eye:{ lid:0.3, lx:0.2 },
@@ -1389,10 +1390,16 @@ const PAW_RING_TWIN = { rb4:['rf3', 7.6 / 7.2], rf3:['rb4', 7.2 / 7.6], rb5:['rf
 // nearly straight down) it crosses over, shorter as seen from the side, instead of jumping a whole paw from one side to the other in
 // one frame (2026-11-23: lying down and sitting up a back toe jumped ±17 there and back, and the fur with it)
 const TOE_CROSS = 0.35;
+const turnAbout = (q, c, a) => { const n = Math.cos(a), m = Math.sin(a), x = q[0] - c[0], y = q[1] - c[1]; return [c[0] + x * n - y * m, c[1] + x * m + y * n]; };
 function solveLegs(p){
   for (const l in p.legs){
     // a back leg is solved as two bones, thigh + foot (they stay parallel) and the shin, then split (see "back legs: five points")
-    const hind = l[0] === 'b', [h, , pw] = p.legs[l], B = p.bones[l], L1 = hind ? B[0] + B[2] : B[0], L2 = B[1];
+    // a paw led by the footing (p.feet: moved by [x, y], its toes at [x, y] from it): solved once to see where it would be, then again
+    // reaching for where it is to stand, so the knee or elbow goes with it
+    const led = p.feet && p.feet[l], leg0 = p.legs[l]; let lead = null;
+    for (let pass = led ? 0 : 1; pass < 2; pass++){
+    p.legs[l] = leg0;
+    const hind = l[0] === 'b', [hAt, , pw] = p.legs[l], ln = l === 'fn' && p.fx.lean || 0, h = ln ? turnAbout(hAt, p.skel ? p.skel.pel : p.pel, -ln) : hAt, B = p.bones[l], L1 = hind ? B[0] + B[2] : B[0], L2 = B[1];
     const sh = p.shape, w = onFloor(pw) * (1 - ((p.pawAir && p.pawAir[l]) || 0)) * (1 - clamp(p.fx.air, 0, 1)), rP = ankleR(p, l);   // (the paw rests on its wrist / ball ring)   // a stepping paw leaves the floor at once
     const fv = clamp(p.fx.view, 0, 1);
     // leg points dragged in the skeleton view. Front legs: 1, 2 and 3 each move on their own, 3 carrying the paw; 4 turns
@@ -1401,11 +1408,12 @@ function solveLegs(p){
     // at the bones' lengths; 2 and 3 move on their own on top; 5 turns round 4. The paw's points stay above the floor; so
     // does 2, by its own thickness (counting the whole-cat move, see shiftPose): a knee pushed into the floor rests on it
     // instead of being cut off at the floor line
+    const walkUp = p.walkUp && p.walkUp[l] || 0;   // a walking paw off the floor: the floor held up a point dragged below it, and it would push the paw back down all through its step (he glided, 2026-12-20)
     const rest = CAT_BOX.floor - 0.5 - rP, put = (q, i, floor, low = rest) => {
       const dx = sh[l + i + 'x'] || 0, dy = sh[l + i + 'y'] || 0;
-      return dx || dy ? [q[0] + dx, floor && dy > 0 ? Math.min(q[1] + dy, Math.max(q[1], low)) : q[1] + dy] : q;
+      return dx || dy ? [q[0] + dx, floor && dy > 0 ? q[1] + Math.min(dy, Math.max(0, low - q[1])) * (1 - walkUp) : q[1] + dy] : q;
     };
-    const wr0 = [pw[0] - 5 * w * sh.pawW * (1 - fv), pw[1] + w * (rest - pw[1])];   // sole rests on the floor
+    const wr0 = [pw[0] - 5 * w * sh.pawW * (1 - fv) + (lead ? led[0] : 0), pw[1] + w * (rest - pw[1]) + (lead ? led[1] : 0)];   // sole rests on the floor
     const wr = hind ? put(wr0, 4, true) : wr0, wrY = wr[1];
     let d = Math.max(dist(h, wr), 1e-3); const d0 = d, ux = (wr[0]-h[0]) / d, uy = (wr[1]-h[1]) / d;
     const Lmax = (L1 + L2) * (p.legStretch || 1) - 0.01;   // running legs may stretch a little (extended), never more
@@ -1488,9 +1496,12 @@ function solveLegs(p){
     const toe = [w3[0] + (qx * Math.cos(turn) - qy * Math.sin(turn)) * len, w3[1] + (qx * Math.sin(turn) + qy * Math.cos(turn)) * len];
     // raising the paw to lick: the arm swings round close to the shoulder and the paw would whip round with it; it
     // turns evenly instead, from its angle sitting to its angle licking
+    let elbow = null;
     const lc = l === 'fn' && p.fx.curl < 0 ? clamp(p.fx.curl / POSES.lickReady.fx.curl, 0, 1) : 0, lk = lc > 0 && lc < 1 ? smooth(clamp(lc / 0.15, 0, 1)) * smooth(clamp((1 - lc) / 0.15, 0, 1)) : 0;
     if (lk){
-      const [a0, a1] = [POSES.sit, POSES.lickReady].map(P => { const [, , w, t] = solveLegs(applyShape(addLife(P, 0, 0))).legs.fn; return Math.atan2(t[1] - w[1], t[0] - w[0]); });
+      const ends = [POSES.sit, POSES.lickReady].map(P => solveLegs(applyShape(addLife(P, 0, 0))).legs.fn), [a0, a1] = ends.map(([, , w, t]) => Math.atan2(t[1] - w[1], t[0] - w[0]));
+      // the elbow goes straight from one to the other, forward (solved, the paw passing close by the shoulder threw it out behind and whipped it round)
+      { const h1 = put(put(h, 1), 6), [k0, kE] = ends.map(([q, k]) => [k[0] - q[0], k[1] - q[1]]); elbow = [h1[0] + k0[0] + (kE[0] - k0[0]) * lc, h1[1] + k0[1] + (kE[1] - k0[1]) * lc, smooth(clamp(lc / 0.08, 0, 1)) * smooth(clamp((1 - lc) / 0.08, 0, 1))]; }
       const a = a0 + (Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0))) * lc;
       toe[0] += (w3[0] + Math.cos(a) * len - toe[0]) * lk; toe[1] += (w3[1] + Math.sin(a) * len - toe[1]) * lk;
     }
@@ -1505,7 +1516,14 @@ function solveLegs(p){
     // of the foot: see the hock's rule above. sitMid's was dragged under its paw, a pale point below them, 2026-12-15)
     const hFl = CAT_BOX.floor - 0.5 - hockR(p) - (sh.catY || 0), hDn = hind ? smooth(clamp((w3[1] - h[1]) / 30, 0, 1)) * (1 - ((p.pawAir && p.pawAir[l]) || 0)) * (1 - ((p.stepAir && p.stepAir[l]) || 0)) : 0;
     p.legs[l] = hind ? [h, k2f, put(hock, 3, true, hFl + (Math.min(hFl, w3[1]) - hFl) * hDn), w3, toeF]
-                     : [put(put(h, 1), 6), k2f, w3, toeF];
+                     : [put(put(h, 1), 6), elbow ? [k2f[0] + (elbow[0] - k2f[0]) * elbow[2], k2f[1] + (elbow[1] - k2f[1]) * elbow[2]] : k2f, w3, toeF];
+    if (ln){ const Q = p.legs[l], d = [hAt[0] - h[0], hAt[1] - h[1]]; p.legs[l] = [[Q[0][0] + d[0], Q[0][1] + d[1]], [Q[1][0] + d[0] * LICK_LEAN.elbow, Q[1][1] + d[1] * LICK_LEAN.elbow], Q[2], Q[3]]; }   // (leaning to lick: see lickLean)
+    if (led && !pass) lead = [w3[0] + led[0], w3[1] + led[1]];
+    else if (led){   // what the leg's own reach and the dragged points left over
+      const Q = p.legs[l], i = Q.length - 2, dx = lead[0] - Q[i][0], dy = lead[1] - Q[i][1], mv = (q, k) => [q[0] + dx * k, q[1] + dy * k];
+      p.legs[l] = [Q[0], mv(Q[1], hind ? 0.25 : 0.45), ...(hind ? [mv(Q[2], 0.8)] : []), lead, [lead[0] + led[2], lead[1] + led[3]]];
+    }
+    }
   }
   return shiftPose(p);
 }
@@ -1589,6 +1607,7 @@ const MID_OF = { sitMid:['stand', 'sit'], lieMid:['sit', 'lie'], reach:['stand',
 // with the raised paw
 const STATE_OF = { jumpWiggle:'jumpReady', lickDown:'lickReady', lickUp:'lickReady' };
 const HELD_LEGS = new Set(['lickDown', 'lickUp']);   // licking: only the head moves, the legs and the paw stay as in lickReady (leg points saved on these don't count)
+const HELD_KEY = /^(shoulder|hip|belly|ground|spine|sp[A-Z]|tail|withers|cat[XY])/;   // nor the body the legs hang from: the paw shifted and the belly pumped with every lick
 const withDelta = (sh, d) => { const o = { ...sh }; for (const k in d) o[k] = (o[k] || 0) + d[k]; return o; };
 // rolling onto its spine, the cat is layered as sitting until it is on its back (and again from when it tips back up): with On spine's
 // own layers (the head under the near legs) from the first lean, the near legs' fur lay over the face for the roll's first third
@@ -1603,15 +1622,27 @@ function stateBase(k){ const up = STATE_OF[k] && S.states && S.states[STATE_OF[k
 function refreshShapes(){
   for (const k in POSES){
     let d = S.states && S.states[k];
-    if (d && HELD_LEGS.has(k)) d = Object.fromEntries(Object.entries(d).filter(([c]) => !LEG_KEY.test(c)));
+    if (d && HELD_LEGS.has(k)) d = Object.fromEntries(Object.entries(d).filter(([c]) => !LEG_KEY.test(c) && !HELD_KEY.test(c)));
     POSES[k].shape = d && Object.keys(d).length ? withDelta(stateBase(k), d) : stateBase(k);
   }
+  { const a = hindX(POSES.stand) - TURN_AXIS; for (const k of ['standSpun', 'turnA', 'turnMid', 'turnC']) POSES[k].fx.axis = a; }
   // the lick's sideways pull sets off from where the head came down to the paw: lickUp carries lickDown's head moves too
   const dn = S.states && S.states.lickDown;
   if (dn && (dn.headX || dn.headY || dn.headRot)){
     const sh = POSES.lickUp.shape = { ...POSES.lickUp.shape };
     for (const c of ['headX', 'headY', 'headRot']) if (dn[c]) sh[c] = (sh[c] || 0) + dn[c];
   }
+  for (const k of ['lickDown', 'lickUp']) lickLean(POSES[k], POSES.lickReady);
+}
+// licking, the neck gives only so much: past that the chest leans after the head, turning over the hips with the shoulders and the withers, and
+// the raised leg's elbow goes a little along (elbow × of the shoulder's way); the paws stay. (Only the head went, and the neck grew to 1.6 × its length, the user 2026-12-20)
+const LICK_LEAN = { neck:12, soft:8, share:0.95, elbow:0.3 };   // neck: how far the head goes on the neck alone (units); soft: how gradually the chest joins in; share: how much of the rest it takes
+function lickLean(p, p0){
+  const X = q => q.head.x + (q.shape.headX || 0), Y = q => q.head.y - (q.shape.headY || 0), R = p0.rib, c = p0.pel, { neck, soft, share } = LICK_LEAN;
+  const far = Math.max(0, X(p) - X(p0)), go = Math.hypot(far, Math.max(0, Y(p) - Y(p0)) * 0.4), lean = share * soft * (Math.log(1 + Math.exp((go - neck) / soft)) - Math.log(1 + Math.exp(-neck / soft)));
+  const top = [R[0], R[1] - 45], a = lean / Math.max(40, Math.hypot(top[0] - c[0], top[1] - c[1])), n = Math.cos(a), m = Math.sin(a), dx = R[0] - c[0], dy = R[1] - c[1];   // (top: about the withers)
+  p.rib = [c[0] + dx * n - dy * m, c[1] + dx * m + dy * n, ...R.slice(2)]; p.rib[p.rib.length - 1] = R[R.length - 1] + a * 180 / Math.PI;
+p.fx = { ...p.fx, lean:a };   // (the raised leg is solved as if it hadn't leaned, see solveLegs: its paw stays where it is)
 }
 // the shoulder blade (the chest's top): traced from the user's drawing over a real cat skeleton, in a frame where shoulder 1 is at
 // [0, 0] and the withers at [1, 0], and y runs away from the head (toward the ribs), all in that distance. Drawn between each shoulder
@@ -1717,6 +1748,35 @@ function shortenLegs(p){
     leg[2] = [h[0] + (pw[0] - h[0]) * k, h[1] + p.legDrop[l[0] === 'f' ? 0 : 1] + (pw[1] - h[1]) * k];
     p.bones[l] = p.bones[l].map(v => v * k);
   }
+}
+// the tail is as long in every position and move as standing, give or take TAIL_GIVE of it (the user, 2026-12-20: dragged, it was 1.6 × as long lying,
+// and it grew and shrank from a third to twice as he moved). Too long, it ends sooner along the same curve; too short, the curve is drawn larger from
+// its root. Softly, so it never stops short. Moving the tip in a position bends the tail, it can't stretch it
+const TAIL_GIVE = 0.05, TAIL_REF = { of:null, key:'', L:0, busy:false };
+function tailRef(){
+  const R = TAIL_REF, sh = POSES.stand.shape;
+  if (R.busy || !sh) return 0;
+  if (R.of !== sh){ R.of = sh; const key = JSON.stringify(sh);
+    if (key !== R.key){ R.key = key; R.busy = true; try { R.L = applyShape(addLife(POSES.stand, 0, 0, true)).skel.tailLen || 0; } finally { R.busy = false; } } }
+  return R.L;
+}
+const tailLength = T => T.reduce((t, q, i) => i ? t + dist(q, T[i - 1]) : 0, 0);
+const tailFit = (L, L0) => L0 * (1 + TAIL_GIVE * Math.tanh((L / L0 - 1) / TAIL_GIVE));
+// a curve [T, h1, h2, E] made want long: cut there, or larger about T
+function tailCurveFit(B, want){
+  const n = 40, S = Array.from({ length: n + 1 }, (_, i) => bez3(...B, i / n)), cum = [0]; for (let i = 1; i <= n; i++) cum.push(cum[i - 1] + dist(S[i - 1], S[i]));
+  const L = cum[n]; if (!(L > 1)) return B;
+  if (want >= L){ const k = want / L; return B.map(q => [B[0][0] + (q[0] - B[0][0]) * k, B[0][1] + (q[1] - B[0][1]) * k]); }
+  let j = 1; while (j < n && cum[j] < want) j++;
+  const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const t = (j - 1 + (want - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1)) / n, a = lerp2(B[0], B[1], t), b = lerp2(B[1], B[2], t), c = lerp2(B[2], B[3], t), d = lerp2(a, b, t), e = lerp2(b, c, t);
+  return [B[0], a, d, lerp2(d, e, t)];
+}
+// and six points (facing you, where the spine doesn't draw it): each segment as much shorter or longer
+function tailPointsFit(T, L0){
+  const L = tailLength(T); if (!(L0 > 1) || !(L > 1)) return T;
+  const k = tailFit(L, L0) / L, out = [T[0]]; for (let i = 1; i < T.length; i++) out.push([out[i - 1][0] + (T[i][0] - T[i - 1][0]) * k, out[i - 1][1] + (T[i][1] - T[i - 1][1]) * k]);
+  return out;
 }
 function applyShape(p){
   shortenLegs(p);
@@ -1990,14 +2050,18 @@ function applyShape(p){
     const nz = q => { const l = Math.hypot(q[0], q[1]) || 1; return [q[0] / l, q[1] / l]; };
     const bk = nz([spT[0] - C.hTb[0], spT[1] - C.hTb[1]]), uM = nz([Mt[0] - spT[0], Mt[1] - spT[1]]), de = nz([bk[0] * 0.5 + uM[0], bk[1] * 0.5 + uM[1]]), L1 = dist(spT, Mt);
     const c1 = [spT[0] + de[0] * L1 * 0.6, spT[1] + de[1] * L1 * 0.6], c2 = [(8 * Mt[0] - spT[0] - 3 * c1[0] - E0[0]) / 3, (8 * Mt[1] - spT[1] - 3 * c1[1] - E0[1]) / 3];
-    C.E = E; C.hTt = plus(c1, off('spTt')); C.hEt = plus(c2, [E[0] - E0[0], E[1] - E0[1]], off('spEt'));
-    const S = Array.from({ length: 41 }, (_, i) => bez3(spT, C.hTt, C.hEt, E, i / 40)), cum = [0];
-    for (let i = 1; i < S.length; i++) cum.push(cum[i - 1] + dist(S[i - 1], S[i]));
-    const N = [0, 1, 2, 3, 4, 5].map(i => { const want = cum[40] * i / 5; let j = 1; while (j < 40 && cum[j] < want) j++;
-      const q = lerp2(S[j - 1], S[j], (want - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1)), w = (1 - i / 5) ** 2; return [q[0] + dn[0] * tr * w, q[1] + dn[1] * tr * w]; });
-    p.tail = p.tail.map((q, i) => lerp2(q, N[i], kS));
+    let B = [spT, plus(c1, off('spTt')), plus(c2, [E[0] - E0[0], E[1] - E0[1]], off('spEt')), E];
+    const along = B => { const S = Array.from({ length: 41 }, (_, i) => bez3(...B, i / 40)), cum = [0];
+      for (let i = 1; i < S.length; i++) cum.push(cum[i - 1] + dist(S[i - 1], S[i]));
+      return [[0, 1, 2, 3, 4, 5].map(i => { const want = cum[40] * i / 5; let j = 1; while (j < 40 && cum[j] < want) j++;
+        const q = lerp2(S[j - 1], S[j], (want - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1)), w = (1 - i / 5) ** 2; return [q[0] + dn[0] * tr * w, q[1] + dn[1] * tr * w]; }), cum[40]]; };
+    // (its length is that of the tail it makes, its points: curled tight, they are closer together than along the curve)
+    let [N, cl] = along(B); const L0 = tailRef(), was = p.skel.tailLen = tailLength(N);
+    if (L0 > 1 && was > 1){ const want = tailFit(was, L0); for (let k = 0; k < 4; k++){ const l = tailLength(N); if (Math.abs(l - want) < 0.3) break; B = tailCurveFit(B, cl * clamp(want / l, 0.3, 3)); [N, cl] = along(B); } }
+    [, C.hTt, C.hEt, C.E] = B;
+    p.tail = tailPointsFit(p.tail, tailRef()).map((q, i) => lerp2(q, N[i], kS));
     p.tailIn = [sp[1][0] + dn[0] * tr, sp[1][1] + dn[1] * tr];
-  }
+  } else p.tail = tailPointsFit(p.tail, tailRef());
   // no chest: the spine from the withers to the head is the top of the neck, the neck hangs under it, as thick as it is (its middle
   // a neck's radius below the line at the withers, 0.9 of it at the head; neckOff: how far its head end is from the head's middle). It
   // bends with the spine's neck curve (neckH: that curve's two handles, from the withers and from the head)
@@ -2047,7 +2111,8 @@ const STEP_WINDOWS = (() => {
 })();
 const smooth = t => t * t * (3 - 2 * t);
 function spinPart(u, front){ const d = SPIN.lag * (1 - clamp(front, 0, 1)); return clamp((u - d) / (1 - SPIN.lag), 0, 1); }
-function spinX(x, z, th){ return TURN_AXIS + (x - TURN_AXIS) * Math.cos(th) - z * Math.sin(th); }
+let spinAxis = TURN_AXIS;   // the line it turns round (fx.axis from the middle: its hind paws, see turnPivot)
+function spinX(x, z, th){ return spinAxis + (x - spinAxis) * Math.cos(th) - z * Math.sin(th); }
 const frontness = x => (x - 110) / 200;
 // body volume while turning: the side outline is cut into vertical slices; each slice is drawn as an
 // oval that keeps its height and gains its real width as it turns toward you, so the body stays round
@@ -2103,14 +2168,22 @@ function eggPath(x, cy, rx, ry, n = 12){
 }
 function spinPose(p){
   const u = clamp(p.fx.spin, 0, 1);
-  p.vol = null;
+  p.vol = null; p.turned = null;
   if (u <= 0.0005) return p;
+  spinAxis = TURN_AXIS + (p.fx.axis || 0);
   const ang = q => Math.PI * smooth(q);
   const thM = ang(spinPart(u, 0.5)), sM = Math.sin(thM);
   const band = p.fx.chest < 0.5 && p.skel, J0 = band && p.skel.joints;
   const { slices, w } = bodySlices(p.body, band && ['shoulderR', 'shoulderL', 'waistR', 'waistL'].map(j => [J0[j][0], J0[j][1], J0[j][3] || J0[j][2]]));
   // (each slice as high as it is from the start, opening by its own turn, and narrower toward the chest and the rump, as a body's ends are: they
   // grew from a dot, all by the middle's turn, the end ones at full width, so a lump came out of the chest ahead of it, 2026-12-15)
+  // (for the fur inside: what of him shows at each x, as a body with flat sides and a round chest and rump, its slices turned as below. s runs along the
+  // side seen first, as x does, on round his chest and back along the other; only what faces you and has nothing of him before it, left to right)
+  { const xs = p.body.map(q => q[0]), a = Math.min(...xs), b = Math.max(...xs), ry = slices.reduce((t, q) => Math.max(t, q[2]), 0), r = Math.max(4, Math.min(0.8 * ry * (p.shape.bodyW ?? BODY_EGG.w), (b - a) / 2 - 2)), c0 = a + r, c1 = b - r, far = 2 * c1 + Math.PI * r;
+    const at = s => { const q = s <= c1 ? s : far - s; if (s > c1 && q > c1){ const f = Math.PI / 2 - (s - c1) / r; return [c1 + r * Math.cos(f), r * Math.sin(f)]; } const z = q === s ? r : -r; if (q >= c0) return [q, z]; const f = (c0 - q) / r; return [c0 - r * Math.sin(f), z * Math.cos(f)]; };
+    const n = 120, s0 = c0 - Math.PI / 2 * r, P = Array.from({ length:n }, (_, i) => { const s = s0 + (far - 2 * s0) * i / (n - 1), [x, z] = at(s), th = ang(spinPart(u, frontness(x))); return [spinX(x, z, th), s]; });
+    let best = [0, 0], i0 = 0; for (let i = 1; i <= n; i++) if (i === n || P[i][0] <= P[i - 1][0] + 0.02){ if (P[i - 1][0] - P[i0][0] > P[best[1]][0] - P[best[0]][0]) best = [i0, i - 1]; i0 = i; }
+    p.turned = { at: P.slice(best[0], best[1] + 1).filter((q, i, A) => i % 2 === 0 || i === A.length - 1), far, th: thM }; }
   p.vol = slices.map(([x, cy, ry], i) => {
     const th = ang(spinPart(u, frontness(x))), sn = Math.abs(Math.sin(th)), cs = Math.abs(Math.cos(th)), end = Math.max(0, Math.abs((i + 0.5) / slices.length * 2 - 1) - 0.35) / 0.65;
     return { x: spinX(x, 0, th), y: cy, rx: Math.max(w * 0.75 * cs, ry * (p.shape.bodyW ?? BODY_EGG.w) * Math.sqrt(1 - end * end) * sn) * clamp(sn * 2.5, 0, 1), ry: ry * 0.96 };
@@ -2417,10 +2490,10 @@ Object.assign(DEFAULTS, {
   states:{"sitMid": {"ff1x": -10.46, "ff1y": -10.46, "fn1x": 11.5, "fn1y": -12.96, "ff2x": -44.658, "ff2y": -30.49, "ff3x": -16.351, "ff3y": -59.106, "ff4x": -15.72, "ff4y": 1.18, "fn3x": -23.625, "fn3y": -42.842, "fn4x": -10.03, "fn4y": 1.18, "fn2x": -33.809, "fn2y": -30.408, "headX": -26.979, "headY": -14.841, "tail1x": 2.67, "tail1y": -15.34, "catX": 18.227, "catY": 0.108, "ribW": -0.1762, "ribH": 0.1495, "neckW": -0.0213, "toeR": 0.1068, "legThick": 0.0373, "pawW": -0.1015, "pawH": -0.1549, "eyeSize": -0.0534, "eyeGap": -0.267, "eyeX": 1.0683, "eyeY": 0.267, "shoulderSpread": -0.5181, "shoulderX": 1.6025, "shoulderY": 3.2051, "hipSpread": -0.5822, "hipX": -2.6709, "hipY": -1.8696, "hipSize": 0.1015, "fPawX": 4.2734, "fPawY": 10.6837, "fMidX": 6.6773, "fMidY": -14.423, "spineCurve": -6.6773, "thighW": 0.5288, "foldR": -0.2297, "bellyShade": 16.8269, "bellyTilt": 7.4786, "bellyHf": -0.2403, "bellyHr": -0.0748, "muzzleSize": -0.032, "groundFlat": 0.267, "headRot": -2, "bellyX": 7.03, "bellyY": 9.07, "ff4a": 176.57, "fn4a": 18.685, "bn1x": 3.765, "bn1y": 39.236, "bf1x": 10.823, "bf1y": 38.283, "bn4x": -1.534, "bn4y": 3.956, "bf4x": 17.387, "bf4y": -0.637, "bn3x": 5.779, "bn3y": -44.128, "bn2x": 20.175, "bn2y": 6.947, "bf3x": -29.343, "bf3y": -6.895, "bf2x": 28.591, "bf2y": 17.114, "spTx": -39.67, "spTy": -19.718, "withers": -2.973, "withersX": -29.743, "spMx": -0.585, "spMy": -3.898, "bf5a": -5.26, "bn5a": -29.507, "bf0x": -48.698, "bf0y": -44.766, "bn0x": -47.361, "bn0y": -44.175, "bn6x": 19.359, "rf2": -0.12, "bf6x": -22.143, "bf6y": 7.345, "bn6y": 7.345, "fn6x": -10.683, "fn6y": 8.1, "ff6x": -10.685, "ff6y": 3.1, "spWbx": -6.14, "spWby": 2.11, "spMwx": 4.17, "spMwy": 0.83, "spTbx": 1.28, "spTby": -9.31, "spEx": -10.92, "spEy": 68, "spEtx": -29.96, "spEty": 23.21, "spTtx": 8.35, "spTty": 41.98, "tail2x": 6.16, "tail2y": -6.81, "tail3x": 3.9, "tail3y": -12.75}, "lieMid": {"fn4x": 1.44, "fn4y": 25.77, "fn3x": 4.24, "fn3y": 19.59, "ff3x": 1.81, "ff3y": 11.17, "ff4x": -3.55, "ff4y": 16.13, "fn2x": -1.32, "fn2y": 17.03, "ff2x": -13.91, "ff2y": 22.88, "ff1x": -18.33, "ff1y": 6.18, "catX": 16.99, "catY": 1, "bn4x": 6.88, "bn4y": 6.02, "bf4x": 8.9, "bf4y": 7.17, "bn5a": -166.75, "bn2x": -32.56, "bn2y": 11.97, "bf2x": 28.52, "bf2y": 44.89}, "reach": {"ff2x": -11.02, "ff2y": 6.97, "fn2x": -9.84, "fn2y": 11.01, "ff1x": -1.96, "ff1y": 6.42, "fn1x": -7.08, "fn1y": 13.08, "headX": 3.21, "headY": -7.35, "bn1x": -2.99, "bn1y": -8.5, "bf1x": -0.49, "bf1y": -8.5}, "faceMid": {"fn1x": -5.21, "fn1y": -18.11, "ff1x": -0.17, "ff1y": 13.49, "fn2x": -3.42, "fn2y": -17.1, "fn4x": -2.94, "fn4y": 2.36, "fn3x": -11.7, "fn3y": 1.18, "ff4x": -3.63, "ff4y": 14.09, "ff3x": -2.11, "ff3y": 14.09, "ff2x": -2.85, "ff2y": 5.91, "bn1x": -0.24, "bn1y": -1.18, "bn4x": -4.59, "bf5a": -100.46, "bf2x": -3.85, "bf2y": 32.77}, "jumpReady": {"fn1x": -15, "fn1y": -10, "headX": -32.38, "headY": 9.77, "spineCurve": -5.5, "bn1y": 5, "bf1y": 5}, "jumpPush": {"ff1x": 52.74, "ff1y": 35.23, "fn1x": 15.13, "fn1y": 54.16, "ff2x": 78.73, "ff2y": 49.6, "fn2x": 56.58, "fn2y": 47.75, "fn3x": 48.16, "fn3y": 58.18, "ff3x": 56.64, "ff3y": 49.38, "fn4x": 10.46, "fn4y": 73.86, "ff4x": 42.05, "ff4y": 59.08, "headX": 13.2, "headY": -18.02, "headRot": -3, "spineCurve": 5, "t1x": -7.66, "t1y": -3.23, "ff4a": -153, "fn4a": -180.3, "catX": 17.72, "catY": -2.3, "tail1x": -19.59, "tail1y": 22.95, "bn1x": -16.98, "bn1y": 57.29, "bf1x": -16.96, "bf1y": 52.28, "bn4x": -12.34, "bn4y": -16.13, "bf4y": -31.13, "bn5a": -108.71, "bf5a": -97.11, "bf3x": 14.51, "bf3y": -20.18, "bf2x": 13.26, "bf2y": -2}, "jumpFly": {"fn1x": 2.92, "fn1y": -89.72, "ff1x": -9.4, "ff1y": -71.58, "ff2x": -27.47, "ff2y": 17.05, "fn2x": -10.18, "fn2y": 10.24, "fn3x": -84.89, "fn3y": 15.58, "fn4x": -64.34, "fn4y": 46.38, "ff3x": -95.66, "ff3y": 31.98, "ff4x": -40.9, "ff4y": 39.48, "headX": -42.47, "headY": -5.52, "t1x": 8.11, "t1y": -42.52, "t2x": 0.92, "t2y": -36.49, "t4x": -0.18, "t4y": 23.74, "t5x": 2.32, "t5y": 57.08, "t3x": 0.53, "t3y": -10.55, "tail1x": 6.37, "tail1y": -163.49, "tail2x": 15.93, "tail2y": 1.44, "tail3x": 29.27, "tail3y": 0.83, "ff4a": 40.8, "fn4a": -9.4, "headRot": 6, "spineCurve": 28, "bn1x": 9.52, "bn1y": -111.01, "bf1x": 24.52, "bf1y": -121.01, "bn4x": -3.06, "bn4y": -30.58, "bf4x": 0.98, "bf4y": -70.18, "bn5a": 74.53, "bf5a": -79.77, "bn3x": -19.2, "bn3y": -36.92, "bn2x": -5.22, "bn2y": -6.45, "bf3x": -6.73, "bf3y": -13.93, "bf2x": -6.64, "bf2y": -5.92}, "jumpReach": {"t1x": -1.77, "t1y": -6.75, "t2x": -34.8, "t2y": 30.12, "t3x": -50.78, "t3y": 54.86, "t4x": -82.04, "t4y": 85.79, "t5x": -134.25, "t5y": 101.48, "ff1x": 5.42, "ff1y": -18.72, "fn1x": -31.7, "fn1y": -45.62, "fn2x": 27.85, "fn2y": 19.3, "ff2x": 27.24, "ff2y": 20.27, "headX": -59.2, "headY": -16.86, "headRot": -27, "tail1x": -93.53, "tail1y": 6.38, "tail2x": 17.31, "tail2y": -15.92, "tail3x": 55.2, "tail3y": -49.23, "spineCurve": -20.5, "bn1x": -69.36, "bn1y": 35.46, "bf1x": -64.4, "bf1y": 35.49, "bn4x": -15.59, "bn4y": 27.02, "bf4x": 16.15, "bf4y": 31.63, "bn5a": -123.28, "bf5a": -56.74}, "jumpAbsorb": {"headX": -51.8, "headY": -25.6, "ff2x": 17.95, "ff2y": 19.24, "fn2x": 8.56, "fn2y": 23.04, "fn1x": -14.12, "fn1y": 0.47, "spineCurve": 17.5, "tail1x": -4, "tail1y": -79.5, "tail2x": 32.56, "tail2y": -92.04, "tail3x": 10.08, "tail3y": -80.27, "bn1x": 16.23, "bn1y": -34.13, "bf1x": 26.23, "bf1y": -34.13, "bn4x": -26.78, "bn4y": -37.78, "bf4x": -20.25, "bf4y": -60, "bn5a": -74.91, "bf5a": -56.85, "bn3x": -22.21, "bn3y": -67.56, "bn2x": -24.3, "bn2y": -22.17, "bf3x": -7.79, "bf3y": -4.55, "bf2x": -8.42, "bf2y": -1.4}, "jumpRise": {"tail1x": -64.44, "tail1y": -8.25, "tail2x": 39.77, "tail2y": 22.37, "tail3x": 44.79, "tail3y": 64.69, "headX": -23.4, "headY": 34.57, "fn1x": -3.7, "fn1y": -11.14, "ff1x": -2.46, "ff1y": -17.68, "ff2x": 54.95, "ff2y": 2.54, "fn2x": 35.09, "fn2y": 13.84, "fn3x": 34.04, "fn3y": 47.72, "ff3x": 41.08, "ff3y": 26.28, "fn4a": -565, "ff4a": -177.7, "spineCurve": 27.5, "headRot": -20, "catX": 40.91, "catY": -5.87, "bn1x": -38.85, "bn1y": 29.16, "bf1x": -49.6, "bf1y": 25.11, "bn4x": 108.74, "bn4y": -9.29, "bf4x": 103.17, "bf4y": -1.07, "bn5a": 4.15, "bf5a": 49.8, "bn3x": -9.17, "bn3y": -27.87, "bn2x": 4.71, "bn2y": -6.32, "bf3x": 17.71, "bf3y": -10.36, "bf2x": 12.28, "bf2y": -16.38}, "lickReady": {"fn2x": -50.86, "fn2y": 15.65, "fn1x": -4, "fn1y": 6, "fn3x": 20.88, "fn3y": 5.82, "fn4a": -358.4, "ff1x": -12, "ff1y": -7, "ff2x": 5.53, "ff2y": -6.15, "ff3x": 14.66, "ff3y": 6.18, "ff4a": -326.7, "bellyX": -22.63, "bellyY": -22.58, "bellyTilt": 43, "bellyHr": 0.05, "bf1x": -11.52, "bf1y": 2.91, "bn4x": -6.39, "bn2x": -4.69, "bn2y": -4.5, "bf2x": 41.98, "bf2y": 46.2}, "lickDown": {"fn2x": -14.21, "fn2y": 2.49, "fn4a": -82, "fn3x": 5, "fn3y": 24, "headRot": -7, "headX": -1.32, "headY": -7.65, "fn1x": 0, "fn1y": 10, "bellyX": -28.02, "bellyY": 14.03, "groundFlat": 0.17, "groundReach": -3, "shoulderX": -7.5, "shoulderY": 4}, "runStart": {"fn1x": -38.84, "fn1y": -9.95, "ff1x": -28, "ff1y": -9.42, "ff3x": 6.97, "ff3y": -12.24, "ff2x": 58.82, "ff2y": -11.95, "headX": -6.32, "headY": 13.26, "ff4a": -2, "fn4a": -252.2, "fn3x": -63.44, "fn3y": -0.99, "fn2x": 12.81, "fn2y": -15.19, "spineCurve": 7.5, "tail1x": -4.35, "tail1y": -20.4, "tail2x": 11.1, "tail2y": 35.07, "tail3x": 0.48, "tail3y": 48.56, "bn1x": 1.2, "bn1y": 5.05, "bf1x": -3.35, "bf1y": 12.7, "bn4x": -19.66, "bn4y": 0.2, "bf4x": 5.26, "bf4y": -2.15, "bn5a": -47.45, "bf5a": -159.98}, "runLand": {"ff4a": -36.8, "tail1x": -4.27, "tail1y": -17.79, "tail3x": 5.45, "tail3y": -56.05, "tail2x": 16, "tail2y": 5.04, "headX": -4.77, "headY": -29.19, "spineCurve": 14, "fn1x": -20.39, "fn1y": 1.46, "bn1x": 12.99, "bn1y": -21.13, "bf1x": 7.99, "bf1y": -26.13, "bn4x": -16.52, "bn4y": -29.08, "bf4x": 17.36, "bf4y": -6.21, "bn5a": -33.31, "bf5a": 112.64, "bn3x": -29.4, "bn3y": 2.65, "bn2x": -30.59, "bn2y": 6.64, "bf3x": -22.42, "bf3y": -26.56, "bf2x": -22.64, "bf2y": 14.31}, "runGather": {"tail1x": -9.14, "tail1y": 8.8, "fn3x": -4.39, "fn3y": 5.78, "fn2x": -16.49, "fn2y": 32.95, "ff2x": -17.85, "ff2y": 20.17, "ff1x": -15.65, "ff1y": 1.73, "fn1x": -36.59, "fn1y": -2.34, "ff3x": 15.02, "ff3y": 1.27, "ff4a": -158.7, "fn4a": -208.4, "headRot": -3, "headX": -18.95, "headY": -9.84, "bn1x": -6.62, "bn1y": 23.98, "bf1x": 8.38, "bf1y": 23.98, "bn4x": -1.85, "bf4x": 0.36, "bf4y": 15.42}, "runPush": {"tail1x": -4.62, "tail1y": -6.16, "spineCurve": -2, "fn1x": -30.59, "fn1y": -5.65, "ff4a": -42.7, "fn4a": 62.8, "fn3x": -19.08, "fn3y": -17.5, "fn2x": -4.3, "fn2y": -8.17, "headX": -4.63, "headY": -4.42, "ff1x": -14.46, "ff1y": -5.2, "ff3x": 17.99, "ff3y": -8.68, "ff2x": 5.81, "ff2y": 8.15, "bn1x": 6.53, "bn1y": 23.83, "bf1x": 6.53, "bf1y": 23.83, "bn4x": 0.77, "bn4y": 6.5, "bf4x": -17.45, "bn5a": 40.75}, "runFly": {"catX": -6.32, "catY": -17.97, "fn1x": -18.71, "fn1y": 2.88, "fn2x": 32.77, "fn2y": -23.47, "fn3x": 25.13, "fn3y": -20.93, "ff2x": 68.94, "ff2y": -8.01, "ff3x": 82.04, "ff3y": -0.71, "ff4a": -156.2, "fn4a": -86.2, "spineCurve": 15.5, "headX": -6.01, "headY": -18.82, "tail1x": -14.69, "tail1y": 13.68, "bn1x": -16.68, "bn1y": 9.05, "bf1x": -16.68, "bf1y": 9.05, "bn4x": -90.78, "bn4y": 9.37, "bf4x": -48.46, "bf4y": -8.23, "bn5a": 64.62, "bf5a": 84.71}, "runLanding": {"tail1x": 8.47, "tail1y": -16.44, "tail3x": -1.38, "tail3y": -22.28, "tail2x": 10.64, "tail2y": 3.35, "spineCurve": -13, "bn1x": 13.33, "bn1y": -16.65, "bf1x": 16.65, "bf1y": -16.63, "bn4x": 2.81, "bn4y": 12.34, "bf4x": -3.89, "bf4y": 2.32, "bn5a": -17.54, "bf5a": 47.1, "bn3x": -13.79, "bn3y": -35.32, "bn2x": -15.73, "bn2y": 5.4, "bf3x": -27.21, "bf3y": -0.84, "bf2x": -27.37, "bf2y": -1.34}, "runStop": {"ff1x": -5, "ff1y": -15, "fn1x": -16.14, "fn1y": -11.2, "headX": -0.84, "headY": 5.7, "spineCurve": 6.5}, "spineTip": {"fn2x": 15, "fn2y": -1, "fn3x": -8, "fn3y": 19, "fn4a": 284.1, "ff2x": 21, "ff2y": -4, "ff3x": 54, "ff3y": -10, "ff4a": -9.5, "headX": -4, "headY": -18.88, "spineCurve": 2.5, "tail1x": 16.5, "tail1y": -3.5, "bn1x": -12.5, "bn1y": 0.5, "bn4x": -18, "bn4y": 6, "bf4x": -45, "bf4y": -4, "bn5a": 49.41, "bf5a": -15.2, "bn3x": -1.09, "bn3y": 8.22, "bn2x": 3.02, "bn2y": -3.11, "bf3x": 37.58, "bf3y": 0.79, "bf2x": 28.18, "bf2y": -34.74}, "spineBack": {"fn1x": -4.51, "fn1y": 3.07, "ff1x": 1.39, "ff1y": -4.78, "fn2x": 3, "fn2y": -16, "fn3x": -29, "fn3y": 13, "fn4a": 201.1, "ff2x": 6, "ff2y": -5, "bf4x": -35, "bf4y": 4, "bn5a": -11.93, "bf5a": 72.15, "bn3x": -2.67, "bn3y": 8.68, "bn2x": -4.5, "bn2y": 5.76, "bf3x": 5.26, "bf3y": -10.5, "bf2x": 0.4, "bf2y": -14.74}, "spineKickA": {"tail1x": 0, "tail1y": -8, "fn1x": 0, "fn1y": 0, "ff2x": 0, "ff2y": -10, "fn2x": 12, "fn2y": 5, "fn3x": -1, "fn3y": 8, "bf4x": -1, "bf4y": -24, "bn5a": 1.91, "bf5a": -178.12, "bn3x": 11.53, "bn3y": 1.6, "bn2x": 4.43, "bn2y": -5.1, "bf3x": 53.89, "bf3y": -11.15, "bf2x": 33.73, "bf2y": -43.28}, "spineKickB": {"fn1x": 0, "fn1y": 0, "fn2x": -4, "fn2y": -2, "fn3x": -14, "fn3y": 26, "fn4a": -65.3, "ff2x": 15, "ff2y": 5, "bn1x": 10, "bn4x": 32, "bn4y": -97, "bf4x": 9, "bf4y": -13, "bn5a": 96.34, "bf5a": 68.6, "bn3x": -20.59, "bn3y": 13.78, "bn2x": -21.15, "bn2y": 6.1, "bf3x": 3.81, "bf2x": -9.94, "bf2y": -11.28}, "spineUp": {"headX": -41.5, "headY": -42.18, "hipSize": -0.28, "headRot": -10, "fn2x": 2, "fn2y": -31, "ff2x": 8, "ff2y": -17, "ff3x": 15, "ff3y": 0, "tail1x": 60, "tail1y": 12, "spineCurve": 1, "bn1x": 47.8, "bn1y": -37.17, "bf1x": 14.25, "bf1y": -8.19, "bn4x": 25, "bn4y": -37, "bf4x": -20, "bf4y": -90.9, "bn5a": -20.14, "bf5a": -117.6, "bn3x": -8.62, "bn3y": 0.16, "bn2x": -7.83, "bn2y": 1.65, "bf3x": 19.96, "bf3y": -20.27, "bf2x": -3.2, "bf2y": -24.15}, "spineLean": {"headRot": 20, "headX": -42.5, "headY": -22.95, "tail1x": 10, "tail1y": 0, "thighW": 0.09, "hipSize": -0.4, "fn1x": -15.02, "fn1y": 3.58, "fn3x": -19, "fn3y": -17, "fn4a": 147.2, "ff3x": 28, "ff3y": 12, "ff2x": 31, "ff2y": -16, "fn2x": -3.55, "fn2y": -8.86, "spineCurve": -2.5, "bn1x": 9.75, "bn1y": -14.07, "bf1x": 11.16, "bf1y": 8.91, "bf4x": 35, "bn5a": -147.67, "bf5a": -45.19, "bn2x": 14.71, "bn2y": 16.34, "bn3x": 5.04, "bn3y": -10.22}, "spineCrouch": {"headX": -10.33, "headY": 19.76, "spineCurve": 18.5}, "lickUp": {"fn4a": 29.9, "fn3x": 0, "fn3y": 5, "fn2x": -15, "fn2y": -5}, "first:sit": {"tail1x": 1.08, "tail1y": 17.22, "bn1x": -6.11, "bn1y": 26.48, "bf1x": -25.1, "bf1y": 21.42, "bn4x": -0.81, "bf4x": 2.34, "bn5a": -21.22, "bf5a": -18.99, "bn0x": -24.244, "bn0y": -8.86, "bn2x": 26.617, "bn2y": 9.041, "bn3x": -11.068, "bn3y": -1.12, "bf2x": 37.715, "bf2y": 6.755, "bf3x": -31.794, "bf3y": -5.871, "spMx": 6.384, "spMy": -15.213, "withers": 21.243, "withersX": -16.6, "ff6x": -18.667, "ff6y": -27.108, "fn6x": -0.994, "fn6y": -32.284, "spWbx": -3.14, "spWby": -7.5, "spTbx": -10.45, "spTby": -16.27, "spTx": -10.57, "spTy": 6.441, "bf0x": -13.968, "bf0y": -2.599, "ff2x": -21.376, "ff2y": -13.684, "fn2x": -17.86, "fn2y": -17.196, "fn3x": -10.919, "fn3y": -34.976, "fn4a": -19.215, "ff3x": -6.52, "ff3y": -35.05, "ff4a": -27.15, "spEx": -7.41, "spEy": 5.97, "spEtx": 8.11, "spEty": -0.52, "spTtx": 8.3, "spTty": 10.67, "tail2x": -24.06, "tail2y": 12.86, "tail3x": -19.32, "tail3y": 9.05, "bf6x": -34, "bf6y": -15.5}, "turnMid": {"bn1x": 9.84, "bn1y": 3.86, "spTx": 5.34, "spTy": 1.83, "bf1x": 13.14, "bf1y": -2.06, "bn2x": -3.75, "bn2y": -4.01}},
   jumpKeys:{"push": 0.07, "rise": 0.29, "fly": 0.62, "reach": 0.94},
   tongue:{"cursor": {"up": {"pts": [[-7.5, -1.5, 0.45], [0, -1, 0], [7.5, -1.5, 0.45], [6.5, 7, 0], [5.5, 12, 1], [0, 14.5, 1], [-5.5, 12, 1], [-6.5, 7, 0]], "over": 0}, "out": {"pts": [[-7, -8, 1], [0, -4, 0], [7, -8, 1], [6, 1, 1], [5, 6.5, 1], [0, 11, 1], [-5, 6.5, 1], [-6, 1, 1]], "over": 0}, "back": {"pts": [[-7, 0.5, 1], [0, -0.5, 1], [7, 0.5, 1], [7, 3.5, 0], [6.5, 7.5, 1], [0, 1, 1], [-6.5, 7.5, 1], [-7, 3.5, 0]], "over": 0}, "in": {"pts": [[-8.5, -2.5, 1], [0, -9, 0], [8.5, -2.5, 1], [8.5, 0, 0], [6, 3, 1], [0, 6, 1], [-6, 3, 1], [-8.5, 0, 0]], "over": 0}}, "paw": {"in": {"pts": [[-3, -1, 1], [0, -1, 0], [3, -1, 1], [3, 0, 0], [3.5, 2.5, 1], [0, 3, 0], [-3.5, 2.5, 1], [-3, 0, 0]], "over": 0}, "out": {"pts": [[-4, -4, 1], [0, -4, 0], [4, -4, 1], [4.5, 2, 0], [5.5, 5, 1], [0, 5, 1], [-5.5, 5, 1], [-4.5, 2, 0]], "over": 0}, "on": {"pts": [[-5, -4, 1], [0, -4, 0], [5, -4, 1], [5.5, 3, 0], [6, 6, 1], [0, 5.5, 1], [-6, 6, 1], [-5.5, 3, 0]], "over": 0}, "off": {"pts": [[-3.5, -4, 1], [0, -4, 0], [3.5, -4, 1], [3.5, 1, 0], [3, 5, 1], [0, 6, 1], [-3, 5, 1], [-3.5, 1, 0]], "over": 0}}},
-  legs5:1, haloBlur:{"round": [[1.45, 1.2, 2.45, 1.05]]},
-  haloWidth:{"round": [[1, 1.25, 1.75, 2], [12.25, 6.5, 9.25, 2]]},
-  lineColor:{"round": [["#522d0a", "#170903", "#ba796d", "#ebe1db"], ["#141010", "#141010", "#141010", "#141010"]]},
-  haloColor:{"round": [["#2f1604", "#502e0c", "#9f5b23", "#d2b7ad"], ["#f6dcb6", "#f6dcb6", "#f6dcb6", "#f6dcb6"]]},
+  legs5:1, haloBlur:{"round": [[1.45, 1.2, 2.45, 1.05]], "sleeping": [[1.45, 0.85, 2.45, 1.6]]},
+  haloWidth:{"round": [[1, 1.25, 1.75, 2], [12.25, 6.5, 9.25, 2]], "sleeping": [[1.45, 1, 0, 1.75], [1.45, 4.6, 0, 2.6]]},
+  lineColor:{"round": [["#522d0a", "#170903", "#ba796d", "#ebe1db"], ["#141010", "#141010", "#141010", "#141010"]], "sleeping": [["#3e2004", "#331305", "#ba796d", "#6f5444"], ["#522d0a", "#170903", "#ba796d", "#ebe1db"]]},
+  haloColor:{"round": [["#2f1604", "#502e0c", "#9f5b23", "#d2b7ad"], ["#f6dcb6", "#f6dcb6", "#f6dcb6", "#f6dcb6"]], "sleeping": [["#2f1604", "#502e0c", "#9f5b23", "#90837f"], ["#2f1604", "#502e0c", "#9f5b23", "#d2b7ad"]]},
   gradMain:[0.501, 0.898, 0.5, 0.113, 0.63], gradCheekL:[0.927, 0.586, -0.121, 0.338, 0.771],
   gradCheekR:[0.393, 0.487, 1.17, 0.38, 0.672],
   openFace:{"hs1p4y": -0.922, "hs1p3x": -0.157, "hs1p3y": -1.902, "hs1p3oy": 8.5, "hs1p3iy": -8.5, "hs1p3ox": 9, "hs1p3ix": -9, "hs1p4iy": 8.5, "hs1p4oy": -8.5, "hs0p5x": 6.5, "hs0p5y": 5.5, "hs0p3x": -7.5, "hs0p3y": 6.5, "hs0p3ix": -1.52, "hs0p3ox": 1.52, "hs0p4y": 8.078, "hs0p4oy": -1.461, "hs0p4iy": 1.461, "hs0p4ox": 11.284, "hs0p4ix": -11.284, "hs0p4x": -1, "hs0p5oy": -3.637, "hs0p5iy": 3.637, "hs0p3iy": -0.157, "hs0p3oy": 0.157, "hs1p4x": 0.098, "hs1p4ix": -4.5, "hs1p4ox": 4.5, "stp2p4x": 4.5, "stp2p4y": 5.5, "stp2p3y": 5.5, "stp2p3x": -2.5, "hs0p5ox": -1, "hs0p5ix": 1, "stp2p0y": -6.5, "stp2p0x": 3.5, "stp2p1x": -7, "stp2p1y": -5.5},
@@ -2499,6 +2572,14 @@ for (const k in DEFAULTS) if (oldLookKey(k)) delete DEFAULTS[k];
 // back legs with five points (see HIND5): the built-in settings, if a page from before then wrote them in here, and what
 // this browser saved before then
 if (DEFAULTS.legs5 !== 1){ toHind5(SHAPE_PRESET, DEFAULTS.states); DEFAULTS.legs5 = 1; }
+// every position and frame with legs as long as standing's (2026-12-20): the paws on the floor where they were, the knees, elbows, hips, shoulders and
+// head after them. Set once (legFit) over what is saved from before, also over the built-in settings if a page opened before then wrote its own in here
+const LEG_FIT = {"shapes":{"sit":{"headX":-154.931,"headY":-25.633,"withers":5.154,"withersX":-2.411,"spEx":-79.521,"spEy":0.427,"fn2x":-159.959,"fn2y":-5.743,"ff2x":-152.466,"ff2y":-5.189,"bn2x":35.427,"bn2y":18.386,"bn3y":72.484,"bf2x":40.167,"bf2y":7.634,"bf3x":20.716,"bf3y":-0.165,"fn6x":5.487,"fn6y":31.339,"ff6x":5.487,"ff6y":31.339},"lie":{"headX":6.179,"headY":12.533,"withers":12.985,"withersX":9.862,"spEx":-17.369,"spEy":-11.524,"fn2x":-39.164,"fn2y":-6.257,"ff2x":-19.659,"ff2y":-5.523,"bn2x":-16.622,"bn2y":35.033,"bn3x":-11.388,"bn3y":-24.813,"bf2x":-3.972,"bf2y":50.082,"bf3x":-10.122,"bf3y":-18.118,"fn6x":4.959,"fn6y":3.237,"ff6x":4.959,"ff6y":3.237},"stretch":{"headX":20.391,"headY":18.726,"withers":41.48,"withersX":8.933,"spTx":10.404,"spTy":33.361,"spEx":-7.815,"spEy":-26.413,"fn2x":-19.52,"fn2y":15.944,"ff2x":10.799,"ff2y":-10.632,"bn2x":-30.457,"bn2y":-4.418,"bn3x":8.907,"bn3y":-22.713,"bf2x":-42.897,"bf2y":4.827,"bf3x":12.877,"bf3y":-25.66,"fn6x":41.511,"fn6y":5.774,"ff6x":41.511,"ff6y":5.774,"bn0x":-0.813,"bn0y":36.509,"bf0x":-1.128,"bf0y":37.46},"front":{"headY":-19.34,"fn0x":19.109,"fn0y":19.47,"fn2x":-2.17,"fn2y":-27.146,"ff0x":-15.891,"ff0y":19.47,"ff2x":-5.835,"ff2y":-26.646,"bf2x":81.498,"bf2y":-10.343,"bf3x":-4.812,"bf3y":11.096,"fn6x":1.609,"fn6y":9.19,"ff6x":1.609,"ff6y":9.19,"headFx":-1.711},"spine":{"ff2x":-25.817,"ff2y":-29.609,"bn2x":31.163,"bn2y":-8.051,"bn3x":-16.855,"bn3y":23.2,"bf2x":43.816,"bf2y":-13.457,"bf3x":-5.371,"bf3y":40.302,"bf6x":4.449,"bf6y":18.513}},"states":{"sitMid":{"ff2x":-39.929,"ff2y":-39.569,"fn2x":-19.298,"fn2y":-37.574,"headX":-27.53,"headY":2.731,"ribW":-0.176,"ribH":0.149,"neckW":-0.021,"toeR":0.107,"legThick":0.037,"pawW":-0.102,"pawH":-0.155,"eyeSize":-0.053,"eyeX":1.068,"shoulderSpread":-0.518,"shoulderX":1.603,"shoulderY":3.205,"hipSpread":-0.582,"hipX":-2.671,"hipY":-1.87,"hipSize":0.102,"fPawX":4.273,"fPawY":10.684,"fMidX":6.677,"spineCurve":-6.677,"thighW":0.529,"foldR":-0.23,"bellyShade":16.827,"bellyTilt":7.479,"bellyHf":-0.24,"bellyHr":-0.075,"bn3x":4.08,"bn3y":-39.573,"bn2x":-14.466,"bn2y":-0.717,"bf3x":-31.855,"bf3y":-3.203,"bf2x":-5.743,"bf2y":13.89,"withers":0.621,"withersX":-12.533,"fn6x":-11.234,"fn6y":-9.472,"ff6x":-11.236,"ff6y":-14.472},"lieMid":{"fn2x":-5.294,"fn2y":5.965,"ff2x":-13.837,"ff2y":18.454,"bn2x":-13.454,"bn2y":-6.696,"bf2x":-0.667,"bf2y":14.705,"headX":5.202,"headY":2.786,"withers":-13.125,"withersX":18.234,"spEx":0.256,"ff6x":5.202,"ff6y":-2.786,"fn6x":5.202,"fn6y":-2.786,"spEy":0.162,"bf3x":-4.099,"bf3y":10.486,"bn3x":-3.913,"bn3y":0.006},"reach":{"ff2x":-20.891,"ff2y":11.472,"fn2x":-9.519,"fn2y":-1.941,"headX":-16.787,"headY":-4.967,"withers":-10,"withersX":-17.588,"spTx":3.097,"spTy":3.041,"spEx":-2.003,"spEy":6.936,"bf0x":8.532,"bf0y":-7.523,"ff6x":-19.997,"ff6y":-2.383,"bn0x":9.4,"bn0y":-5.701,"fn6x":-19.997,"fn6y":-2.383,"bf2x":-4.336,"bf2y":-3.706,"bf3x":1.073,"bf3y":2.033,"bn2x":-1.012,"bn2y":-1.33,"bn3x":0.81,"bn3y":0.802},"faceMid":{"fn2x":-6.746,"fn2y":-3.052,"ff2x":23.878,"ff2y":13.583,"bf2x":-1.228,"bf2y":16.633,"headFx":-2.269,"headY":-11.074,"fn0x":-1.262,"ff0x":-1.262,"fn0y":28.646,"ff0y":28.646,"ff6x":-1.813,"ff6y":11.074,"fn6x":-1.813,"fn6y":11.074,"bf3x":-0.208,"bn2x":11.352,"bn2y":-21.975},"jumpReady":{"bf2x":5.154,"bf2y":23.26,"bf3x":0.456,"bf3y":-0.302,"ff2x":8.053,"ff2y":-2.262,"bn2x":-9.144,"bn2y":16.13,"bn3x":4.714,"bn3y":-6.397},"jumpPush":{"ff2x":36.961,"ff2y":73.85,"fn2x":11.724,"fn2y":83.169,"fn3x":9.358,"fn3y":107.113,"ff3x":8.576,"ff3y":77.91,"headX":-17.034,"headY":-4.951,"ff4a":24.704,"fn4a":-130.41,"bf3x":24.094,"bf3y":4.606,"bf2x":-0.792,"bf2y":-10.52,"bf6x":15.416,"bf6y":-20.025,"bn2x":5.783,"bn2y":6.715,"bn3x":36.857,"bn3y":-25.978,"bn6x":23.739,"bn6y":-31.501},"jumpFly":{"ff2x":-47.739,"ff2y":-58.695,"fn2x":-26.962,"fn2y":-78.295,"fn3x":-93.434,"fn3y":-93.504,"ff3x":-119.579,"ff3y":-74.729,"headX":-18.402,"headY":27.95,"ff4a":0.088,"fn4a":-75.956,"bn3x":3.087,"bn3y":2.734,"bn2x":-15.936,"bn2y":-28.553,"bf3x":3.011,"bf3y":36.165,"bf2x":7.509,"bf2y":-35.465},"jumpReach":{"fn2x":16.462,"fn2y":26.153,"ff2x":39.385,"ff2y":57.204,"headX":14.302,"headY":-102.785,"withers":8.532,"withersX":97.815,"spTx":48.73,"spTy":85.241,"spEx":102.477,"spEy":13.111,"bf0x":36.44,"bf0y":72.027,"ff6x":48.73,"ff6y":85.241,"bn0x":37.519,"bn0y":68.711,"fn6x":48.73,"fn6y":85.241,"bf2x":39.092,"bf2y":4.125,"bf3x":21.005,"bf3y":76.128,"bf6x":31.753,"bf6y":29.605,"ff3x":5.161,"ff3y":-0.006,"bn2x":9.823,"bn2y":15.114,"bn3x":30.221,"bn3y":32.441,"bn6x":33.047,"bn6y":21.374,"ff4a":-12.877},"jumpAbsorb":{"headX":-41.899,"headY":-40.052,"ff2x":31.472,"ff2y":18.474,"fn2x":4.024,"fn2y":28.454,"bn5a":-85.23,"bf5a":-71.242,"bn3x":-9.486,"bn3y":4.775,"bn2x":-17.776,"bn2y":-32.049,"bf3x":-19.958,"bf3y":27.524,"bf2x":0.707,"bf2y":-47.173,"withers":-13.521,"withersX":11.227,"spMx":0.01,"spMy":0.014,"spTx":9.926,"spTy":14.453,"spEx":20.168,"spEy":3.054,"bf0x":10.805,"bf0y":12.497,"ff6x":9.926,"ff6y":14.453,"bn0x":10.565,"bn0y":13.951,"fn6x":9.926,"fn6y":14.453,"bf6x":8.27,"bf6y":12.071,"bn6x":8.263,"bn6y":12.076},"jumpRise":{"headX":-28.91,"headY":39.272,"ff2x":-29.853,"ff2y":5.456,"fn2x":-28.197,"fn2y":18.06,"fn3x":-36.118,"fn3y":41.79,"ff3x":-67.912,"ff3y":31.358,"fn4a":-599.315,"ff4a":-278.565,"bn3x":-5.752,"bn3y":-2.011,"bn2x":-37.964,"bn2y":18.926,"bf3x":0.891,"bf3y":7.083,"bf2x":-21.733,"bf2y":16.46,"bf6x":2.214,"bf6y":-14.323,"bn6x":0.074,"bn6y":-0.484},"lickReady":{"fn2x":-47.495,"fn2y":49.549,"fn3x":29.046,"fn3y":45.756,"fn4a":-342.295,"ff2x":7.872,"ff2y":1.403,"bn2x":-3.195,"bn2y":-2.228,"bf2x":21.778,"bf2y":14.54,"headX":7.064,"headY":-4.792,"withers":-7.788,"withersX":-3.492,"spEy":0.112,"ff6x":7.064,"ff6y":4.792,"fn6x":7.064,"fn6y":4.792,"spEx":-0.054,"bf3x":-0.236,"bf3y":2.394},"lickDown":{"headX":-2.036,"headY":-6.54,"fn1x":0,"withersX":1.444,"spMy":0.006,"spTy":-0.006},"runStart":{"ff3x":-3.633,"ff3y":-12.286,"ff2x":10.491,"ff2y":-1.945,"headX":-11.74,"headY":8.785,"ff4a":-182.903,"fn4a":-249.999,"fn3x":-64.686,"fn3y":5.169,"fn2x":-8.922,"fn2y":-15.745,"bn5a":-46.781,"withers":-4.287,"withersX":-5.566,"spTx":-5.42,"spTy":4.475,"spEx":-4.751,"spEy":7.308,"bf0x":-3.965,"bf0y":3.279,"ff6x":-5.42,"ff6y":4.475,"bn0x":-3.997,"bn0y":2.962,"fn6x":-5.42,"fn6y":4.475,"bf2x":8.435,"bf2y":-26.017,"bf3x":15.863,"bf3y":23.278,"bn2x":5.493,"bn2y":-22.257,"bn3x":1.837,"bn3y":17.746,"bn6x":-5.42,"bn6y":4.475,"bf6x":0.127,"bf6y":0.176},"runLand":{"headX":4.713,"headY":-42.342,"bn5a":-47.193,"bf5a":112.748,"bn3x":-12.472,"bn3y":37.366,"bn2x":-49.231,"bn2y":12.08,"bf3x":11.398,"bf3y":15.68,"bf2x":-20.055,"bf2y":0.891,"withers":-13.316,"withersX":9.251,"spTx":9.483,"spTy":13.152,"spEx":13.657,"spEy":25.216,"bf0x":4.408,"bf0y":5.9,"ff6x":9.483,"ff6y":13.152,"bn0x":7.433,"bn0y":10.429,"fn6x":9.483,"fn6y":13.152,"bf6x":9.483,"bf6y":13.152,"ff2x":19.131,"ff2y":5.002,"bn6x":9.483,"bn6y":13.152,"fn2x":-5.754,"fn2y":11.58},"runGather":{"fn2x":-15.374,"fn2y":37.382,"ff2x":-8.716,"ff2y":14.046,"bf2x":-3.095,"bf2y":2.214,"bf3x":0.224,"bf3y":0.265,"bn2x":-12.103,"bn2y":1.951,"bn3x":2.338,"bn3y":2.209},"runPush":{"ff2x":7.944,"ff2y":15.818,"bf2x":-4.453,"bf2y":-52.946,"bf3x":6.443,"bf3y":24.025,"bn2x":0.087,"bn2y":-45.741,"bn3x":5.455,"bn3y":19.646},"runFly":{"fn2x":4.423,"fn2y":-22.106,"fn3x":-7.155,"fn3y":-34.887,"ff2x":44.393,"ff2y":-12.344,"ff3x":32.452,"ff3y":-31.642,"ff4a":-76.242,"fn4a":-90.466,"bf2x":7.288,"bf2y":-63.172,"bf3x":6.346,"bf3y":28.383,"bn2x":-6.976,"bn2y":-44.435,"bn3x":0.363,"bn3y":17.112},"runLanding":{"bn5a":-12.885,"bf5a":47.047,"bn3x":1.745,"bn3y":-4.46,"bn2x":-3.374,"bn2y":-9.655,"bf3x":3.898,"bf3y":3.606,"bf2x":-15.417,"bf2y":-16.589,"headX":10.378,"headY":-11.157,"withers":-11.181,"withersX":10.364,"spTx":-3.176,"spTy":-4.405,"spEx":-3.572,"spEy":-8.513,"bf0x":-1.453,"bf0y":-1.993,"ff6x":10.378,"ff6y":11.157,"bn0x":-2.5,"bn0y":-3.495,"fn6x":10.378,"fn6y":11.157,"bf6x":-3.176,"bf6y":-4.405,"ff2x":12.132,"ff2y":3.015,"bn6x":-3.176,"bn6y":-4.405,"fn2x":3.71,"fn2y":-1.17},"runStop":{"headX":1.55,"headY":-5.345,"withers":-11.045,"withersX":2.39,"ff6x":2.39,"ff6y":11.045,"fn6x":2.39,"fn6y":11.045,"spEy":-0.104,"bf2x":-6.941,"bf2y":1.512,"bf3x":4.293,"bf3y":-0.286,"ff2x":12.154,"ff2y":0.534,"bn2x":-11.116,"bn2y":-0.219,"bn3x":1.845,"bn3y":3.667,"fn2x":9.792,"fn2y":16.413},"spineTip":{"fn2x":10.558,"fn2y":1.034,"ff2x":12.823,"ff2y":-19.452,"ff3x":40.701,"ff3y":2.142,"ff4a":-9.968,"bn3x":0.48,"bn3y":-2.231,"bn2x":6.543,"bn2y":4.797,"bf3x":-7.519,"bf3y":-21.337,"bf2x":14.501,"bf2y":12.675,"bf6x":-4.449,"bf6y":-18.513},"spineBack":{"fn2x":-11.388,"fn2y":-4.786,"ff2x":-5.58,"ff2y":-1.252,"bn3x":-5.679,"bn3y":0.94,"bn2x":0.679,"bn2y":1.581,"bf3x":0.225,"bf3y":-5.228,"bf2x":3.643,"bf2y":-2.897,"bf6x":0.217,"bf6y":2.102,"ff3x":-0.385,"ff3y":2.26,"ff4a":-0.394},"spineKickA":{"tail1x":0,"fn1x":0,"fn1y":0,"ff2x":0.897,"ff2y":-10.091,"bn3x":7.057,"bn3y":8.314,"bn2x":6.14,"bn2y":-1.835,"bf3x":-5.524,"bf3y":-4.557,"bf2x":7.231,"bf2y":2.693,"bf6x":-2.87,"bf6y":-4.635,"bn6x":1.145,"bn6y":7.84},"spineKickB":{"fn1x":0,"fn1y":0,"ff2x":-1.517,"ff2y":8.7,"bn3x":-17.122,"bn3y":-6.834,"bn2x":-6.333,"bn2y":12.083,"bf3x":-0.996,"bf2x":-7.041,"bf2y":14.033,"bf3y":17.853,"bf6x":-5.681,"bf6y":25.022,"bn6x":-3.508,"bn6y":6.382},"spineUp":{"ff2x":10.824,"ff2y":-27.867,"ff3x":12.468,"ff3y":0.962,"bn3x":-3.732,"bn3y":-10.886,"bn2x":3.959,"bn2y":20.907,"bf3x":-20.24,"bf3y":-14.634,"bf2x":-2.726,"bf2y":20.801,"bf6x":-15.471,"bf6y":4.527,"ff4a":1.95},"spineLean":{"tail1y":0,"ff2x":31.897,"ff2y":-16.091,"bn2x":-17.838,"bn2y":10.278,"bn3x":4.365,"bn3y":-35.583,"bf2x":-17.948,"bf2y":53.315,"bf3x":-8.555,"bf3y":-33.356,"bf6x":-4.449,"bf6y":-18.513},"spineCrouch":{"headX":-10.559,"headY":15.629,"withers":-8.334,"withersX":-1.669,"spMy":-0.001,"spEy":0.08,"ff6x":-0.229,"ff6y":4.131,"fn6x":-0.229,"fn6y":4.131,"bf2x":-0.289,"bf2y":1.013,"bf3x":0.225,"bf3y":-0.381,"ff2x":-10.733,"ff2y":-0.531,"bn2x":-0.56,"bn2y":1.761,"bn3y":0.006,"fn2x":-0.526,"fn2y":2.39},"lickUp":{"fn3x":0,"headX":-4.273,"headY":8.698,"withers":0.001,"withersX":11.811,"spMx":-0.001,"spMy":-0.005,"spTx":-0.006,"spTy":-0.005,"spEy":0.005},"first:sit":{"bn2x":6.073,"bn2y":11.696,"bn3x":-11.963,"bn3y":1.611,"bf2x":21.344,"bf2y":8.557,"bf3x":-33.594,"bf3y":-3.361,"withers":21.028,"withersX":-17.631,"ff6y":-26.055,"fn6y":-31.231,"ff2x":-10.142,"ff2y":-24.449,"fn2x":2.19,"fn2y":-28.917,"fn3x":-10.487,"fn3y":-43.165,"fn4a":-23.161,"ff3x":-9.152,"ff3y":-43.88,"ff4a":-33.455,"headY":-1.053},"pokeFront":{"bf3y":0.006},"pokeRear":{"headX":-1.102,"headY":35.144,"withers":7.188,"withersX":34.419,"ff6x":-1.102,"ff6y":-35.144,"fn6x":-1.102,"fn6y":-35.144,"spEx":-0.07,"spEy":0.088,"bf2x":1.843,"bf2y":-0.622,"bf3y":-0.151,"ff2x":14.669,"ff2y":-23.77,"ff3x":-0.904,"ff3y":-2.716,"bn2x":2.269,"bn3y":0.006,"fn2x":6.71,"fn2y":-20.049,"fn3x":-1.195,"fn3y":-4.289,"ff4a":-1.087,"fn4a":-1.492},"pokeRise":{"bf2x":10.464,"bf2y":-58.661,"bf3x":3.236,"bf3y":21.109,"bn2x":11.155,"bn2y":-47.917,"bn3x":2.555,"bn3y":13.481},"pokeDive":{"bf2x":65.675,"bf2y":-50.77,"bf3x":1.073,"bf3y":47.101,"bn2x":56.05,"bn2y":-31.729,"bn3x":3.268,"bn3y":40.315},"pokePin":{"bf2x":3.151,"bf2y":21.152,"bf3x":0.583,"bf3y":-0.385,"ff2x":8.053,"ff2y":-2.262,"bn2x":-9.189,"bn2y":14.587,"bn3x":3.868,"bn3y":-5.487},"pokeSettle":{"headX":0.865,"headY":13.006,"withers":-1.068,"withersX":16.152,"spMx":0.001,"spEx":-0.135,"spEy":0.08,"ff6x":0.865,"ff6y":-13.006,"fn6x":0.865,"fn6y":-13.006,"bf2x":5.407,"bf2y":12.021,"bf3x":-0.125,"bf3y":0.511,"ff2x":17.925,"ff2y":-7.215,"bn2x":-0.757,"bn2y":17.838,"bn3x":0.404,"bn3y":-0.006,"fn2x":8.558,"fn2y":-9.193},"first:hop":{"headY":-0.679,"ff6x":0.119,"ff6y":0.679,"fn6x":0.119,"fn6y":0.679,"bf2x":-1.844,"bf2y":5.507,"bf3x":1.098,"bf3y":0.324,"ff2x":-2.361,"ff2y":-0.926,"ff3x":0.716,"ff3y":2.151,"bn2x":-14.248,"bn2y":12.547,"bn3x":0.099,"bn3y":-0.002,"fn2x":-1.289,"fn2y":1.709,"fn3x":0.946,"fn3y":3.397,"ff4a":0.861,"fn4a":1.182},"first:run":{"bf2x":-6.259,"bf2y":0.118,"bf3x":3.795,"bf3y":0.695,"ff2x":6.086,"ff2y":1.472,"bn2x":-10.511,"bn2y":-0.163,"bn3x":1.709,"bn3y":3.456,"fn2x":7.01,"fn2y":1.181}}};
+function fitLegs(T){
+  for (const g in LEG_FIT.shapes) if (T.shapes && T.shapes[g]) Object.assign(T.shapes[g], LEG_FIT.shapes[g]);
+  for (const k in LEG_FIT.states) if (T.states) T.states[k] = { ...T.states[k], ...LEG_FIT.states[k] };
+}
+if (DEFAULTS.legFit !== 1){ fitLegs({ shapes:SHAPE_PRESET, states:DEFAULTS.states }); DEFAULTS.legFit = 1; }
 // the gradients' ends, dragged on the face grid (2026-11-11): [x1, y1, x2, y2] as shares of each stain's box. Started from the direction
 // sliders they replaced (degrees: the main one from straight down, a cheek's down from straight out, away from the nose: side −1 left, 1 right)
 const gradOfAngle = (deg, side) => { const a = deg * Math.PI / 180, dx = side ? side * Math.cos(a) / 2 : Math.sin(a) / 2, dy = side ? Math.sin(a) / 2 : Math.cos(a) / 2;
@@ -2513,6 +2594,7 @@ let S = { ...DEFAULTS };
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
 if (saved && saved.legs5 !== 1){ toHind5(saved.shapes, saved.states); saved.legs5 = 1; }
+if (saved && saved.legFit !== 1){ fitLegs(saved); saved.legFit = 1; }
 eyeLineOld(saved); if (saved) Object.assign(S, saved);
 delete S.mainAngle; delete S.cheekAngle;   // (now the gradients' ends: gradMain …)
 // the gradients got a middle colour (2026-11-11): dark brown → middle brown (where the light colour was) → the cat's white, once
@@ -2682,86 +2764,61 @@ const ease = {
   lickReach: t => smooth(Math.pow(t, 0.7)),   // off quickly, a long soft arrival on the paw
   lickStroke0: t => lickStroke(0, t), lickStroke1: t => lickStroke(1, t), lickStroke2: t => lickStroke(2, t),
 };
-/* ---------- a lick: quick to the paw, slow up it with the tongue gripping, quick away ----------
-   reach: seconds down to the paw. stroke: seconds from the paw back up, without friction + at full friction. In the stroke
+/* ---------- a lick: down to the paw, slow along it to the tip with the tongue on it, away and back, all in one flow ----------
+   reach: seconds back (or down) to the paw's end by the body, the tongue out at share touch of them and settling on the paw through the rest;
+   hop: how far the head lifts on its way back. stroke: seconds along the paw to its tip, without friction + at full friction. In the stroke
    the tongue stays on the paw for share drag of the time, while the head goes share head of its way; then it lets go at
    speed letGo and the head hurries on. vary: each lick's length, so they don't beat like a machine.
-   grip: how much the catches show in the head; press: how deep in the fur the tip starts, without friction + at full
-   friction (head units); maxLen: half the longest the tongue gets; slip: how far the stuck tip creeps along the paw
-   while the head pulls (head units). */
-const LICK = { reach:0.24, stroke:[0.5, 0.85], drag:0.85, head:0.7, letGo:0.9, vary:[1, 0.9, 1.12], grip:0.3, press:[0.8, 1.5], maxLen:16, slip:1 };
-// stick-slip: the head pulls the tongue through a spring; the tongue stays stuck on the fur until the pull beats the grip
-// (a little different each time), slips forward, slows on the sliding friction and sticks again. x: where the tip has got
-// to, for the pull going steadily 0 … 1; g: how far the head has pulled ahead of the tip. Made once for each of 3 licks.
-const LICK_GRIPS = [];
-function lickGrip(i){
-  if (LICK_GRIPS[i]) return LICK_GRIPS[i];
-  const R = seeded(23 + i * 37), N = 200, sub = 8, h = 1 / (N * sub), mk = 0.0005, kin = 0.45, newGrip = () => 0.1 + 0.12 * R();
-  let x = 0, v = 0, hold = newGrip(); const X = [0], G = [0];
-  for (let n = 1; n <= N * sub; n++){
-    const pull = n * h, ahead = pull - x;
-    if (v > 0 || ahead > hold){
-      v += (ahead - kin * hold) / mk * h; if (v <= 0){ v = 0; hold = newGrip(); }   // stopped: it sticks again
-      x += v * h;
-    }
-    if (n % sub === 0){ X.push(x); G.push(pull - x); }
-  }
-  const at = (T, u) => { const q = clamp(u, 0, 1) * N, j = Math.min(N - 1, Math.floor(q)); return T[j] + (T[j + 1] - T[j]) * (q - j); };
-  return LICK_GRIPS[i] = { x: u => at(X, u), g: u => at(G, u) };
-}
-// how far the stroke has got at share p of it (0 at the paw, 1 back up): a soft start, a slow even drag with the catches
-// in it (faded out at both ends), then away; no stop anywhere
+   wave: how much the fur holds the head back, softly and unevenly; press: how deep in the fur the tip is, without friction + at full
+   friction (head units); over: the middle of its round end above the paw's outline (head units); behind: how far behind the mouth the tip is
+   pulled along the paw; trail: how much further it falls behind by the end, and by the waves (shares of the paw) */
+const LICK = { reach:0.42, touch:0.58, hop:6, stroke:[0.55, 0.9], drag:0.74, head:0.88, letGo:0.9, vary:[1, 0.9, 1.12], wave:0.035, press:[0.8, 1.5], over:3.2, behind:4, trail:[0.2, 0.09] };
+// the fur's hold along the stroke (−1 … 1, nothing at both ends): slow waves, different for each of 3 licks. (It was a true stick and slip:
+// the tongue went in little jerks, like a machine, the user 2026-12-20)
+const LICK_WAVES = [[1.7, 0.4, 2.9, 2.1], [2.1, 2.6, 3.3, 0.7], [1.5, 4.4, 2.6, 5.2]];
+function lickWave(i, u){ if (u <= 0 || u >= 1) return 0; const [a, p, b, q] = LICK_WAVES[i]; return Math.sin(Math.PI * u) ** 2 * (0.65 * Math.sin(2 * Math.PI * a * u + p) + 0.35 * Math.sin(2 * Math.PI * b * u + q)); }
+// how far the stroke has got at share p of it (0 at the paw, 1 back up): a soft start, a slow drag, a little uneven, then away; no stop anywhere
 function lickStroke(i, p){
   const { drag:D, head:H, letGo } = LICK;
   if (p >= D){ const u = (p - D) / (1 - D), m = letGo * (1 - D) / (1 - H); return H + (1 - H) * ((3 - 2 * u) * u * u + (u * u * u - 2 * u * u + u) * m); }
   const u = p / D, m = letGo * D / H, base = (3 - 2 * u) * u * u + (u * u * u - u * u) * m;
-  return H * (base + (lickGrip(i).x(u) - u) * Math.sin(Math.PI * u) * LICK.grip * (S.lickFriction ?? 0));
+  return H * (base + lickWave(i, u) * LICK.wave * (S.lickFriction ?? 0));
 }
-// the mouth during a lick: out as the head arrives, the tip landing on the paw (grip); through the drag the tip creeps up
-// the fur with the catches (slide); then it lets go and comes quickly in. tk: where it is among the moments (see TONGUE)
+// a smooth curve through (X, Y) at x, never turning back between them, at rest at both ends
+function flowThrough(X, Y, x){
+  const n = X.length - 1; if (x <= X[0]) return Y[0]; if (x >= X[n]) return Y[n];
+  let i = 0; while (x > X[i + 1]) i++;
+  const d = k => (Y[k + 1] - Y[k]) / (X[k + 1] - X[k]), m = k => k <= 0 || k >= n ? 0 : 2 * d(k - 1) * d(k) / (d(k - 1) + d(k) || 1), h = X[i + 1] - X[i], t = (x - X[i]) / h, t2 = t * t, t3 = t2 * t;
+  return (2*t3 - 3*t2 + 1) * Y[i] + (t3 - 2*t2 + t) * h * m(i) + (3*t2 - 2*t3) * Y[i + 1] + (t3 - t2) * h * m(i + 1);
+}
+// the seconds (from the lick's start) its moments are at, st: its stroke's seconds
+function lickTimes(st){ const { reach:r, touch, drag:D } = LICK; return [0, touch * r, r, r + D * st, r + st * (1 + D) / 2, r + st]; }
+const lickStrokeT = () => LICK.stroke[0] + LICK.stroke[1] * (S.lickFriction ?? 0);
+// the mouth during a lick: out as the head arrives, the tip led down onto the paw (grip) while it is still coming; through the drag it trails
+// further and further behind (slide); then it is let go and goes in. tk: where it is among the moments (see TONGUE), one flow through them all
 function lickMouth(pose, s, p){
-  const m = pose.mouth, sm = v => smooth(clamp(v, 0, 1)), a = s.from.mouth.tongue;
-  if (s.lick === 'reach'){ m.tongue = a + (1 - a) * sm(p / 0.25); m.tk = p < 0.55 ? p / 0.55 : 1 + (p - 0.55) / 0.45; m.grip = sm((p - 0.55) / 0.45); m.slide = 0; return; }
-  const u = p / LICK.drag, away = (p - LICK.drag) / (1 - LICK.drag), x = lickGrip(s.lick - 1).x(u);
-  m.slide = clamp(u + (x - u) * Math.min(1, (S.lickFriction ?? 0) * 1.6), 0, 1);
-  m.grip = 1 - sm(away / 0.35);
-  m.tongue = 1; m.tk = u < 1 ? 2 + u : away < 0.5 ? 3 + away / 0.5 : 4 + (away - 0.5) / 0.5;
+  const m = pose.mouth, sm = v => smooth(clamp(v, 0, 1)), a = s.from.mouth.tongue, reach = s.lick === 'reach', st = reach ? lickStrokeT() : s.dur;
+  m.tk = flowThrough(lickTimes(st), [0, 1, 2, 3, 4, 5], reach ? p * LICK.reach : LICK.reach + p * st);
+  if (reach){ m.tongue = a + (1 - a) * sm(p / 0.4); m.grip = sm((p - 0.3) / 0.7); m.slide = 0;
+    if (s.from.mouth.tongue > 0.5) pose.head.y -= LICK.hop * Math.sin(Math.PI * p) ** 2; return; }   // (back from the last lick: over the paw, not along it)
+  const u = p / LICK.drag, away = (p - LICK.drag) / (1 - LICK.drag), fr = 0.4 + 0.6 * (S.lickFriction ?? 0);
+  m.slide = -fr * (LICK.trail[0] * sm(u) + LICK.trail[1] * (1 + lickWave(s.lick - 1, u)) * sm(u * 2)) * (1 - sm(away));
+  m.grip = 1 - sm(away / 0.75);
+  m.tongue = 1;
 }
-// how far down the face from the mouth (x, y: head units) the paw starts: the first point on that line inside the paw,
-// or else where the line passes closest to it
-/* where the tongue's tip is stuck on the paw, in head units from the tongue's root (x, y). While the head comes down
-   (touching) the spot is where the line down the face meets the paw, pressed press into the fur; from then on it stays
-   on that spot of the paw (kept in the paw's own frame: wrist → toe and across), creeping slip head units along the paw,
-   the way the head pulls, as the tongue slides (the catches with friction). Too far for the tongue (twice maxLen) the tip
-   is dragged along after the head. */
-let lickTouch = null;
-function lickSpot(p, x, y, hs, touching){
-  const [, , w, t] = p.legs.fn, dx = t[0] - w[0], dy = t[1] - w[1], dd = dx * dx + dy * dy || 1;
-  const a = p.head.rot * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), hx = p.head.x, hy = p.head.y + HEAD_DROP;
-  const world = (lx, ly) => [hx + (lx * c - ly * n) * hs, hy + (lx * n + ly * c) * hs];
-  const local = q => { const qx = (q[0] - hx) / hs, qy = (q[1] - hy) / hs; return [qx * c + qy * n - x, -qx * n + qy * c - y]; };
-  if (touching || !lickTouch){
-    const q = world(x, y + pawBelowMouth(p, x, y, hs) + LICK.press[0] + LICK.press[1] * (S.lickFriction ?? 0)), qx = q[0] - w[0], qy = q[1] - w[1];
-    lickTouch = [(qx * dx + qy * dy) / dd, (qy * dx - qx * dy) / dd];
-  }
-  const [u, v] = lickTouch, root = world(x, y);
-  let q = [w[0] + dx * u - dy * v, w[1] + dy * u + dx * v];
-  const way = Math.sign((root[0] - q[0]) * dx + (root[1] - q[1]) * dy), k = way * LICK.slip * (p.mouth.slide || 0) * hs / Math.sqrt(dd);
-  q = [q[0] + dx * k, q[1] + dy * k];
-  let [lx, ly] = local(q); const L = Math.hypot(lx, ly), M = 2 * LICK.maxLen;
-  if (L > M){ lx *= M / L; ly *= M / L; }
-  return [lx, ly];
-}
-function pawBelowMouth(p, x, y, hs){
-  const [, , w, t] = p.legs.fn, r = ankleR(p, 'fn') * 0.94, a = p.head.rot * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), dx = t[0] - w[0], dy = t[1] - w[1], dd = dx * dx + dy * dy || 1;
-  let best = 0, near = Infinity;
-  for (let k = 0; k <= 60; k++){
-    const ly = y + k / 2, qx = p.head.x + (x * c - ly * n) * hs - w[0], qy = p.head.y + HEAD_DROP + (x * n + ly * c) * hs - w[1];
-    const u = clamp((qx * dx + qy * dy) / dd, 0, 1), D = Math.hypot(qx - dx * u, qy - dy * u);
-    if (D <= r) return k / 2;
-    if (D < near){ near = D; best = k / 2; }
-  }
-  return best;
+/* where the tongue's tip is on the paw, in head units from the tongue's root (x, y): on the upper side of the lower leg and the
+   paw (3 → 4 → 5). The head moves it: it is always LICK.behind behind the mouth, further as it trails (slide, below 0) */
+function lickSpot(p, x, y, hs){
+  const [, e, w, t] = p.legs.fn, d1 = Math.hypot(w[0] - e[0], w[1] - e[1]), d2 = Math.hypot(t[0] - w[0], t[1] - w[1]), all = d1 + d2 || 1;
+  const on = u => { const d = clamp(u, 0, 1) * all, [a, b, k] = d < d1 ? [e, w, d / (d1 || 1)] : [w, t, (d - d1) / (d2 || 1)]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
+  const a = p.head.rot * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), mx = p.head.x + (x * c - y * n) * hs - e[0], my = p.head.y + HEAD_DROP + (x * n + y * c) * hs - e[1];
+  const ux = t[0] - e[0], uy = t[1] - e[1], along = (mx * ux + my * uy) / (Math.hypot(ux, uy) || 1);   // (how far along the leg the mouth is)
+  const ease1 = (v, k) => k * Math.log(1 + Math.exp(clamp(v / k, -40, 40))), u0 = 0.06 + ease1((along - LICK.behind) / all + (p.mouth.slide || 0) - 0.06, 0.07), u = 1 - ease1(1 - u0, 0.05);   // (softly held to the paw's two ends)
+  const q = [0, 1].map(i => (on(u - 0.12)[i] + 2 * on(u)[i] + on(u + 0.12)[i]) / 4), a0 = on(u - 0.2), b0 = on(u + 0.2);
+  const l = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) || 1, up = ankleR(p, 'fn') + LICK.over * hs - (LICK.press[0] + LICK.press[1] * (S.lickFriction ?? 0)) * hs;
+  const wx = q[0] + (b0[1] - a0[1]) / l * up, wy = q[1] - (b0[0] - a0[0]) / l * up;
+  const qx = (wx - p.head.x) / hs, qy = (wy - p.head.y - HEAD_DROP) / hs;
+  return [qx * c + qy * n - x, -qx * n + qy * c - y];
 }
 function mix(a, b, t){
   if (typeof a === 'number') return a + (b - a)*t;
@@ -3220,9 +3277,9 @@ function moveSteps(kind, ctx){
     // across to the other side of the screen (turning first if that is behind)
     const target = onScreen(ctx.to ?? (ctx.x < 0.5 ? 0.78 + Math.random() * 0.1 : 0.12 + Math.random() * 0.1));   // (to: a spot the daily routine picked)
     if (Math.abs(target - ctx.x) * stageW / catScale() < 30) return [];   // no room to walk anywhere
-    const a = [];
-    if (Math.sign(target - ctx.x) !== screenFacing(ctx.facing)) a.push(...turnSteps('stand', 'Turning'));
-    const G = gaitPlan(kind, Math.abs(target - ctx.x) * stageW / catScale()), label = GAITS[kind].label;
+    const a = []; let x = ctx.x;
+    if (Math.sign(target - x) !== screenFacing(ctx.facing)){ a.push(...turnSteps('stand', 'Turning')); x = turnedX(x, ctx.facing); if ((target - x) * -screenFacing(ctx.facing) * stageW / catScale() < 30) return a; }   // (turning took it there)
+    const G = gaitPlan(kind, Math.abs(target - x) * stageW / catScale()), label = GAITS[kind].label;
     G.need = gaitNeed(G);
     a.push({ to: kind, dur: 0.35, ease:'inOutSine', label },
            { to: kind, dur: G.T, ease:'linear', label, toX: target, gait: G },
@@ -3233,7 +3290,7 @@ function moveSteps(kind, ctx){
     const a = [{ to:'lickReady', dur:0.6, ease:'inOutCubic', label:'Licking paw' }], licks = ctx.licks || S.licks;   // (licks: the daily routine's)
     for (let i = 0; i < licks; i++){
       a.push({ to:'lickDown', dur:LICK.reach, ease:'lickReach', lick:'reach', label:'Licking paw' },
-             { to:'lickUp', dur:(LICK.stroke[0] + LICK.stroke[1] * S.lickFriction) * LICK.vary[i % 3], ease:'lickStroke' + i % 3, lick:i % 3 + 1, label:'Licking paw' });
+             { to:'lickUp', dur:lickStrokeT() * LICK.vary[i % 3], ease:'lickStroke' + i % 3, lick:i % 3 + 1, label:'Licking paw' });
       if (i % 3 === 2 && i < licks - 1) a.push({ to:'lickUp', dur:0.35, label:'Licking paw' });
     }
     a.push({ to:'lickUp', dur:0.25, label:'Licking paw' }, { to:'sit', dur:0.6, ease:'inOutCubic', label:'Paw down' });
@@ -3276,14 +3333,14 @@ function moveSteps(kind, ctx){
   }
   if (kind === 'jump'){
     const { target, ct } = ctx.target !== undefined ? { target: ctx.target, ct: ctx.ct || null } : jumpSpot(ctx.x);
-    const a = [];
-    if (Math.sign(target - ctx.x) !== screenFacing(ctx.facing)) a.push(...turnSteps('stand', 'Turning to jump'));
+    const a = []; let x = ctx.x;
+    if (Math.sign(target - x) !== screenFacing(ctx.facing)){ a.push(...turnSteps('stand', 'Turning to jump')); const t = turnedX(x, ctx.facing); if ((target - t) * (target - x) > 0) x = t; }
     const label = 'Getting ready to jump';
     a.push({ to:'jumpReady', dur:0.4, ease:'inOutCubic', label });
     const wiggles = Math.max(1, Math.round((S.jumpPrep - 0.3) / 0.34));
     for (let i = 0; i < wiggles; i++) a.push({ to:'jumpWiggle', dur:0.14, ease:'inOutSine', label }, { to:'jumpReady', dur:0.14, ease:'inOutSine', label });
     a.push({ to:'jumpReady', dur:0.18, label });
-    const units = Math.abs(target - ctx.x) * stageW / catScale();       // distance in cat units
+    const units = Math.abs(target - x) * stageW / catScale();       // distance in cat units
     const base = Math.max(units * 0.32, 50);                                 // the farther, the higher
     const want = ct && target === ct.x ? Math.max(base, (ct.up - 170) * 0.85) : base;   // a higher cursor, a higher arc
     const room = (stageH * (1 - S.ground / 100) - REACH.pad) / catScale() - REACH.jump;   // never above the top of the screen
@@ -3684,6 +3741,7 @@ function gaitPaws(p, G, t){
       p.pawAir[l] = sm((pe + q.s * Sw) / L) * sm((pe + (1 - q.s) * Sw) / L);      // off the floor while it steps (no dragging)
     } else if (pe) p.pawAir[l] = Math.max(sm((pe - q.toLift) / L), sm((pe - q.sinceLand) / L));   // one smooth curve across lift-off / touchdown
     if (pe && p.pawAir[l]) p.stepAir[l] = p.pawAir[l];
+    if (G.kind === 'walk') (p.walkUp = p.walkUp || {})[l] = p.pawAir[l] || 0;
   }
 }
 // how far chest and pelvis must come down so that every leg reaches its paw (legs never stretch).
@@ -3729,6 +3787,12 @@ function softAt(s, T){
   const a = s.run ? s.run.X[0] : s.start, b = s.run ? s.run.X[s.run.X.length - 1] : s.start + s.dur, F = Math.min(SOFT_REACH.fade, (b - a) / 3);
   return smooth(clamp((T - a) / F, 0, 1)) * smooth(clamp((b - T) / F, 0, 1));
 }
+// the line the cat turns round, from TURN_AXIS: its hind paws, or as near them as leaves it on the screen after
+function turnPivot(x, f){
+  const a = hindX(POSES.stand) - TURN_AXIS, per = screenFacing(f) * catScale() / stageW, to = x + 2 * a * per;
+  return onScreen(to) === to ? a : a * clamp((onScreen(to) - x) / (2 * a * per), 0, 1);
+}
+const turnedX = (x, f) => x + 2 * turnPivot(x, f) * screenFacing(f) * catScale() / stageW;   // where it stands then
 function compile(steps, startPose, kind, ends, startLift = 0, x0 = worldX){
   let from = startPose, t = 0, f = facing, x = x0;
   const out = steps.map((s, i) => {
@@ -3736,6 +3800,10 @@ function compile(steps, startPose, kind, ends, startLift = 0, x0 = worldX){
                  keyIn: s.chainIn ? POSES[s.chainIn] : null, keyOut: s.chainOut ? POSES[s.chainOut] : null, risePose: s.rise ? POSES[s.rise] : null, fallPose: s.fall ? POSES[s.fall] : null,
                  keyList: s.keys ? s.keys.map(k => POSES[k]) : null, start: t, x0: x,
                  drop: i === 0 ? startLift : 0 };
+    if (s.to === 'standSpun'){   // turning round its hind paws; near the edge of the screen the pivot moves in, so it ends up on it
+      const ax = turnPivot(x0 + (x - x0), f), piv = P => ({ ...P, fx: { ...P.fx, axis: ax } });
+      st.from = piv(st.from); st.toPose = piv(st.toPose); st.keyList = st.keyList && st.keyList.map(piv);
+    }
     if (s.toX !== undefined) x = s.toX;
     st.x1 = x;
     st.afterPose = s.after ? POSES[s.after] : null;
@@ -3787,9 +3855,9 @@ function jumpPoseAt(p, K){
   return (2 * t3 - 3 * t2 + 1) * Y[i] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * Y[i + 1] + (t3 - t2) * h * m[i + 1];
 }
 // where the hind paws stand (the middle of the two, as drawn: the pose's spots with its shape's moves of them)
-const hindX = P => { const sh = P.shape; return ['bn', 'bf'].reduce((a, l) => a + SHAPE_CX + (P.legs[l][2][0] - SHAPE_CX) * sh.waistLen + (sh[l + '4x'] || 0), 0) / 2
-                                                 + sh.hipX + sh.bPawX + (sh.catX || 0); };
-function evalPlan(T, P = plan){
+function hindX(P){ const sh = P.shape; return ['bn', 'bf'].reduce((a, l) => a + SHAPE_CX + (P.legs[l][2][0] - SHAPE_CX) * sh.waistLen + (sh[l + '4x'] || 0), 0) / 2
+                                                 + sh.hipX + sh.bPawX + (sh.catX || 0); }
+function evalRaw(T, P){
   const st = P.steps;
   if (!st.length) return { pose: livePose, step: null, facing, x: worldX, lift: 0 };
   let f = P.startFacing;
@@ -3817,6 +3885,199 @@ function evalPlan(T, P = plan){
     if (s.flipAfter) f = -f;
   }
 }
+/* ---------- footing: paws that keep their spot ----------
+   A move blends positions, and where two of them have a paw in different places it used to glide across the floor. Here the whole move is
+   tried out in advance and (2026-12-20):
+   - the cat turns and bends round its hind paws: its spot on the screen moves so that the near hind paw stays where it stands (both hind paws'
+     middle, turning to face you; the hips while it rolls on its back; the front paws as long as only they are down, landing)
+   - a paw on the floor stays put. One that a position or frame puts elsewhere lifts and steps there, when the body has come half way; a far one
+     in several steps, the paws of a pair one after the other
+   - a paw lifted by the move's own frames keeps the path they give it, led to land where it stays; its toes turn the short way round, never over
+   The positions and frames keep their numbers. A frame held to be edited shows them as they are (P.raw) */
+const FOOT = { hz:60, still:7, stride:80, lift:[5, 0.11, 15], drift:30, twist:70 };   // still: a smaller shift just eases over; stride: longest single step; lift: how high, by how far; drift: a paw sliding further after landing steps instead
+const FOOT_LEGS = ['bn', 'bf', 'fn', 'ff'], pawAt = l => l[0] === 'b' ? 3 : 2;
+// (leaning to lick, the chest moves and no paw does: taken for a move, the raised paw crept forward all through the licks)
+const samePaws = (a, b) => a === b || JSON.stringify([a.legs, a.pel, a.fx.view, a.fx.spin]) === JSON.stringify([b.legs, b.pel, b.fx.view, b.fx.spin]) && (a.fx.lean !== b.fx.lean || JSON.stringify(a.rib) === JSON.stringify(b.rib))
+  && Object.keys(a.shape || {}).every(k => !(LEG_KEY.test(k) || k === 'catX' || k === 'catY') || a.shape[k] === (b.shape || {})[k]);
+const footStep = s => s.gait ? 'gait' : s.to === 'standSpun' ? 'spin' : !s.keyList && !s.keyPoses && !s.viaPose && !s.spine && samePaws(s.from, s.toPose) ? 'still' : 'move';
+function footing(P){
+  if (P.raw) return null;
+  if (P.foot !== undefined) return P.foot;
+  P.foot = null;
+  const F = { ranges:[], marks:[[-Infinity, 0]] }, st = P.steps, k = stageW / catScale();
+  let sh = 0, off = P.off0 || {}, f = P.startFacing;
+  for (let i = 0; i < st.length; i++){
+    const s = st[i]; let kind = footStep(s); if (!Number.isFinite(s.dur)) break;
+    if (!i && kind === 'still' && Object.values(off).some(o => Math.abs(o[0]) > 2 || Math.abs(o[1]) > 2)) kind = 'move';   // (cut into a walk: its paws step back under it)
+    if (kind === 'spin'){ f = -f; sh += 2 * screenFacing(-f) * (s.toPose.fx.axis || 0); F.marks.push([s.start + s.dur, sh]); off = {}; continue; }
+    if (kind !== 'move' || s.dur <= 0){ if (s.flipAfter) f = -f; off = {}; continue; }
+    let j = i; while (!st[j].flipAfter && j + 1 < st.length && Number.isFinite(st[j + 1].dur) && footStep(st[j + 1]) === 'move') j++;
+    const R = footRange(P, st.slice(i, j + 1), k, sh, off); F.ranges.push(R); sh = R.sh[R.n - 1]; F.marks.push([R.b, sh]); off = {};
+    if (st[j].flipAfter){   // facing you and mirrored: each paw is drawn where its pair was
+      F.flips = [...(F.flips || []), R.b];
+      f = -f; const e = footSolve(P, R.b, k);
+      for (const l of FOOT_LEGS){ const m = l[0] + (l[1] === 'n' ? 'f' : 'n'); off[l] = [R.end[m][0] - e[l][0] - sh, 0]; }
+    }
+    i = j;
+  }
+  return P.foot = F.ranges.length || F.marks.length > 1 ? F : null;
+}
+// the paws at moment T with no footing, on the floor of the screen (in the drawing's units): [x, height, toe's x, toe's y from it]
+function footSolve(P, T, k){
+  const r = evalRaw(T, P), p0 = solveLegs(shapeStep(addLife(r.pose, 0, 0), r.step, T)), p = r.step && r.step.ground ? groundPose(p0) : p0, sf = screenFacing(r.facing), o = { view: p.fx.view || 0, step: r.step };
+  const x = q => r.x * k + sf * (q - TURN_AXIS);
+  for (const l of FOOT_LEGS){ const a = p.legs[l][pawAt(l)], b = p.legs[l][pawAt(l) + 1]; o[l] = [x(a[0]), a[1] - r.lift, sf * (b[0] - a[0]), b[1] - a[1]]; }
+  const J = p.skel.joints; o.hip = x((J.waistR[0] + J.waistL[0]) / 2);
+  return o;
+}
+function footRange(P, steps, k, sh0, off0){
+  const a = steps[0].start, e = steps[steps.length - 1], b = e.start + e.dur, n = Math.max(3, Math.ceil((b - a) * FOOT.hz) + 1), dt = (b - a) / (n - 1), at = i => i === n - 1 ? b - 1e-6 : a + dt * i;
+  const Q = Array.from({ length: n }, (_, i) => footSolve(P, at(i), k)), sh = [sh0], R = { a, b, n, dt, sh, paw:{}, end:{} }, down = {};
+  for (const l of FOOT_LEGS){   // how much it is on the floor: at the height it rests at, at either end of the move
+    const rest = [Q[0][l][1], Q[n - 1][l][1]].filter(y => y > 205), g = rest.length ? Math.min(...rest) : CAT_BOX.floor - 1.3;
+    down[l] = Q.map(q => 1 - smooth(clamp((g - q[l][1] - 1) / 4, 0, 1)));
+  }
+  const both = Math.abs(Q[n - 1].view - Q[0].view) > 0.5;
+  for (let i = 1; i < n; i++){
+    const s = Q[i].step, v = c => Q[i][c][0] - Q[i - 1][c][0], d = l => (down[l][i] + down[l][i - 1]) / 2;
+    if (s.toX !== undefined && !s.plant){   // flying to a spot: it lands right there
+      const p = clamp((at(i) - s.start) / s.dur, 0, 1), p0 = clamp((at(i - 1) - s.start) / s.dur, 0, 1); sh[i] = p0 >= 1 ? 0 : sh[i - 1] * (1 - p) / (1 - p0); continue;
+    }
+    let m = 0, left = 1; const hold = (w, u) => { m += left * w * u; left *= 1 - w; };
+    if (both){ const A = d('bn'), B = d('bf'); if (A + B > 0.01) hold(Math.max(A, B), (v('bn') * A + v('bf') * B) / (A + B)); } else { hold(d('bn'), v('bn')); hold(d('bf'), v('bf')); }
+    if (s.ground) hold(1, Q[i].hip - Q[i - 1].hip); else { hold(d('fn'), v('fn')); hold(d('ff'), v('ff')); }
+    sh[i] = sh[i - 1] - m;
+  }
+  // rolling, the hips swing round fast: its spot follows them evenly
+  if (steps.some(s => s.ground)) for (let pass = 0; pass < 3; pass++){ const o = sh.slice(); for (let i = 2; i < n - 2; i++) if (Q[i].step.ground) sh[i] = (o[i - 2] + o[i - 1] + o[i] + o[i + 1] + o[i + 2]) / 5; }
+  R.soft = steps.some(s => s.keyList || s.keyPoses || s.spine);
+  const plans = {};
+  for (const l of FOOT_LEGS){
+    const X = Q.map((q, i) => q[l][0] + sh[i]), D = down[l].map(w => w > 0.5), seg = [], o0 = off0[l] || [0, 0];
+    for (let i = 0; i < n; i++) if (D[i]){ let j = i; while (j + 1 < n && D[j + 1]) j++; if (j - i > 1 || i === 0 || j === n - 1) seg.push({ i, j }); i = j; }
+    for (const c of seg){
+      const slid = Math.abs(X[c.j] - X[c.i]) > FOOT.drift, last = c.j === n - 1;
+      c.from = c.i === 0 ? X[0] + o0[0] : slid || !last ? X[c.i] : X[n - 1];
+      c.to = last ? X[n - 1] : slid ? X[c.j] : c.from;
+      const go = c.to - c.from, T = (c.j - c.i) * dt; c.steps = [];
+      if (Math.abs(go) > FOOT.still && T > 0.12){
+        const m = Math.min(Math.ceil(Math.abs(go) / FOOT.stride), Math.max(1, Math.floor(T / 0.2))), len = Math.min(0.17 + Math.abs(go) / m * 0.0018, T * 0.85 / m);
+        for (let q = 0; q < m; q++){   // when the body has come half way of it
+          const lv = X[c.i] + (X[c.j] - X[c.i]) * (q + 0.5) / m, up = Math.sign(X[c.j] - X[c.i]) || 1; let w = c.i; while (w < c.j && (X[w] - lv) * up < 0) w++;
+          c.steps.push({ t: a + w * dt, len, h: Math.min(FOOT.lift[2], FOOT.lift[0] + Math.abs(go) / m * FOOT.lift[1]) });
+        }
+      }
+    }
+    plans[l] = { X, seg, o0 };
+  }
+  // the two paws of a pair one after the other: the far one first (turning to face you he sits on his behind: they go nearly together)
+  for (const pr of ['b', 'f']){
+    const apart = !both ? 0.9 : pr === 'b' ? 0.2 : 0.5;
+    const A = plans[pr + 'f'].seg.flatMap(c => c.steps), B = plans[pr + 'n'].seg.flatMap(c => c.steps);
+    for (const x of A) for (const y of B){ const over = (x.len + y.len) / 2 * apart - Math.abs(y.t - x.t); if (over > 0){ const s = y.t >= x.t ? 1 : -1; x.t -= s * over / 2; y.t += s * over / 2; } }
+  }
+  for (const l of FOOT_LEGS){
+    const { X, seg, o0 } = plans[l], ox = new Array(n).fill(null), oy = new Array(n).fill(0), vx = [], vy = [], V0 = [Q[0][l][2], Q[0][l][3]], V1 = [Q[n - 1][l][2], Q[n - 1][l][3]], turn = new Array(n).fill(0);
+    const prog = new Array(n).fill(null);
+    for (const c of seg){
+      const lo = a + c.i * dt, hi = a + c.j * dt;
+      c.steps.forEach((s, q) => { const prev = q ? c.steps[q - 1] : null; s.t = clamp(s.t, (prev ? prev.t + prev.len / 2 : lo) + s.len / 2, Math.max(lo, hi) - s.len / 2 - (c.steps.length - 1 - q) * s.len); });
+      for (let i = c.i; i <= c.j; i++){
+        const t = a + i * dt, m = c.steps.length; let x = c.from, u = 0;
+        if (!m) u = c.to === c.from ? 0 : smooth((i - c.i) / Math.max(1, c.j - c.i));
+        for (const s of c.steps){ const w = clamp((t - s.t) / s.len + 0.5, 0, 1); u += smooth(w) / m; if (w > 0 && w < 1){ oy[i] = -s.h * Math.sin(Math.PI * w) ** 1.2; turn[i] = 0.75 * Math.sin(Math.PI * w) * Math.cos(Math.PI * Math.min(1, w * 1.15) * 0.6); } }
+        ox[i] = x + (c.to - c.from) * u - X[i]; prog[i] = c.i === 0 && c.j === n - 1 ? (m ? u : smooth(i / (n - 1))) : c.i === 0 ? 0 : 1;
+      }
+    }
+    // in the air: from where it left to where it lands
+    for (let i = 0; i < n; i++) if (ox[i] === null){
+      let j = i; while (j + 1 < n && ox[j + 1] === null) j++;
+      const A = i ? ox[i - 1] : o0[0], B = j < n - 1 ? ox[j + 1] : 0, N = j - i + 2;
+      for (let q = i; q <= j; q++) ox[q] = A + (B - A) * smooth((q - i + 1) / N);
+      i = j;
+    }
+    const A0 = Math.atan2(V0[1], V0[0]), dA = wrapPi(Math.atan2(V1[1], V1[0]) - A0), L0 = Math.hypot(...V0), L1 = Math.hypot(...V1), tw = FOOT.twist * Math.PI / 180;
+    for (let i = 0; i < n; i++){
+      const q = Q[i][l];
+      if (prog[i] !== null){   // on the floor: as it stands at that end; a step rolls off the toes and reaches down for the floor
+        const u = prog[i], far = Math.abs(dA) > 2; let x = far ? V0[0] + (V1[0] - V0[0]) * u : Math.cos(A0 + dA * u) * (L0 + (L1 - L0) * u), y = far ? V0[1] + (V1[1] - V0[1]) * u : Math.sin(A0 + dA * u) * (L0 + (L1 - L0) * u);
+        const c = Math.cos(turn[i]), s = Math.sin(turn[i]) * (x < 0 ? -1 : 1); vx[i] = x * c - y * s; vy[i] = x * s + y * c;
+      } else {   // in the air: its own turn, as far as it doesn't go over
+        const u = smooth(i / (n - 1)), base = A0 + dA * u, g = wrapPi(Math.atan2(q[3], q[2]) - base), w = base + tw * Math.sin(g), L = Math.hypot(q[2], q[3]);
+        vx[i] = Math.cos(w) * L; vy[i] = Math.sin(w) * L;
+      }
+    }
+    // (a paw flicked right over in a frame or two sweeps round instead)
+    for (let pass = 0; pass < 2; pass++){ const ax = vx.slice(), ay = vy.slice(); for (let i = 3; i < n - 3; i++) if (prog[i] === null){
+      let x = 0, y = 0, L = 0; for (let q = -3; q <= 3; q++){ x += ax[i + q] / 7; y += ay[i + q] / 7; L += Math.hypot(ax[i + q], ay[i + q]) / 7; }
+      const m = Math.hypot(x, y), z = m > 0.3 * L ? L / m : 1; vx[i] = x * z; vy[i] = y * z; } }
+    // where it touches down or lifts off, its toes come round over a few frames
+    for (let i = 1; i < n; i++) if ((prog[i] === null) !== (prog[i - 1] === null)){
+      const K = 4, s = prog[i] === null ? 1 : -1, c = prog[i] === null ? i : i - 1, g = prog[i] === null ? i - 1 : i, gx = vx[g] - 0, gy = vy[g] - 0;
+      for (let q = 0; q < K; q++){ const z = c + s * q; if (z < 0 || z >= n || prog[z] !== null) break; const u = smooth((q + 1) / (K + 1)); vx[z] = gx + (vx[z] - gx) * u; vy[z] = gy + (vy[z] - gy) * u; }
+    }
+    if (o0[1]) for (let i = 0; i < n; i++) oy[i] += o0[1] * (1 - smooth(clamp(i * dt / 0.2, 0, 1)));   // (cut into a move: from the height it was at)
+    // never through the floor (a far jump's hind paws, stretched out behind as they push off, went a paw's length under it)
+    const low = Math.max(CAT_BOX.floor - 1.3, Q[0][l][1], Q[n - 1][l][1]); for (let i = 0; i < n; i++) oy[i] = Math.min(oy[i], low - Q[i][l][1]);
+    R.paw[l] = { ox, oy, vx, vy }; R.end[l] = [X[n - 1] + ox[n - 1], Q[n - 1][l][1]];
+  }
+  return R;
+}
+function footAt(F, T){
+  let sh = 0; for (const m of F.marks){ if (T >= m[0]) sh = m[1]; else break; }
+  const R = F.ranges.find(r => T >= r.a && T < r.b); if (!R) return { sh, paw: null };
+  const u = clamp((T - R.a) / R.dt, 0, R.n - 1), i = Math.min(R.n - 2, Math.floor(u)), w = u - i, g = A => A[i] + (A[i + 1] - A[i]) * w, paw = {};
+  for (const l of FOOT_LEGS){ const o = R.paw[l]; paw[l] = [g(o.ox), g(o.oy), g(o.vx), g(o.vy)]; }
+  return { sh: g(R.sh), paw };
+}
+// where a plan leaves the cat
+const planEnd = P => { const F = footing(P); return P.endX + (F ? F.marks[F.marks.length - 1][1] * catScale() / stageW : 0); };
+// the plan at time T: pose, spot and height, with the footing (feet: see solveLegs)
+function evalPlan(T, P = plan){
+  const r = evalRaw(T, P), F = footing(P); if (!F) return r;
+  const w = footAt(F, T), sf = screenFacing(r.facing); r.x += w.sh * catScale() / stageW;
+  if (w.paw){ r.feet = {}; for (const l in w.paw){ const [x, y, vx, vy] = w.paw[l]; r.feet[l] = [x * sf, y, vx * sf, vy]; } }
+  return r;
+}
+/* the quick moves through key poses (rolling on its back, the close jump): a knee swings right past its hip, or the hips turn over, in a frame or
+   two. There the skeleton drawn is the average of the moments round it (± SOFT_T, none at the move's ends), taken on the floor of the screen, so
+   a paw that stands still does */
+const SOFT_T = 0.045, SOFT_W = [1, 3, 5, 6, 5, 3, 1].map(w => w / 24);
+const SOFT_KEYS = ['body', 'tail', 'tailIn', 'neck', 'legs'], SOFT_SKEL = ['rib', 'pel', 'scap', 'sacrum', 'spine', 'ctl', 'blade', 'rump', 'joints'];
+// just after it whipped round to leap the other way: the drawing mirrored there, and what isn't the same both ways (the tail, the legs behind
+// each other) eases from where it was
+const FLIP_T = 0.16, FLIP_PAIR = { bn:'bf', bf:'bn', fn:'ff', ff:'fn', waistR:'waistL', waistL:'waistR', shoulderR:'shoulderL', shoulderL:'shoulderR' };
+function flipGap(P, t){
+  const c = P.flipGap = P.flipGap || {}; if (c[t]) return c[t];
+  const geo = T => { const r = evalPlan(T, P), p = solveLegs(onFeet(shapeStep(addLife(r.pose, 0, 0), r.step, T), r)); return { tail: p.tail, tailIn: p.tailIn, neck: p.neck, legs: p.legs, skel: p.skel, head: [p.head.x, p.head.y] }; };
+  return c[t] = [geo(t - 1e-5), geo(t + 1e-5)];
+}
+function flipEase(p, P, T, r){
+  const F = footing(P), t = F && F.flips && F.flips.find(q => T >= q && T < q + FLIP_T); if (t === undefined || t === null || !F) return p;
+  const [A, B] = flipGap(P, t), w = 1 - smooth((T - t) / FLIP_T), pt = q => Array.isArray(q) && typeof q[0] === 'number' && q.length >= 2 && q.length < 12;
+  const go = (q, a, b) => !q || !a || !b ? q : pt(q) ? [q[0] + (2 * TURN_AXIS - a[0] - b[0]) * w, q[1] + (a[1] - b[1]) * w, ...q.slice(2)] : Array.isArray(q) ? q.map((v, i) => go(v, a[i], b[i]))
+    : typeof q === 'object' ? Object.fromEntries(Object.keys(q).map(c => [c, go(q[c], a[FLIP_PAIR[c] || c], b[c])])) : q;
+  for (const c of ['tail', 'tailIn', 'neck', 'legs']) p[c] = go(p[c], A[c], B[c]);
+  if (p.skel){ p.skel = { ...p.skel }; for (const c of ['scap', 'sacrum', 'spine', 'ctl', 'rump']) p.skel[c] = go(p.skel[c], A.skel[c], B.skel[c]); }
+  [p.head.x, p.head.y] = go([p.head.x, p.head.y], A.head, B.head);
+  return p;
+}
+function softPose(p, P, T, r){
+  p = flipEase(p, P, T, r);
+  const F = footing(P), R = F && F.ranges.find(q => q.soft && T > q.a && T < q.b); if (!R) return p;
+  const h = Math.min(SOFT_T, T - R.a, R.b - T) / 3; if (h < 0.001) return p;
+  const k = stageW / catScale() * screenFacing(r.facing), one = t => { const q = evalPlan(t, P), z = solveLegs(onFeet(shapeStep(addLife(q.pose, 0, 0), q.step, t), q)), g = q.step && q.step.ground ? groundPose(z) : z;
+    return q.facing === r.facing ? movePose(g, (q.x - r.x) * k, r.lift - q.lift) : null; };
+  const mid = one(T), A = [-3, -2, -1, 0, 1, 2, 3].map(i => i ? one(T + i * h) || mid : mid);
+  // p moved by how far the average is from the moment itself (p breathes and leans; these don't)
+  const blend = (q, V) => typeof q === 'number' ? V.every(v => typeof v === 'number') ? q + V.reduce((a, v, i) => a + v * SOFT_W[i], 0) - V[3] : q
+    : Array.isArray(q) ? q.map((v, i) => blend(v, V.map(w => w && w[i]))) : q && typeof q === 'object' ? Object.fromEntries(Object.keys(q).map(c => [c, blend(q[c], V.map(w => w && w[c]))])) : q;
+  for (const c of SOFT_KEYS) if (p[c]) p[c] = blend(p[c], A.map(q => q[c]));
+  if (p.skel){ p.skel = { ...p.skel }; for (const c of SOFT_SKEL) if (p.skel[c]) p.skel[c] = blend(p.skel[c], A.map(q => q.skel[c])); }
+  p.head.x = blend(p.head.x, A.map(q => q.head.x)); p.head.y = blend(p.head.y, A.map(q => q.head.y));
+  return p;
+}
+const onFeet = (p, r) => { if (r.feet) p.feet = r.feet; return p; };
 // a move started mid-move keeps the speed the cat had, fading out over CARRY.t: number by number the pose is pushed by
 // that speed × t(1 − t/T)², which starts at the old speed and dies away at rest
 const CARRY = { h:1 / 60, t:0.25 };
@@ -3860,12 +4121,18 @@ function startMove(kind, interrupt, extra){   // extra: details for the move (se
   }
   const want = MOVES[kind].posture, target = want === 'any' ? from : want ?? (from === 'lie' ? 'sit' : from);
   steps.push(...postureSteps(from, target));
-  steps.push(...moveSteps(kind, { posture: target, facing, x: worldX, ...extra }).map(s => ({ home: target, ...trTag(s, kind) })));
+  // (getting up or sitting down moves its spot a little: the move sets off from there)
+  const x = steps.length ? planEnd(compile(steps, structuredClone(livePose), kind, target)) : worldX;
+  steps.push(...moveSteps(kind, { posture: target, facing, x, ...extra }).map(s => ({ home: target, ...trTag(s, kind) })));
   const ends = MOVES[kind].ends || target;
   // started mid-move: the motion carries on and eases out into the new move, instead of stopping dead (see carried)
   const was = interrupt && curStep && !curStep.idle ? evalPlan(planT - CARRY.h) : null, now = was && was.step === curStep ? evalPlan(planT) : null;
   const iv = now && !now.step.gait ? [was.pose, now.pose] : null;
   plan = compile(steps, structuredClone(livePose), kind, ends, interrupt ? lift : 0); planT = 0; plan.iv = iv;
+  if (interrupt && wasShown && wasShown.f === facing && curStep && !curStep.idle){   // cut into a move: the paws step on from where they were drawn, the body eases over from there (see cutEase)
+    const k = stageW / catScale(), e = footSolve(plan, 0, k); plan.off0 = {}; plan.cut = { A: wasShown, B: null };
+    for (const l of FOOT_LEGS){ const q = wasShown.legs[l][pawAt(l)]; plan.off0[l] = [wasShown.x * k + screenFacing(facing) * (q[0] - TURN_AXIS) - e[l][0], q[1] - wasShown.lift - e[l][1]]; }
+  }
   if (!steps.length) posture = ends;
   if (!CHAIN.includes(kind)) lastMove = kind === 'hop' ? 'jump' : kind;
   markActive(kind === 'jump' ? 'jumpFar' : kind);
@@ -3884,7 +4151,7 @@ function pickNext(){
   return fresh[Math.floor(Math.random() * fresh.length)];
 }
 function onPlanEnd(){
-  posture = plan.ends; facing = plan.endFacing; worldX = plan.endX; lift = 0;
+  posture = plan.ends; facing = plan.endFacing; worldX = planEnd(plan); lift = 0;
   if (tgEditing && tgLick === 'paw' && plan.kind === 'groom') return tgFreeze();   // played from the Tongue tab: back to the moment being edited
   if (lick.active) return startIdle(1);       // keep licking the cursor
   if (S.routine && routineNext()) return;     // the daily routine
@@ -4160,9 +4427,7 @@ function dayStatus(){
 const EYE_G = 8.5 / 8;                              // one grid step in drawing units
 const EYE_LOCKED = [0, 2];                          // the corners: moved only in Default (round), every other emotion takes them from it
 const EYE_SMOOTH = [1, 3];                          // top and bottom: their two handles stay in line
-const PT8_MIRROR = [2, 1, 0, 7, 6, 5, 4, 3];        // 8-dot shapes (the tongue): left ↔ right
 const circ = (w, t, b) => [[-w,-t,1],[0,-t,0],[w,-t,1],[w,0,0],[w,b,1],[0,b,0],[-w,b,1],[-w,0,0]];
-const pts8 = (...v) => Array.from({ length: 8 }, (_, j) => v.slice(j * 3, j * 3 + 3));
 const eyePts = (...v) => Array.from({ length: v.length / 3 }, (_, j) => v.slice(j * 3, j * 3 + 3));
 const eyeB = (...v) => Array.from({ length: v.length / 6 }, (_, j) => v.slice(j * 6, j * 6 + 6));   // an eye's 4 points, 6 numbers each
 const mirrorPts = P => P.map(([x, y, ix, iy, ox, oy]) => [-x, y, -ix, iy, -ox, oy]);   // the right eye: point for point, across
@@ -4475,9 +4740,9 @@ function shiftyGaze(t){
 // rising for happy and the lid coming down flat for sceptical …), point for point, so the eye stays in place, and blends and blinks move
 // only those parts. The two corners (EYE_LOCKED) are dragged only in Default; every other emotion takes them from it
 const LOOKS = [
-  ['round',      'Default',    3,   false, null,              one(eyeB(-9,0,0,2,0,-3.5, -0.5,-6.5,-5.52,-0.25,5.5,0.25, 8,6,0,-7.75,0,0, -1,7.5,4.25,0.5,-6.23,-0.73), 1.06, [2, 11, 6.5, 4.75], [3, -15]), mo({})],
-  ['happy',      'Happy',      3.5, true,  'lookHappy',       one(eyeB(-9.5,-1,7,0,1.25,-0.5, -3,-6.5,-4.82,1.21,7,-1.75, 8.6,7,-1,-12.75,0.2,-0.6, 6.5,0.5,1.75,0,-3.85,0), 1.35, [3.2, 4.45, 0.9, 1], [4, -15]), mo({})],
-  ['sad',        'Sad',        3.5, false, 'lookSad',         one(eyeB(-9.5,-1,1.75,0.25,3,0.5, 0,-6.5,-8,1.25,7.74,-1.21, 8.6,7,-1,-6.25,-1.25,-7, 0,1.5,7.16,1.15,-6.25,-1), 1.52, [7, 3.65, 1, 3.6], [2, -13.5]), mo({})],
+  ['round',      'Default',    3,   false, null,              one(eyeB(-9,-0.5,0,3,0,-2.5, -0.5,-6.5,-5.52,-0.25,5.5,0.25, 8,6,1.25,-7.5,0,0, -1,7.5,4.24,0.77,-5.5,-1), 1.06, [2, 11, 6.5, 4.75], [3, -15]), mo({})],
+  ['happy',      'Happy',      3.5, true,  'lookHappy',       one(eyeB(-9,-0.5,4.5,2,0,-3, -3,-7.5,-4,0.5,7.17,-0.9, 8,6,0.25,-11,0.2,-0.6, 6.5,1.5,1.75,0,-3.85,0), 1.35, [3.2, 4.45, 0.9, 1], [4, -15]), mo({})],
+  ['sad',        'Sad',        3.5, false, 'lookSad',         one(eyeB(-9,-0.5,2,1.25,-0.5,-2, -3.5,-7,-3.79,1.4,4.75,-1.75, 8,6,1.25,-14.75,-0.25,-5.25, 0.5,1,7,0.5,-4.75,-0.34), 1.52, [7, 3.65, 1, 3.6], [2, -13.5]), mo({})],
   ['angry',      'Angry',      2.6, false, 'lookAngry',       one(eyeB(-9.5,-1,1,1.5,1.75,-0.25, 5,0.5,-8.38,-1.4,1.5,0.25, 8.6,7,-1,-5.5,-1.25,-6, 1.5,5,4.75,-0.25,-7.06,0.37), 1.02, [4.8, 2.15, 1.7, 2.15], [8, -4]), mo({})],
   ['surprised',  'Surprised',  2.6, true,  'lookSurprised',   one(eyeB(-9.5,-1,0,2.5,0,-1.75, 0,-7.5,-6.67,-0.54,9.25,0.75, 8.6,7,-1,-4,-0.25,-1.5, -2,7,6.52,0.69,-4.75,-0.5), 0.81, null, [4, -12.5]), mo({})],
   ['sleepy',     'Sleepy',     4,   true,  'lookSleepy',      one(eyeB(-8.5,0,2.25,0,1,-1.5, 3,-1,-5.77,-0.29,5,0.25, 8.5,7,0,-6,0,-4.75, 3,2,4,0.5,-5.74,-0.72), 0.86, [3.4, 1, 1, 1], [2, -6.8]), mo({})],
@@ -4486,31 +4751,37 @@ const LOOKS = [
   ['sceptical',  'Sceptical',  3,   true,  'lookSceptical',   one(eyeB(-8.5,0,0.25,3,3.75,-1.75, 6.5,1,-3.25,-1.5,2.86,1.32, 8.5,7,0,-4,0,-3.5, 4,3.5,4.49,0.33,-10.25,-0.75), 1.05, [1.4, 2.6, 1.4, 1], [1.5, -6.4]), mo({ dy:0.45, gaze:1 })],
   ['shifty',     'Who saw?',   3.4, true,  'lookShifty',      one(eyeB(-8.5,0,1.25,0.5,0,-0.75, 0.5,-6,-7,0,6,0, 8.5,7,-0.5,-6.5,-0.25,-4.75, 2,1.5,5.76,0.5,-5.75,-0.5), 1.52, [3.45, 2.35, 1, 2.4], [4.5, -10]), t => { const o = { dx:shiftyX(t), dy:0.2, gaze:shiftyGaze(t) }; return [o, o]; }],
   ['fly',        'Fly hunt',   5.5, true,  'lookFly',         one(eyeB(-8.5,0,2.8,2.8,-2.4,-5.7, 1.4,-9,-6.2,0.4,7.2,-0.5, 8.5,7,0.7,-9.2,-1,-2.7, -0.5,6,3.5,0.7,-6.6,-1.3), 1.06, null, [2, -14.3]), mo({})],
-  ['sleeping',   'Sleeping',   3,   false, null,              one(eyeB(-8.5,0,5,-1.25,5.25,-1.25, 4.5,-0.5,-4.67,-1.33,3.5,1, 8.5,7,-0.5,-6,-0.5,-6.25, 4.5,0.5,2.36,0.86,-2.75,-1), 1.25, [1.45, 4.6, 0, 2.6], [10, -7]), mo({})],
+  ['sleeping',   'Sleeping',   3,   false, null,              one(eyeB(-9,-0.5,5,-1.25,4,-1.75, 4.5,-2,-4.67,-1.33,3.5,1, 8,6,-0.5,-6,-0.5,-6.25, 4.5,0,2.36,0.86,-2.75,-1), 1.25, [1.45, 15.25, 0, 8.25], [10, -7]), mo({})],
 ].map(([id, label, hold, auto, key, shape, motion]) => ({ id, label, hold, auto, key, shape, motion }));
 const LOOK_BY = Object.fromEntries(LOOKS.map(L => [L.id, L]));
-/* ---------- the tongue: 8 dots (0 top left, 1 top, 2 top right, 3 right, 4 bottom right, 5 tip, 6 bottom left, 7 left), each
-   with its roundness, like an eye. Each lick has key moments, each with a shape of its own (edited ones, from the Tongue
-   tab, are in S.tongue); the lick flows through them. Head units from the mouth, y down the face. The root hides behind the
+/* ---------- the tongue: a stroke with a round end along a curve of three dots, [root, bend, tip] (the curve passes through the
+   bend), w thick. Each lick has key moments, each with a curve of its own (edited ones, from the Tongue tab, are in S.tongue);
+   the lick flows through them. Head units from the mouth, y down the face, x toward the paw's tip. The root hides behind the
    lips unless the moment is over them (over 1). A lick of the paw reaches its moments at its own events (see lickMouth), a
-   lick of the cursor at shares at of LICK_T. On the paw its length is set by where the paw is (see drawTongue) */
+   lick of the cursor at shares at of LICK_T. On the paw its tip is where lickSpot has it (see drawTongue) */
 const TONGUE = {
+  // on the paw the tip is always behind the mouth, toward the body: the head pulls it along. Off the paw it swings forward, then goes in
   paw: { label:'Licking paw', keys:[
-    { id:'in',   label:'Tucked in',  over:0, pts:pts8(-3,-4,1, 0,-4,0, 3,-4,1, 3,-3,0, 3,-2,1, 0,-2,0, -3,-2,1, -3,-3,0) },
-    { id:'out',  label:'Coming out', over:0, pts:pts8(-4,-4,1, 0,-4,0, 4,-4,1, 4.5,2,0, 4.5,7,1, 0,8,1, -4.5,7,1, -4.5,2,0) },
-    { id:'on',   label:'On the paw', over:0, pts:pts8(-5,-4,1, 0,-4,0, 5,-4,1, 5.5,3,0, 5.5,9,1, 0,10,1, -5.5,9,1, -5.5,3,0) },
-    { id:'drag', label:'Dragging',   over:0, pts:pts8(-4.5,-4,1, 0,-4,0, 4.5,-4,1, 4.5,4,0, 4,11,1, 0,12,1, -4,11,1, -4.5,4,0) },
-    { id:'off',  label:'Letting go', over:0, pts:pts8(-3.5,-4,1, 0,-4,0, 3.5,-4,1, 3.5,1,0, 3,5,1, 0,6,1, -3,5,1, -3.5,1,0) },
+    { id:'in',   label:'Tucked in',  over:0, w:7,   line:[[0,-7], [0,-6.6], [0,-6.2]] },
+    { id:'out',  label:'Coming out', over:0, w:8,   line:[[0,-5], [0.3,-1.2], [-1.5,1.5]] },
+    { id:'on',   label:'On the paw', over:0, w:8.5, line:[[0,-5], [0.9,0], [-2.5,3.5]] },
+    { id:'drag', label:'Dragging',   over:0, w:8.5, line:[[0,-5], [1,0.2], [-3,3.5]] },
+    { id:'off',  label:'Letting go', over:0, w:8,   line:[[0,-5], [-0.4,-1.2], [3,1.2]] },
   ] },
   cursor: { label:'Licking cursor', at:[0, 0.32, 0.62, 0.85], keys:[
-    { id:'in',   label:'Tucked in',  over:0, pts:pts8(-3,-4,1, 0,-4,0, 3,-4,1, 3,-3,0, 3,-2,1, 0,-2,0, -3,-2,1, -3,-3,0) },
-    { id:'out',  label:'Coming out', over:0, pts:pts8(-4.5,-4,1, 0,-4,0, 4.5,-4,1, 5,3,0, 5,9,1, 0,11,1, -5,9,1, -5,3,0) },
-    { id:'up',   label:'Over the nose', over:1, pts:pts8(-4,-9,1, 0,-10,1, 4,-9,1, 4.5,-3,0, 4.5,3,1, 0,4,0, -4.5,3,1, -4.5,-3,0) },
-    { id:'back', label:'Going back', over:0, pts:pts8(-3.5,-4,1, 0,-5,1, 3.5,-4,1, 4,-1,0, 4,3,1, 0,4,1, -4,3,1, -4,-1,0) },
+    { id:'in',   label:'Tucked in',  over:0, w:6,  line:[[0,-5], [0,-5], [0,-5]] },
+    { id:'out',  label:'Coming out', over:0, w:10, line:[[0,-4], [0,1], [0,6]] },
+    { id:'up',   label:'Over the nose', over:1, w:9, line:[[0,-5], [0,-3], [0,-1]] },
+    { id:'back', label:'Going back', over:0, w:8,  line:[[0,-5], [0,-2.5], [0,0]] },
   ] },
 };
+// a curve saved when the tongue was an outline of 8 dots (0 top left, 1 top … 5 tip … 7 left): down its middle, as thick as it was
+function tongueOld(e){
+  const P = e.pts, w = Math.min(14, Math.max(...P.map(q => q[0])) - Math.min(...P.map(q => q[0]))), y0 = P[1][1], y1 = Math.max(y0, Math.max(...P.map(q => q[1])) - w / 2), x = (P[3][0] + P[7][0]) / 2;
+  return { line:[[P[1][0], y0], [x, (y0 + y1) / 2], [P[5][0], y1]], w, over:e.over };
+}
 // a moment's shape, edited or built in
-function tongueKey(lick, i){ const k = TONGUE[lick].keys[i], e = S.tongue && S.tongue[lick] && S.tongue[lick][k.id]; return { pts:(e || k).pts, over:(e || k).over }; }
+function tongueKey(lick, i){ const k = TONGUE[lick].keys[i], e = S.tongue && S.tongue[lick] && S.tongue[lick][k.id]; return e && e.line ? { line:e.line, w:e.w, over:e.over } : e && e.pts && lick === 'cursor' ? tongueOld(e) : { line:k.line, w:k.w, over:k.over }; }   // (the paw's old outlines are from before it bent: not used)
 // the shape at x among a lick's moments (0 the first … n the first again): a smooth curve through them
 function tongueAt(lick, x){
   const n = TONGUE[lick].keys.length, i = clamp(Math.floor(x), 0, n - 1), K = j => tongueKey(lick, j % n);
@@ -4523,15 +4794,16 @@ function tongueCursorX(u){
   return i + (u - A[i]) / ((i + 1 < A.length ? A[i + 1] : 1) - A[i]);
 }
 const TONGUE_CUT = -2.5;   // the Tongue tab's picture: where it is cut off behind the lips (head units from its root)
-const TONGUE_SIDE = 6;     // stuck on the paw: beyond this far either side of its root it shows above the cut too
 // where the tongue comes from, in the face's units: behind the upper lip (the mouth line hides it down to there, see tongueCutD)
 function tongueRoot(sh, hw, tcx){
   return [tcx + sh.muzzleX * hw, MUZZLE.y + sh.muzzleY + 1];
 }
-// the crease down its middle, from its top to most of the way to the tip
-function tongueCreaseD(P){
-  const a = P[1], b = P[5], e = [a[0] + (b[0] - a[0]) * 0.8, a[1] + (b[1] - a[1]) * 0.8];
-  return `M${f2(a)}L${f2(e)}`;
+// the curve through root, bend and tip (its middle of the way is the bend)
+function tongueLineD([a, b, c]){ return `M${f2(a)}Q${f2([2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2])} ${f2([c[0], c[1] + 0.01])}`; }
+// its stroke and the crease down its middle, most of the way to the tip
+function tongueStroke(body, crease, line, w){
+  const d = tongueLineD(line); body.setAttribute('d', d); body.setAttribute('stroke-width', w.toFixed(2));
+  crease.setAttribute('d', d); crease.setAttribute('pathLength', 1); crease.setAttribute('stroke-dasharray', '0.82 2');
 }
 function drawTongue(p, sh, hs, hw, tcx){
   const out = Math.max(clamp(p.mouth.tongue, 0, 1), lick.w), G = $('tongueG');
@@ -4540,32 +4812,19 @@ function drawTongue(p, sh, hs, hw, tcx){
   let T = tongueAt('paw', p.mouth.tk || 0);
   if (lick.w > 0.001) T = mix(T, tongueAt('cursor', tongueCursorX((lick.t % LICK_T) / LICK_T)), lick.w);
   const [ax, ay] = tongueRoot(sh, hw, tcx);
-  let P = T.pts.map(q => [q[0] * out, q[1] * out, q[2]]);
-  // on the paw: the tip sticks to the spot on the fur where it touched (see lickSpot). The paw stays, the head pulls away,
-  // so the tongue stretches from that spot to the mouth (sideways as the head sweeps off): it comes out of the mouth
-  // downward and bends over to the spot along a curve, its width kept across the curve, narrower the longer it gets.
-  // Letting go (grip easing to 0) it springs back to its own shape
-  const grip = (p.mouth.grip || 0) * (1 - lick.w), tip = Math.max(...P.map(q => q[1]));
-  if (grip > 0.001 && tip > 1){
-    const [vx, vy] = lickSpot(p, ax, ay, hs, (p.mouth.tk || 0) < 2), n = P[5];
-    const ex = n[0] + (vx - n[0]) * grip, ey = n[1] + (vy - n[1]) * grip, len = Math.hypot(ex, ey);
-    const c = Math.max(Math.min(len / 2, ey), 0.35 * tip), sx = Math.pow(clamp(len / Math.hypot(n[0], n[1]), 1, 4), -0.4);
-    // the curve from the root (0, 0) out through (0, c) to the spot; a point y down the tongue goes to share y / tip of it
-    P = P.map(q => {
-      if (q[1] <= 0) return [q[0] * sx, q[1], q[2]];
-      const s = Math.min(1, q[1] / tip), m = 1 - s, tx = 2 * s * ex, ty = 2 * m * c + 2 * s * (ey - c), tl = Math.hypot(tx, ty) || 1, w = q[0] * sx;
-      return [s * s * ex + w * ty / tl, 2 * m * s * c + s * s * ey - w * tx / tl, q[2]];
-    });
-  } else lickTouch = null;
+  let L = T.line.map(q => [q[0] * out, q[1] * out]);
+  // on the paw: the tip is led to its spot on the fur (see lickSpot), the bend going some of the way with it, so it keeps the
+  // moment's own curve. Letting go (grip easing to 0) it goes back to its own shape
+  const grip = (p.mouth.grip || 0) * (1 - lick.w);
+  if (grip > 0.001){
+    const [vx, vy] = lickSpot(p, ax, ay, hs), dx = (vx - L[2][0]) * grip, dy = (vy - L[2][1]) * grip;
+    L = [L[0], [L[1][0] + dx * 0.3, L[1][1] + dy * 0.45], [L[2][0] + dx, L[2][1] + dy]];
+  }
   G.setAttribute('transform', `translate(${ax.toFixed(2)} ${ay.toFixed(2)})`);
-  els.tongue.setAttribute('d', roundedPath(P));
-  $('tongueCrease').setAttribute('d', tongueCreaseD(P));
+  tongueStroke(els.tongue, $('tongueCrease'), L, T.w * (0.5 + 0.5 * out));
   // it comes out from under the mouth line: nothing of it shows above that, however far up its shape reaches; in front of
   // the lips (over) it is all there
   $('tongueTop').setAttribute('d', tongueCutD(sh, ay, 60 * clamp(T.over, 0, 1)));
-  // stuck on the paw and stretched off to the side, the head tilted, it may run up past that line beside the lips: there
-  // it shows (the root stays hidden behind them)
-  for (const [id, x] of [['tongueSideL', -100 - TONGUE_SIDE], ['tongueSideR', TONGUE_SIDE]]){ const r = $(id); r.setAttribute('x', x); r.setAttribute('width', grip > 0.001 ? 100 : 0); }
 }
 // its colours, from the Tongue colour: darker at the root, a little lighter at the tip, the crease darker still
 function tongueColors(){
@@ -5234,7 +5493,7 @@ const foldR = (p, k) => LIMB[k][1] * p.shape.legThick * (k[0] === 'b' ? (p.shape
    and the soft merge keeps it sharp (coatMerge). Where a marking meets the pale coat there is no line: a soft ramp
    with hairs crossing it both ways. The hairs are made once (fixed seed) and only carried along, so they never crawl.
    frontAt: where the brown starts on the front lower legs, from the top of the lower leg (0) to the ankle (1); back legs stay pale; */
-const COAT = { pale:S.coatWhite, point:S.coatDark, inner:'#f6dcb6', ramp:18, frontAt:0.7, tailAt:0.45 };   // (tailAt: where the tail's dark starts, from its root; 0.3 until 2026-11-22, the user wanted more of its pale showing)
+const COAT = { pale:S.coatWhite, point:S.coatDark, inner:'#f6dcb6', ramp:18, frontAt:0.7, tailAt:0.65 };   // (tailAt: where the tail's dark starts, from its root: the top 35% is dark, so what lies over the body is pale, the user 2026-12-20; 0.45 before, 0.3 until 2026-11-22)
 // (frontAt: where a front sock starts, that share of the way from the elbow, 3, to the wrist, 4; its gradient reaches COAT.ramp above that.
 // 0.45 until 2026-12-14, when the user wanted all the socks lower: the leg greyed from just under the elbow)
 const svgEl = (tag, attrs, parent) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
@@ -6226,13 +6485,19 @@ function skelOverFur(on){
   const m = A.inverse().multiply(C); h.setAttribute('transform', `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map(v => v.toFixed(4)).join(' ')})`);
 }
 // the whiskers over the fur: its canvas lies on the drawing, and the head's fluff over the neck cut them short. In an svg of their own above it, placed
-// as the face is; with a leg over the head they go back into the drawing, under it
-let whiskSvg = null;
-function whiskersOverFur(on){
-  const W = [$('whiskers'), $('whiskers2')], f = $('face');
-  if (!on){ if (W[0].parentNode !== f) $('tongueG').after(...W); return; }
+// as the face is; with a leg over the head they go back into the drawing, under it. The tongue too, always: the licked paw's fur hid it
+let whiskSvg = null, faceEnd = null;
+// a copy of the cat as drawn, for the previews: with the whiskers and the tongue back on its face for it (the next frame lifts them again)
+function catCopy(){ whiskersOverFur(false); return catBody.cloneNode(true); }
+function whiskersOverFur(on, tongue = on){
+  const W = [$('whiskers'), $('whiskers2')], f = $('face'), T = $('tongueG');
+  faceEnd ||= W[1].nextSibling || f.appendChild(document.createComment(''));   // (what follows them in the drawing)
+  if (!on && W[0].parentNode !== f) faceEnd.before(...W);
+  if (!tongue && T.parentNode !== f) W[0].parentNode === f ? W[0].before(T) : faceEnd.before(T);
+  if (!on && !tongue) return;
   if (!whiskSvg){ whiskSvg = svgEl('svg', { style:'position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible' }, $('stage')); whiskSvg.g = svgEl('g', {}, whiskSvg); }
-  if (W[0].parentNode !== whiskSvg.g) whiskSvg.g.append(...W);
+  if (tongue && T.parentNode !== whiskSvg.g) whiskSvg.g.prepend(T);
+  if (on && W[0].parentNode !== whiskSvg.g) whiskSvg.g.append(...W);
   const A = whiskSvg.getScreenCTM(), C = f.getScreenCTM(); if (!A || !C) return;
   const m = A.inverse().multiply(C); whiskSvg.g.setAttribute('transform', `matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].map(v => v.toFixed(4)).join(' ')})`);
 }
@@ -6289,12 +6554,13 @@ function rimFur(p){
   // so the long hair stopped at the elbow and the hock)
   const ease = (a, b, k) => (x, y) => { const d = [b[0] - a[0], b[1] - a[1]], t = ((x - a[0]) * d[0] + (y - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1] || 1); return 1 + (k - 1) * smooth(clamp(t, 0, 1)); };
   const tileK = k => clamp(Math.sqrt(k), 0.6, 1.2);
-  add('tail', els.tail, { frame: { at: p.tail[0], to: p.tail[1], along: true }, z: Z.get(tailL), zTop: Z.get(tip), lenAt: (x, y) => 1 + (V.lenTail - 1) * smooth(clamp(Math.hypot(x - p.tail[0][0], y - p.tail[0][1]) / 40, 0, 1)), tileK: tileK(V.lenTail), aux: tailAux, shade: tailShade, skin: true, stations: tailAt, solid: true, flow: toRump });
-  if (tipLoops) add('tailTip', els.tail, { frame: { at: p.tail[tl - 2], to: p.tail[tl - 1], along: true }, z: Z.get(tip), hairs: false, loops: tipLoops, union: true, dark: sia, shade: tipShade, skin: true, tileK: tileK(V.lenTail), solid: true });   // (as dark as the tail is there: all dark, it began with a hard edge where the fade reaches it)
+  const tailLow = Math.max(p.ground.floor, (p.tailFloor || 0) + LIMB.tail[0] * p.shape.tailThick + 2);   // (a tail in front of him lies lower than his paws' floor, see tailFloor: its fur was cut off there)
+  add('tail', els.tail, { floor: tailLow, frame: { at: p.tail[0], to: p.tail[1], along: true }, z: Z.get(tailL), zTop: Z.get(tip), lenAt: (x, y) => 1 + (V.lenTail - 1) * smooth(clamp(Math.hypot(x - p.tail[0][0], y - p.tail[0][1]) / 40, 0, 1)), tileK: tileK(V.lenTail), aux: tailAux, shade: tailShade, skin: true, stations: tailAt, solid: true, flow: toRump });
+  if (tipLoops) add('tailTip', els.tail, { floor: tailLow, frame: { at: p.tail[tl - 2], to: p.tail[tl - 1], along: true }, z: Z.get(tip), hairs: false, loops: tipLoops, union: true, dark: sia, shade: tipShade, skin: true, tileK: tileK(V.lenTail), solid: true });   // (as dark as the tail is there: all dark, it began with a hard edge where the fade reaches it)
   // the soft merge's parts: one shape
   for (const [key, el] of [['body', els.body], ['belly', els.belly], ['massPel', els.massPel], ['massRib', els.massRib], ['waistR', els.massW.waistR], ['waistL', els.massW.waistL], ...els.vol.map((e, i) => ['vol' + i, e])])
-    add(key, el, { z: goo, ...melt, frame: back, flow: toRump });
-  add('neck', els.neck, { z: goo, ...melt, frame: { at: wit, to: [p.head.x, p.head.y + HEAD_DROP] }, flow: down(unit2([p.head.x, p.head.y], p.neck || p.tail[0])) });
+    add(key, el, { z: goo, ...melt, frame: back, flow: toRump, steady: key === 'body' || key === 'belly' || key === 'massRib', stations: key.startsWith('vol') && p.vol ? F.mod.outlinesOf(el).map(L => L.map((q, i) => i / L.length)) : null });   // (turning, a slice's hairs each keep their height on it)
+  add('neck', els.neck, { steady: true, z: goo, ...melt, frame: { at: wit, to: [p.head.x, p.head.y + HEAD_DROP] }, flow: down(unit2([p.head.x, p.head.y], p.neck || p.tail[0])) });
   for (const k of ['bf', 'bn', 'ff', 'fn']){
     const L = p.legs[k], n = L.length;
     // (in the leg's own colour as drawn: the far back leg's is darker (FAR_LEG_SHADE), and pale hairs made a light rim round it)
@@ -6319,9 +6585,9 @@ function rimFur(p){
   add('skull', $('skull'), { z: Z.get(hoe), hairs: false, tile: 0, head: true });
   const B = catBody.getScreenCTM(); if (!B) return;
   parts.sort((a, b) => a.z - b.z || (a.el === b.el ? 0 : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));   // (back to front, the soft merge's parts too: the one on top has its fixed fur there)
-  whiskersOverFur(!FUR_OFF && !Object.values(tops).some(shownEl));
+  whiskersOverFur(!FUR_OFF && !Object.values(tops).some(shownEl), !FUR_OFF);
   const hs = HEAD_FUR.ready && HEAD_FUR.shown && HEAD_FUR.shown.pic ? HEAD_FUR.shown : null, hm = hs && HEAD_FUR.img.getScreenCTM();
-  F.fur.frame(parts, { head: hm ? { pic: hs.pic, x: hs.x, y: hs.y, w: hs.w, h: hs.h, m: hm } : null, unit: Math.hypot(B.a, B.b), floor: p.ground.floor, body: B, ramp: F.ramp, solid: !sia });   // (solid: the black cat's drawing came out a little green in its middle; on the Siamese it shows through, his whiskers with it)   // (the floor where the drawing is cut: aboveFloor)
+  F.fur.frame(parts, { head: hm ? { pic: hs.pic, x: hs.x, y: hs.y, w: hs.w, h: hs.h, m: hm } : null, unit: Math.hypot(B.a, B.b), floor: p.ground.floor, body: B, ramp: F.ramp, solid: !sia, turn: p.turned });   // (solid: the black cat's drawing came out a little green in its middle; on the Siamese it shows through, his whiskers with it)   // (the floor where the drawing is cut: aboveFloor)
 }
 function drawEdgeFur(p){
   if (RIM_FUR.on){ for (const x of [$('edgeFurG'), $('edgeFurTail')]) if (x.style.display !== 'none') x.style.display = 'none'; return; }   // (the rim fur has its own hairs on the outlines)
@@ -6377,9 +6643,12 @@ function tailOutAt(C, front, r){
   const O = RIM_FUR.mod.outlinesOf, In = (L, x, y) => { let n = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++){ const a = L[i], b = L[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) n = !n; } return n; };
   const polys = [els.body, els.belly, els.legs.bf, els.legs.bn].flatMap(e => e.getAttribute('d') ? O(e) : []), L = [0]; for (let i = 1; i < C.length; i++) L.push(L[i - 1] + dist(C[i], C[i - 1]));
   const tot = L[L.length - 1] || 1, lows = front > 0.15 ? Object.values(els.low).flatMap(e => e.getAttribute('d') ? O(e) : []) : [], near = (P, x, y) => In(P, x, y) || P.some(q => Math.hypot(q[0] - x, q[1] - y) < 1.2 * r);
-  let i = C.findIndex(q => !polys.some(P => In(P, q[0], q[1])));
-  if (lows.length) for (let k = C.length - 1; k > i; k--) if (L[k] < 0.6 * tot && lows.some(P => near(P, C[k][0], C[k][1]))){ i = k + 1; break; }   // (past the last of them: it may come out beside one and go behind it again)
-  return i < 0 ? 0.5 : clamp(L[i] / tot, 0.04, 0.6);
+  let i = C.findIndex(q => !polys.some(P => In(P, q[0], q[1]))), paws = 0;
+  if (lows.length) for (let k = C.length - 1; k > i; k--) if (L[k] < 0.6 * tot && lows.some(P => near(P, C[k][0], C[k][1]))){ i = k + 1; paws = clamp(L[i] / tot, 0.04, 0.6); break; }   // (past the last of them: it may come out beside one and go behind it again)
+  // (it begins before its dark does, unless it comes from behind a paw, while it is still as pale as the body: begun over him in the dark, as when it swung right over him, it ended
+  // there on a hard straight edge, the user 2026-12-20)
+  const out = i < 0 ? 0.5 : clamp(L[i] / tot, 0.04, 0.6), paleTo = clamp(COAT.tailAt - COAT.ramp * ((RIM_FUR.vals && RIM_FUR.vals.fade) || 1) / tot, 0.04, 0.6);
+  return Math.max(paws, Math.min(out, paleTo));
 }
 function draw(p, ht, dt){
   if ((S.openFace || S.openFaceHalf) && p.mouth){ const o = mouthOpenAt(p); if (o > 0) p.shape = openFace(p.shape, o); }   // (the open mouth's own face, see openFace)
@@ -7009,7 +7278,7 @@ function drawSkel(p){
   { let by = skelMove[1]; for (const l in E.legs) for (const q of DP[l]) by = Math.max(by, q[1]);
     E.moveDot.setAttribute('transform', `translate(${skelMove[0].toFixed(1)} ${(by + 30 * u).toFixed(1)}) scale(${u.toFixed(4)})`); }
   skelHead = hc; skelTail = p.tail;
-  dotRing(p, u);
+  dotRing(p, u); limitMark(u);
 }
 // dragging a leg point (Shape tab, skeleton shown, position held): only that point of that leg moves; it snaps
 // to the grid (hold Alt / Option to place it freely)
@@ -7040,7 +7309,7 @@ function startDrag(e, D){
               a0: D.tilt || D.paw ? tiltAngle(p0, D.q0) : 0, o2: D.kx2 ? t[D.kx2] || 0 : 0, moved:false };
   // ghosts shown: a leg point (1–3, a back leg's 1–4), a tail point or the whole cat snaps onto the same point of a ghost. Measured on this
   // state held still (no breathing), so on the ghost means exactly on it
-  if (D.free){ legDrag.at0 = freeLook().at; legDrag.base = freeObjs().map(o => [o, { ...o }]); }
+  if (D.free){ const L = freeLook(), cy = L.p.shape.catY || 0; legDrag.at0 = L.at; legDrag.low = Object.fromEntries(LEGS_BACK.map(l => [l, CAT_BOX.floor - 0.5 - ankleR(L.p, l) + Math.min(0, cy)])); legDrag.base = freeObjs().map(o => [o, { ...o }]); }
   // a frame of the turn (turnA …, fx.spin): its points are drawn turned (see drawSkel), but their values move them before the turn, so
   // a point goes as far across as the turn shows it (cos of its angle: none end on, the other way past it). The drag is divided by how
   // far the point really moves for one unit, measured on the frame held still (across: never by less than SPIN_GAIN_MIN,
@@ -7139,7 +7408,63 @@ function freeTargets(at0, id, d){
   by(id); if (id === 'W'){ by('fn0'); by('ff0'); }
   return T;
 }
-function freeMove(D, d){ freeBack(D.base); freeSettle(freeTargets(D.at0, D.free, d), D.free); }
+/* a leg is as long in every position as standing (shoulder → elbow → wrist, a front leg's 2 to 4; hip → knee → hock → ball, a back leg's 1 to 4), and
+   gives LEG_GIVE more (the user, 2026-12-20). Dragging a leg's point, past that its shoulder or hip comes along and takes its end of the cat with it:
+   the withers and the head, or the tail's point and the tail, the pair's other leg as far as its own length lets it, the middle of the back half as far.
+   A shoulder or hip dragged itself stops there. A position whose leg was longer already keeps it, but it gets no longer. Stand sets the lengths,
+   so nothing holds them there. D.limit: what the skeleton shows of it (see limitMark) */
+const LEG_GIVE = 0.05, LEG_SQUASH = 0.45, LEG_REF = { key:'', L:null };   // LEG_SQUASH: the dragged point's own bone gets no shorter than this share of itself before the drag stops
+const chainLen = (T, l, n = legPts(l) - 1) => { let t = 0; for (let i = 1; i < n; i++) t += dist(T[l + i], T[l + (i - 1)]); return t; };
+function legRef(){
+  const key = JSON.stringify(POSES.stand.shape);
+  if (key !== LEG_REF.key){ const Q = dragPoints(solveLegs(applyShape(addLife(POSES.stand, 0, 0, true)))), T = {}; for (const l of LEGS_BACK) Q[l].forEach((q, i) => { T[l + i] = q.slice(0, 2); });
+    LEG_REF.key = key; LEG_REF.L = Object.fromEntries(LEGS_BACK.map(l => [l, chainLen(T, l)])); }
+  return LEG_REF.L;
+}
+function legLimits(D, d){
+  const at0 = D.at0, m = /^([fb][nf])(\d)$/.exec(D.free); D.limit = null;
+  if (!m && D.free !== 'W' || (stateEdit || editGroup) === 'stand') return freeTargets(at0, D.free, d);
+  const ref = legRef(), most = D.most ||= Object.fromEntries(LEGS_BACK.map(l => [l, Math.max(ref[l] * (1 + LEG_GIVE), chainLen(at0, l))])), add = (T, k, v) => { if (T[k]) T[k] = [T[k][0] + v[0], T[k][1] + v[1]]; };
+  // as much of v as a leg's top may go by
+  const some = (T, l, v) => { const at = t => chainLen({ ...T, [l + 0]: [T[l + 0][0] + v[0] * t, T[l + 0][1] + v[1] * t] }, l) <= most[l] + 0.01; if (at(1)) return v; let a = 0, b = 1; for (let i = 0; i < 12; i++){ const c = (a + b) / 2; if (at(c)) a = c; else b = c; } return [v[0] * a, v[1] * a]; };
+  if (!m || m[2] === '0'){   // a shoulder or hip, or the withers with both shoulders: as far as the legs let them
+    const T = freeTargets(at0, D.free, m ? [0, 0] : d), L = m ? [m[1]] : ['fn', 'ff']; let held = null;
+    for (const l of L){ T[l + 0] = at0[l + 0].slice(); const v = some(T, l, d); add(T, l + 0, v); if (Math.hypot(d[0] - v[0], d[1] - v[1]) > 0.3) held = l; }
+    const l = held || (m && m[1]); if (l) D.limit = { l, pct: chainLen(T, l) / ref[l], stop: !!held }; return T;
+  }
+  const l = m[1], i = +m[2], low = Math.max(at0[D.free][1], D.low[l]);   // (the floor holds a paw: pulling below it pulls nothing along)
+  const tryIt = t => {
+    const T = freeTargets(at0, D.free, [d[0] * t, d[1] * t]); T[D.free][1] = Math.min(T[D.free][1], low);
+    const over = chainLen(T, l) - most[l]; if (over <= 0.01) return { T, over: 0, v: null };
+    const a = T[l + (i - 1)], b = T[D.free], seg = dist(a, b) || 1, go = Math.min(over, Math.max(0, seg - LEG_SQUASH * Math.min(seg, dist(at0[l + (i - 1)], at0[D.free])))), v = [(b[0] - a[0]) / seg * go, (b[1] - a[1]) / seg * go];
+    return { T, over: over - go, v };
+  };
+  let R = tryIt(1), stop = false;
+  if (R.over > 0.01){ let a = 0, b = 1; stop = true; for (let k = 0; k < 12; k++){ const c = (a + b) / 2; if (tryIt(c).over <= 0.01) a = c; else b = c; } R = tryIt(a); }
+  const { T, v } = R;
+  if (v){
+    for (let j = 0; j < i; j++) add(T, l + j, v);
+    if (HELD_LEGS.has(stateEdit)) { D.limit = { l, pct: chainLen(T, l) / ref[l], stop: true }; return T; }   // (licking, the body is Paw up's)
+    const o = l[0] + (l[1] === 'n' ? 'f' : 'n'); add(T, o + 0, some(T, o, v));
+    for (const k of l[0] === 'f' ? ['W', 'head'] : ['T', 'E']) add(T, k, v);
+    add(T, 'M', [v[0] / 2, v[1] / 2]);
+  }
+  D.limit = { l, pct: chainLen(T, l) / ref[l], pull: !!v && !stop, stop };
+  return T;
+}
+const limitText = M => !M ? '' : `${Math.round(M.pct * 100)}% of its standing length${M.pull ? ', at the limit: the cat moves too' : M.stop ? ', at the limit' : ''}`;
+// the leg being dragged, on the skeleton: amber as it stretches past standing, red at its limit, with a label by the point
+function limitMark(u){
+  const E = skelEls, M = legDrag && legDrag.moved && legDrag.limit;
+  for (const l in E.legs){ const on = M && M.l === l && (M.pull || M.stop || M.pct > 1.005); E.legs[l].setAttribute('stroke', on ? (M.pull || M.stop ? '#e5342b' : '#f0a020') : LEG_COL[l]); E.legs[l].setAttribute('stroke-width', on ? 4 : 2.2); }
+  if (!E.limG){ const ns = 'http://www.w3.org/2000/svg', g = E.limG = document.createElementNS(ns, 'g'); g.setAttribute('pointer-events', 'none'); g.innerHTML = '<rect rx="6" height="20" y="-10"/><text y="0" dy="0.35em" text-anchor="middle" font-size="11" font-weight="600" style="fill:#fff;font-family:var(--font-ui)"></text>'; }
+  if (E.limG.parentNode !== $('skel')) $('skel').appendChild(E.limG);
+  const q = M && skelPts[M.l] && skelPts[M.l][/\d$/.test(legDrag.free) ? +legDrag.free.slice(-1) : 0]; E.limG.setAttribute('display', q ? 'inline' : 'none'); if (!q) return;
+  const [r, t] = E.limG.children, txt = M.pull ? `Leg ${Math.round(M.pct * 100)}% · at the limit, the cat moves too` : M.stop ? `Leg ${Math.round(M.pct * 100)}% · at the limit` : `Leg ${Math.round(M.pct * 100)}%`, w = txt.length * 6 + 18;
+  t.textContent = txt; r.setAttribute('width', w); r.setAttribute('x', -w / 2); r.setAttribute('fill', M.pull || M.stop ? '#e5342b' : M.pct > 1.005 ? '#b87408' : '#444');
+  E.limG.setAttribute('transform', `translate(${q[0].toFixed(1)} ${(q[1] + 26 * u).toFixed(1)}) scale(${u.toFixed(4)})`);
+}
+function freeMove(D, d){ freeBack(D.base); freeSettle(legLimits(D, d), D.free); }
 // every move of a skeleton drag is checked: if it left any value not a number or out past SANE_MAX (a hold-in-place nudge that ran away,
 // 2026-11-23: Jump's front leg 1 and withers went to 10^42 and were saved), the move is taken back as if it never happened
 addEventListener('pointermove', e => {
@@ -7198,7 +7523,7 @@ const legMove = e => {
   if (D.gx){ freeMove(D, [(q[0] - D.q0[0]) / D.gx, (q[1] - D.q0[1]) / D.gy]); legNote(`${D.name}: moved`); return; }   // (a turning frame, see startDrag)
   if (D.free) freeMove(D, [x - D.q0[0], y - D.q0[1]]);
   else { t[D.kx] = +(D.o0[0] + (x - D.q0[0]) / (D.gain || 1)).toFixed(2); t[D.ky] = +(D.o0[1] + (y - D.q0[1]) * D.sy / (D.gain || 1)).toFixed(2); }
-  legNote(`${D.name}: x ${+(x - GRID.x).toFixed(1)}, y ${+(GRID.y + GRID.size - y).toFixed(1)}`);
+  legNote(`${D.name}: x ${+(x - GRID.x).toFixed(1)}, y ${+(GRID.y + GRID.size - y).toFixed(1)}${D.limit ? ' · leg ' + limitText(D.limit) : ''}`);
 };
 const legUp = e => { const D = legDrag; legDrag = null; if (D && D.moved) save(); else if (D && e.type === 'pointerup') dotPick(D); };
 addEventListener('pointerup', legUp); addEventListener('pointercancel', legUp);
@@ -7436,11 +7761,18 @@ function onPointer(e){
   }
   mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true; mouse.moved = now;
   mouse.overPanel = !!(e.target && e.target.closest && e.target.closest('.panel, #showBtn, #colEdge'));
+  mouse.dot = !!(e.target && e.target.closest && e.target.closest('#skelHome, #dotCopy'));   // (on a dot of the skeleton: see onDot)
 }
 addEventListener('pointermove', onPointer, { passive: true });
 addEventListener('pointerdown', onPointer, { passive: true });
 document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') mouse.inside = false; });
 // the cursor is over the stage (not the panel); a finger counts a while after it touched
+// held still for a frame to be edited (the Animation, Eyes and Tongue tabs): he doesn't react. A position held in the Live tab stops his moves only: he still
+// licks the cursor, keeps his tail from it and reaches for it, as resting (the user, 2026-12-20)
+const frozen = () => holding && !posEditing();
+const resting = () => !!curStep && (!!curStep.idle && plan.kind === 'idle' || !!curStep.hold && posEditing());
+// the cursor is on one of the skeleton's dots, or dragging one: he leaves it alone and goes back to his place, so it can be picked up
+const onDot = () => !!legDrag || mouse.dot;
 const cursorHere = now => mouse.inside && !mouse.overPanel && (!mouse.touch || now - mouse.moved < 6000);
 addEventListener('blur', () => { mouse.inside = false; });
 // screen point → an element's own coordinates
@@ -7507,24 +7839,32 @@ addEventListener('pointerdown', e => {
   const front = !!(m && c) && (e.clientX - (m.a * c[0] + m.c * c[1] + m.e)) * f > 0;
   startMove('poke', false, { back: front ? room(-1) || !room(1) : !room(1) && room(-1) });
 });
-/* the tail won't be touched: as the cursor comes near, the tail swings at once to the nearest bend that is well clear
-   of it, which is away from the cursor; cornered there, it whips across to the other side. It settles back once the
-   cursor has kept away a moment. Bent after the follow-through (followTail) with springs of its own, so it moves from
-   the first frame: the bend is spread along the tail (it curves round, never kinks), the root leads and the tip flows after. */
-const TAIL_DODGE = { near:12, clear:30, max:2.4, step:0.06, back:0.5, floor:0.04 };   // near: how close (units, to the tail's edge)
-  // the cursor may come; clear: how far the tail gets out of its way; max: the most it bends (radians, root to tip); back: seconds
-  // clear before it settles; floor: cost of each unit a bend would press into the floor (it lifts the tail instead of squashing it)
+/* the tail won't be touched: as the cursor comes near, the tail swings to the nearest shape that is well clear of it, which is
+   away from the cursor; cornered there, it whips across to the other side. A shape is a bend, spread along the tail (it curves
+   round, never kinks), and a curl of its outer half, the way it likes just then, so it doesn't just go side to side. The root
+   leads, the tip flows after and swings on a little; near the cursor it is quick, further off it takes its time. While the cursor
+   is about, its tip keeps playing, and the hips lean a little away too (hipDodge). It settles once the cursor has kept away a
+   moment. Bent after the follow-through (followTail) with springs of its own, so it moves from the first frame. */
+const TAIL_DODGE = { near:12, clear:30, max:2.4, step:0.12, curls:[-1.5, -0.75, 0, 0.75, 1.5], taste:0.3, back:0.5, floor:0.04, play:0.13, hip:5, fast:3.2, push:60 };   // near: how close
+  // (units, to the tail's edge) the cursor may come; clear: how far the tail gets out of its way; max: the most it bends (radians, root to tip);
+  // curls: the curls it may take, taste: how much it goes by the one it likes; back: seconds clear before it settles; floor: cost of each unit a
+  // bend would press into the floor (it lifts the tail instead of squashing it); play: how far the tip plays (radians a joint); hip: how far the hips lean (units); fast: the most a joint turns (radians a second), push: how hard it sets off
 const DODGE_W = [0, 0.28, 0.22, 0.18, 0.16, 0.16];   // share of the bend at each tail joint: spread along it, so it curves round
-const DODGE_RATE = [0, 26, 22, 19, 16, 14];          // how quickly each joint follows (critically damped: no overshoot, no wobble)
-const dodge = { to:0, free:0, a:[0, 0, 0, 0, 0, 0], v:[0, 0, 0, 0, 0, 0] };
-// the tail with joint i turned by A[i] (its share, see DODGE_W) on top of the joints before it; segment lengths kept
-function bendTail(P, A){
+const CURL_W = [0, -0.16, -0.06, 0.24, 0.36, 0.4];   // and of the curl: the outer half, the root leaning a little the other way
+const DODGE_RATE = [0, 26, 22, 18, 15, 12.5];        // how quickly each joint follows
+const DODGE_DAMP = [1, 1, 0.95, 0.85, 0.74, 0.66];   // and how soon it stops there (1: at once; less: swings past a little first)
+const dodge = { to:0, curl:0, like:0.75, free:0, quick:0.5, play:0, t:0, a:[0, 0, 0, 0, 0, 0], v:[0, 0, 0, 0, 0, 0], h:[0, 0], hv:[0, 0], hto:[0, 0] };
+// the tail with joint i turned by A[i] on top of the joints before it; segment lengths kept. With a floor, a joint that would go below it
+// turns up to lie on it (pressed flat there, the tail had a corner). Swinging across the straight way down it is seen end on and shorter, so it
+// passes from one side to the other without a jump
+function bendTail(P, A, floor = Infinity){
   const out = [P[0]]; let ang = 0;
   for (let i = 1; i < P.length; i++){
-    const vx = P[i][0] - P[i-1][0], vy = P[i][1] - P[i-1][1];
-    ang += DODGE_W[i] * A[i];
-    const c = Math.cos(ang), s = Math.sin(ang);
-    out.push([out[i-1][0] + vx*c - vy*s, out[i-1][1] + vx*s + vy*c]);
+    const vx = P[i][0] - P[i-1][0], vy = P[i][1] - P[i-1][1], o = out[i-1];
+    ang += A[i];
+    const c = Math.cos(ang), s = Math.sin(ang); let x = vx*c - vy*s, y = vx*s + vy*c;
+    if (o[1] + y > floor){ const L = Math.hypot(x, y), dy = Math.max(-L, floor - o[1]); const X = Math.sqrt(Math.max(0, L*L - dy*dy)), m = Math.abs(x); y = dy; x = (x < 0 ? -1 : 1) * (m + (X - m) * smooth(Math.min(1, m / (0.8 * L)))); }
+    out.push([o[0] + x, o[1] + y]);
   }
   return out;
 }
@@ -7539,35 +7879,58 @@ function tailGap(P, q, r){
   return d - r;
 }
 function dodgeTail(tail, p, dt, now){
-  if (holding || legDrag || tailHold() >= 1){ dodge.to = dodge.free = 0; dodge.a.fill(0); dodge.v.fill(0); return tail; }   // editing: where the pose puts it; leaping when clicked: as its poses move it (see tailHold)
-  const r = LIMB.tail[0] * p.shape.tailThick, floor = FLOOR_Y - r, D = TAIL_DODGE;
-  const bent = a => bendTail(tail, DODGE_W.map(() => a));
-  const gap = (P, q) => tailGap(P.map(([x, y]) => [x, Math.min(y, floor)]), q, r);   // as drawn: on the floor, not in it
-  const q = mouse.inside && !mouse.overPanel && (!mouse.touch || now - mouse.moved < 6000) ? toLocal(els.tail, mouse.x, mouse.y) : null;   // a finger counts a while
-  if (q && gap(bent(dodge.to), q) < D.near){
-    // the cursor is on the tail (or where it is going): of the bends clear of it, the least move from here
-    const n = Math.round(D.max / D.step), from = dodge.a[1];
-    let best = null, cost = Infinity, far = dodge.to, farGap = -Infinity;
-    for (let k = -n; k <= n; k++){
-      const a = k * D.step, P = bent(a), g = gap(P, q);
-      const c = Math.abs(a - from) + 0.25 * Math.abs(a) + D.floor * P.reduce((s, [, y]) => s + Math.max(0, y - floor), 0);
-      if (g >= D.clear && c < cost){ cost = c; best = a; }
-      if (g > farGap){ farGap = g; far = a; }      // nowhere clear enough: as far from it as it gets
+  const G = dodge;
+  if (frozen() || tailHold() >= 1){ G.to = G.curl = G.free = G.play = 0; G.a.fill(0); G.v.fill(0); G.h = [0, 0]; G.hv = [0, 0]; G.hto = [0, 0]; return tail; }   // editing: where the pose puts it; leaping when clicked: as its poses move it (see tailHold)
+  const r = LIMB.tail[0] * p.shape.tailThick, floor = FLOOR_Y - r, D = TAIL_DODGE, N = DODGE_W.length;
+  // (a tail lying in front of him rests lower than the floor under his paws: bent away from there it comes up to that floor)
+  const rest = Math.max(floor, ...tail.map(q => q[1])), low = k => rest + (floor - rest) * smooth(clamp(Math.abs(k) / 0.9, 0, 1));
+  const turns = (a, b) => DODGE_W.map((w, i) => a * w + b * CURL_W[i]), bent = (a, b) => bendTail(tail, turns(a, b), low(a));
+  const q = cursorHere(now) && !onDot() ? toLocal(els.tail, mouse.x, mouse.y) : null;   // a finger counts a while
+  if (onDot()) G.to = G.curl = G.free = 0;
+  const turned = G.a.reduce((t, a) => t + a, 0), here = q ? tailGap(bendTail(tail, G.a, low(turned)), q, r) : Infinity;   // (from the tail as it is now)
+  if (q && tailGap(bent(G.to, G.curl), q, r) < D.near){
+    // the cursor is on the tail (or where it is going): of the shapes clear of it, the least move from here
+    if (!G.to && !G.curl) G.like = (Math.random() < 0.5 ? -1 : 1) * (0.6 + 0.8 * Math.random());
+    const n = Math.round(D.max / D.step), from = G.a[1] / DODGE_W[1];
+    let best = null, cost = Infinity, far = [G.to, G.curl], farGap = tailGap(bent(G.to, G.curl), q, r) + 6;   // (cornered, it stays unless it gets a good bit further)
+    for (let k = -n; k <= n; k++) for (const b of D.curls){
+      const a = k * D.step, P = bendTail(tail, turns(a, b)), g = tailGap(bent(a, b), q, r);
+      const c = Math.abs(a - from) + 0.25 * Math.abs(a) + D.taste * Math.abs(b - G.like) + D.floor * P.reduce((s, [, y]) => s + Math.max(0, y - rest), 0);
+      if (g >= D.clear && c < cost){ cost = c; best = [a, b]; }
+      if (g > farGap){ farGap = g; far = [a, b]; }      // nowhere clear enough: as far from it as it gets
     }
-    dodge.to = best ?? far; dodge.free = 0;
-  } else if (dodge.to){
-    dodge.free = !q || gap(bent(0), q) >= D.clear ? dodge.free + dt : 0;   // settles once the cursor keeps away from where it rests
-    if (dodge.free > D.back){ dodge.to = 0; dodge.free = 0; }
+    [G.to, G.curl] = best ?? far; G.free = 0;
+  } else if (G.to || G.curl){
+    G.free = !q || tailGap(tail, q, r) >= D.clear ? G.free + dt : 0;   // settles once the cursor keeps away from where it rests
+    if (G.free > D.back){ G.to = G.curl = G.free = 0; }
   }
+  const out = !!(G.to || G.curl);
+  // the hips, leaning away from the cursor as far as the tail is bent; more to the side than up or down
+  { const x = q ? tail[0][0] - q[0] : 0, y = q ? tail[0][1] - q[1] : 0, l = Math.hypot(x, y) || 1, m = out && q && resting() ? D.hip * clamp(Math.abs(turned) / 1.2, 0.3, 1) * clamp((170 - l) / 90, 0, 1) : 0;
+    G.hto = [x / l * m, clamp(y / l * m * 0.6, -3, 1)]; }
   if (dt > 0){
+    G.quick += (clamp(1.15 - here / 45, 0.5, 1) - G.quick) * Math.min(1, dt * 14);
+    G.play += ((out ? 1 : 0) - G.play) * Math.min(1, dt * (out ? 3 : 1.6)); G.t += dt * (2.6 + 2.2 * G.quick);
+    // (its tip plays: a slow wave running out along it, with a small flick now and then)
+    const T = turns(G.to, G.curl).map((v, i) => i < 2 ? v : v + G.play * D.play * (i - 1) / 2.5 * (Math.sin(G.t - i * 0.75) + 0.8 * Math.max(0, Math.sin(G.t * 0.37 - 0.5)) ** 6 * Math.sin(G.t * 3 - i * 0.6)));
     const steps = Math.ceil(dt / (1/240)), h = dt / steps;
-    for (let s = 0; s < steps; s++) for (let i = 1; i < DODGE_RATE.length; i++){
-      const w = DODGE_RATE[i];
-      dodge.v[i] += ((dodge.to - dodge.a[i]) * w * w - dodge.v[i] * 2 * w) * h;
-      dodge.a[i] += dodge.v[i] * h;
+    for (let s = 0; s < steps; s++){
+      for (let i = 1; i < N; i++){
+        const w = DODGE_RATE[i] * G.quick;
+        G.v[i] += clamp((T[i] - G.a[i]) * w * w - G.v[i] * 2 * w * DODGE_DAMP[i], -D.push, D.push) * h;
+        G.v[i] = clamp(G.v[i], -D.fast, D.fast); G.a[i] += G.v[i] * h;
+      }
+      for (const k of [0, 1]){ G.hv[k] += ((G.hto[k] - G.h[k]) * 49 - G.hv[k] * 14) * h; G.h[k] += G.hv[k] * h; }
     }
   }
-  return dodge.a.some(a => Math.abs(a) > 1e-4) ? bendTail(tail, dodge.a) : tail;
+  return G.a.some(a => Math.abs(a) > 1e-4) ? bendTail(tail, G.a, low(G.a.reduce((t, a) => t + a, 0))) : tail;
+}
+// the hips help the tail away from the cursor: the pelvis leans a little (dodge.h), the tail's root and the hind legs' tops with it, the
+// paws staying where they are. Done to the pose before it is shaped, as leanUp does the chest
+function hipDodge(p){
+  const [x, y] = dodge.h;
+  if (p.pel && Math.abs(x) + Math.abs(y) > 0.01) p.pel = [p.pel[0] + x, p.pel[1] + y, ...p.pel.slice(2)];
+  return p;
 }
 /* on its spine the cat plays with the cursor. Anywhere within reach of its paws, all four go for it like a ball of yarn
    dangled over the cat, batting at it in turn (each as far as the leg reaches, to the side of the ball facing it; a leg too
@@ -7594,7 +7957,7 @@ const BELLY_PLAY = { near:150, reach:50, belly:36, ball:6, bat:12, lag:9, part:1
 const romp = { w:0, near:0, reach:0, hug:0, joy:0, a:null, va:[0, 0], hold:false, sway:null };   // a: the point the paws follow (cat units), trailing the cursor
 const onBack = () => !!curStep && !!curStep.back;   // lying on its spine (not rolling: its steps say so)
 function bellyPlay(p, dt, now){
-  const on = onBack() && !holding && !legDrag, B = BELLY_PLAY;
+  const on = onBack() && !frozen() && !onDot(), B = BELLY_PLAY;
   const toward = (v, to, s) => v < to ? Math.min(to, v + dt / s) : Math.max(to, v - dt / s);
   romp.w = toward(romp.w, on ? 1 : 0, 0.3);
   const q = on && cursorHere(now) ? toLocal(els.tail, mouse.x, mouse.y) : null;
@@ -7677,7 +8040,7 @@ function bellyPlay(p, dt, now){
   // curls in, with the tail's follow-through: toward the body, from whichever side the tail lies on (on its spine the tail
   // is on the other side)
   const [t0, t1] = p.tail, c = p.skel ? mix(p.skel.pel, p.skel.rib, 0.5) : t0, inward = Math.sign((t1[0] - t0[0]) * (c[1] - t0[1]) - (t1[1] - t0[1]) * (c[0] - t0[0])) || 1;
-  if (h > 1e-3) p.tail = bendTail(p.tail, DODGE_W.map(() => inward * W * B.curl * h));
+  if (h > 1e-3) p.tail = bendTail(p.tail, DODGE_W.map(w => w * inward * W * B.curl * h));
   // the sway goes on after the follow-through (see frame), so its springs don't make it wobble
   if (joy > 1e-3) romp.sway = DODGE_W.map((_, i) => W * B.tail * joy * Math.sin(2 * Math.PI * B.tailHz * life - i * 0.7));
 }
@@ -7687,22 +8050,37 @@ function bellyPlay(p, dt, now){
    head, the chest rises a little toward it too (see leanUp). Resting under its head (in front of it, in a side view), the
    cursor gets a paw: the front paw on its side lifts and stays on it, following it, for as long as the cursor is near. It
    goes back down only when the cursor leaves or comes very close to the cat's own shape; a cursor too far to touch gets
-   a stretched-out paw for a few seconds only. Meanwhile it stays where it is (see frame). The leg bends to the paw at its own lengths (the elbow down, toward the back or,
-   facing you, the outside), after the legs are solved. */
-const PAW_TEST = { rest:0.25, up:0.35, down:0.35, enough:6, lag:24, reach:0.85, keep:30, start:9, stop:5, curl:0.7, near:1.5, lean:12, tilt:10, side:8, look:0.3, rise:7 };
+   a stretched-out paw for a few seconds only. One that rests there is petted. Meanwhile it stays where it is (see frame). The elbow stays by the
+   chest and the forearm reaches (see reachArm), after the legs are solved. */
+const PAW_TEST = { rest:0.25, up:0.35, down:0.35, enough:6, lag:24, keep:30, start:9, stop:5, curl:0.7, near:1.5, lean:12, tilt:10, side:8, look:0.3, rise:7, pet:0.5, petHz:0.85, stroke:11 };
   // rest: how long the cursor rests before the paw comes up; up / down: how long it takes to rise / settle; enough: how
-  // long it reaches for a cursor it can't touch (s); lag: how quickly paw and head follow a moving cursor (1/s); reach: how
-  // far the leg stretches (share of its length); keep: how far past the paw's reach the cursor still counts as near (units);
+  // long it reaches for a cursor it can't touch (s); lag: how quickly paw and head follow a moving cursor (1/s); keep: how far past the paw's reach the cursor still counts as near (units);
   // start / stop: how close to the cat's shape the cursor may be for the paw to come up / to stay on it (units); curl: how far the paw bends
   // down at the wrist (radians); near: how close to the head the cursor counts for the head (cat lengths); lean: how far
   // the head goes toward it (units); tilt: how far the nose tips up or down, side: how far the head tilts facing you (°);
-  // look: how long the head takes to turn to it or back (s); rise: how far the chest rises toward a cursor above the head (units)
+  // look: how long the head takes to turn to it or back (s); rise: how far the chest rises toward a cursor above the head (units);
+  // pet: how long the cursor rests under the paw before it is stroked (s), petHz: strokes a second, stroke: how far back each one goes (units)
 // one tap: out to touch it (quick, easing out), a moment on it, back a little (slower), a pause; then again. [s, out 0 … 1]
 const TAP = [[0, 0], [0.16, 1], [0.28, 1], [0.58, 0], [0.95, 0]];
 function tapAt(t){
   const u = t % TAP[TAP.length - 1][0];
   for (let i = 1; i < TAP.length; i++){ const [t0, a] = TAP[i-1], [t1, b] = TAP[i]; if (u <= t1) return a + (b - a) * smooth((u - t0) / (t1 - t0)); }
   return 0;
+}
+// a front leg opens at the elbow (3) to ELBOW_MAX at most, and never bends the other way: past that the elbow goes back behind the line from
+// the shoulder to the wrist (the user, 2026-12-20). As he moves; a frame held to be edited keeps its own numbers. Facing you it bends out to the side
+const ELBOW_MAX = 175;
+function elbows(p, k0 = 1){
+  const k = k0 * (1 - smooth(clamp((p.fx.view || 0) * 2, 0, 1))), least = (180 - ELBOW_MAX) * Math.PI / 180;
+  if (k > 0) for (const l of ['fn', 'ff']){
+    const L = p.legs[l]; if (!L) continue;
+    const [s, e, w] = L, a = dist(s, e), b = dist(e, w); if (a < 1 || b < 1) continue;
+    const bent = wrapPi(Math.atan2(e[1] - s[1], e[0] - s[0]) - Math.atan2(w[1] - e[1], w[0] - e[0])); if (bent >= least || bent < -2) continue;   // (how far it is bent, back: above 0; below -2 it is folded right up, the elbow behind the shoulder and a little past that)
+    const x = w[0] - s[0], y = w[1] - s[1], d = Math.hypot(x, y) || 1, t = a / (a + b), h = Math.tan(least) * d * t * (1 - t);
+    const at = [s[0] + x * t - y / d * h, s[1] + y * t + x / d * h];
+    p.legs[l] = [s, [e[0] + (at[0] - e[0]) * k, e[1] + (at[1] - e[1]) * k], ...L.slice(2)];
+  }
+  return p;
 }
 // the cursor above the head (see testPaw): the chest rises a little toward it with the head, the shoulders (the front
 // legs' point 1) going with it and the front paws staying where they are. Done to the pose before it is shaped, so the
@@ -7725,10 +8103,11 @@ function nearShape(x, y, r, leg){
   for (const k in els.legs) if (k !== leg) parts.push(els.legs[k], els.low[k]);
   return parts.some(e => { const q = toLocal(e, x, y); return q && [[0, 0], ...Array.from({ length: 8 }, (_, i) => [r * Math.cos(i * Math.PI / 4), r * Math.sin(i * Math.PI / 4)])].some(([dx, dy]) => e.isPointInFill(new DOMPoint(q[0] + dx, q[1] + dy))); });
 }
+const NO_PAW = new Set(['reach', 'jumpReady', 'spine']);   // positions held in the Live tab whose front legs are busy
 const CALM_STEPS = new Set(['sitWatch', 'sitFront', 'sitFrontTiltA', 'sitFrontTiltB']);   // watching, sitting facing you (not on the way in or out)
 function testPaw(p, dt, now){
-  const B = PAW_TEST, calm = !!curStep && (curStep.idle && plan.kind === 'idle' || !curStep.via && CALM_STEPS.has(curStep.to));
-  const q = calm && cursorHere(now) && !lick.active && !holding && !legDrag && p.skel && p.legs.fn && p.legs.ff ? toLocal(els.tail, mouse.x, mouse.y) : null;
+  const B = PAW_TEST, calm = !!curStep && (resting() && !NO_PAW.has(curStep.to) || !curStep.via && CALM_STEPS.has(curStep.to));
+  const q = calm && cursorHere(now) && !lick.active && !frozen() && !onDot() && p.skel && p.legs.fn && p.legs.ff ? toLocal(els.tail, mouse.x, mouse.y) : null;
   const v = clamp(p.fx.view, 0, 1), mid = p.skel ? (p.skel.rib[0] + p.skel.pel[0]) / 2 : 0, hy = p.head.y + HEAD_DROP, chin = hy + 40 * HEAD_SCALE * p.shape.headSize;
   // closer than a jump and not on the cat (a front paw reaching it doesn't count, nor, for the head, the head rising into it)
   const el = q && document.elementFromPoint(mouse.x, mouse.y), onCat = !!(el && el.closest && el.closest('#catBody')) && !el.closest('[id$="-fn"], [id$="-ff"]');
@@ -7741,7 +8120,9 @@ function testPaw(p, dt, now){
   // clear of the cat's own shape (once on it, the paw lets go only very close to that), and a side view's shoulder not in the way
   const clear = close && (zone || pawTest.on) && !nearShape(mouse.x, mouse.y, pawTest.on ? B.stop : B.start, l), there = zone && clear, stays = clear && (v >= 0.5 || q[0] > leg[0][0] - 20);
   // near enough to touch (and a little more): no end to it. Only a cursor out of reach gets given up on
-  if (stays && dist(q, leg[0]) < B.reach * (dist(leg[0], leg[1]) + dist(leg[1], leg[2])) + dist(leg[2], leg[3] || leg[2]) * 0.8 + B.keep) pawTest.since = now;
+  const arm = stays && reachArm(leg[0], q, dist(leg[0], leg[1]), dist(leg[1], leg[2]), dist(leg[2], leg[3] || leg[2]), (Math.sign(leg[0][0] - mid) || 1) * v);
+  pawTest.near = !!arm && arm[2];
+  if (arm && dist(q, arm[1]) < dist(leg[2], leg[3] || leg[2]) * 0.8 + B.keep) pawTest.since = now;
   const sees = close && !(onCat && !el.closest('#ears, #head, #face')) && dist(q, [p.head.x, hy]) < B.near * 230 && (v > 0.5 || q[0] > p.head.x - 40);
   if (pawTest.on && (!stays || now - pawTest.since > B.enough * 1000)){ pawTest.on = false; pawTest.done = mouse.still; }
   else if (!pawTest.on && there && now - mouse.still > B.rest * 1000 && mouse.still !== pawTest.done){ pawTest.on = true; pawTest.since = now; }
@@ -7762,21 +8143,31 @@ function testPaw(p, dt, now){
     p.head.x += gx / gl * lean; p.head.y += gy / gl * lean;
   }
   if (w < 1e-3) return;
-  const [sh, kn, wr] = leg, toe = leg[3] || wr, L1 = dist(sh, kn), L2 = dist(kn, wr), pawLen = dist(wr, toe);
-  // where the paw goes: onto the cursor, as far as the leg stretches
-  const gx = A[0] - sh[0], gy = A[1] - sh[1], gl = Math.hypot(gx, gy) || 1, ux0 = gx / gl, uy0 = gy / gl;
-  const len = Math.max(0, Math.min(gl - pawLen * 0.8, B.reach * (L1 + L2)));
-  const T = [wr[0] + (sh[0] + ux0 * len - wr[0]) * w, wr[1] + (sh[1] + uy0 * len - wr[1]) * w];
-  const D = dist(sh, T) || 1, dd = clamp(D, Math.abs(L1 - L2) + 0.5, L1 + L2 - 0.01), ux = (T[0] - sh[0]) / D, uy = (T[1] - sh[1]) / D;
-  const a = (L1*L1 - L2*L2 + dd*dd) / (2 * dd), px = -uy, py = ux;
-  // the elbow goes down and back (facing you: down and out), flattening smoothly where that turns over
-  const out = Math.sign(sh[0] - mid) || 1, ex = -0.45 * (1 - v) + 0.45 * out * v, bend = clamp((px * ex + py * 0.89) / 0.2, -1, 1);
-  const ht = Math.sqrt(Math.max(0, L1*L1 - a*a)) * bend;
-  const k2 = [sh[0] + ux * a + px * ht, sh[1] + uy * a + py * ht], w2 = [sh[0] + ux * dd, sh[1] + uy * dd];
-  // the paw: from where it was toward the lower leg's line, bent down at the wrist (whichever way the leg points)
-  const lx = w2[0] - k2[0], ly = w2[1] - k2[1], ll = Math.hypot(lx, ly) || 1, cu = B.curl * clamp(lx / ll / 0.3, -1, 1), c = Math.cos(cu), s = Math.sin(cu);
+  const [sh, kn, wr] = leg, toe = leg[3] || wr, L1 = dist(sh, kn), L2 = dist(kn, wr), pawLen = dist(wr, toe), out = Math.sign(sh[0] - mid) || 1;
+  // petting: the cursor resting under the paw gets stroked, the paw drawn back over it and lifted a little on its way out again
+  const still = pawTest.on && pawTest.w >= 1 && pawTest.near && now - mouse.still > B.pet * 1000;
+  pawTest.pet = clamp((pawTest.pet || 0) + (still ? dt / 0.6 : -dt / 0.25), 0, 1); pawTest.ph = pawTest.pet ? (pawTest.ph || 0) + dt * 2 * Math.PI * B.petHz : 0;
+  const pet = smooth(pawTest.pet), back = (1 - Math.cos(pawTest.ph)) / 2 * pet, lift = Math.max(0, -Math.sin(pawTest.ph)) * pet;
+  // the elbow stays by the chest, under the shoulder and a little toward the cursor (facing you, out to the side too): the forearm does the reaching
+  const [k1, w1] = reachArm(sh, [A[0], A[1]], L1, L2, pawLen, out * v);
+  const a0 = Math.atan2(wr[1] - kn[1], wr[0] - kn[0]), a1 = Math.atan2(w1[1] - k1[1], w1[0] - k1[0]), an = a0 + wrapPi(a1 - a0) * w, len = L2 + (dist(k1, w1) - L2) * w;
+  const c1 = Math.cos(an), s1 = Math.sin(an), k2 = [kn[0] + (k1[0] - kn[0]) * w - c1 * back * B.stroke * 0.35, kn[1] + (k1[1] - kn[1]) * w - s1 * back * B.stroke * 0.35];
+  const w2 = [k2[0] + c1 * (len - back * B.stroke * 0.65), k2[1] + s1 * (len - back * B.stroke * 0.65) - lift * B.stroke * 0.45];
+  // the paw: from where it was toward the forearm's line, bent down at the wrist (whichever way the leg points), more as it strokes back
+  const lx = w2[0] - k2[0], ly = w2[1] - k2[1], ll = Math.hypot(lx, ly) || 1, cu = (B.curl * (1 - 0.5 * pet) + 0.6 * back) * clamp(lx / ll / 0.3, -1, 1), c = Math.cos(cu), s = Math.sin(cu);
   const upP = [w2[0] + (lx * c - ly * s) / ll * pawLen, w2[1] + (lx * s + ly * c) / ll * pawLen], was = [w2[0] + toe[0] - wr[0], w2[1] + toe[1] - wr[1]];
   p.legs[l] = [sh, k2, w2, [was[0] + (upP[0] - was[0]) * w, Math.min(FLOOR_Y - 2, was[1] + (upP[1] - was[1]) * w)]];
+}
+// a front leg reaching for q: [elbow, wrist]. The elbow hangs under the shoulder, ARM.down of the upper arm's length below it and ARM.to toward q; the
+// forearm goes from there to q at its own length, up to ARM.long × it for a q further off. For one nearer the elbow draws back, then it is foreshortened
+const ARM = { down:0.5, to:0.26, out:7, long:1.2, draw:16, short:0.55 };
+function reachArm(sh, q, L1, L2, paw, out){
+  L1 = Math.max(L1, 0.65 * L2);   // (standing, its elbow is drawn close under the shoulder)
+  const gl = dist(sh, q) || 1; let e = [sh[0] + (q[0] - sh[0]) / gl * ARM.to * L1 + ARM.out * out, sh[1] + ARM.down * L1 + (q[1] - sh[1]) / gl * ARM.to * L1];
+  const d = dist(e, q) || 1, u = [(q[0] - e[0]) / d, (q[1] - e[1]) / d], want = d - paw * 0.8, miss = L2 - want, draw = miss > 0 ? ARM.draw * (1 - Math.exp(-miss / ARM.draw)) : 0;
+  const len = clamp(want + draw, ARM.short * L2, ARM.long * L2);
+  e = [e[0] - u[0] * draw, e[1] - u[1] * draw];
+  return [e, [e[0] + u[0] * len, e[1] + u[1] * len], d - paw * 0.8 <= ARM.long * L2 + 1];   // (and whether it gets there)
 }
 function updateCursor(dt, now){
   const active = mouse.inside && now - mouse.moved < 6000;
@@ -7797,7 +8188,7 @@ function updateCursor(dt, now){
     s.lid = Math.max(smooth(s.c), b < s.n ? Math.sin(Math.PI * b) ** 2 : 0);
   });
   // the cursor close to the cat, but not on an eye (that winks) or being licked: the eyes hunt it (see updateLook)
-  const cq = here && !holding && !eyeEditing && onEye < 0 && !lick.active && lastShown && lastShown.skel ? toLocal(els.tail, mouse.x, mouse.y) : null;
+  const cq = here && !frozen() && !eyeEditing && onEye < 0 && !lick.active && lastShown && lastShown.skel ? toLocal(els.tail, mouse.x, mouse.y) : null;
   const cd = cq ? Math.min(Math.hypot(cq[0] - lastShown.head.x, cq[1] - lastShown.head.y - HEAD_DROP), dist(cq, massMid(lastShown.skel))) : Infinity;
   feel.close = cd < (feel.close ? FEEL.far : FEEL.near);
   feel.hunt = clamp(feel.hunt + (feel.close ? 1 : -1) * dt / 0.25, 0, 1);
@@ -7811,7 +8202,7 @@ function updateCursor(dt, now){
     : !onCat && here && now - mouse.still > FEEL.sus * 1000 && now - mouse.still < FEEL.susEnd * 1000 &&
       mouse.still > feel.petted + FEEL.happy * 1000 ? 'sceptical'   // just petted: not until the cursor moves again
     : null;
-  const idle = !!(curStep && curStep.idle) && plan.kind === 'idle';
+  const idle = resting();
   // lick the cursor while it rests on the nose or chin: when idle, and on its back (not while rolling over or back; the move
   // waits while it licks, see frame)
   lick.back = onBack();
@@ -7829,7 +8220,7 @@ function updateCursor(dt, now){
     if (tgPlaying > 0) tgPlaying = Math.max(0, tgPlaying - dt); else lick.t = TONGUE.cursor.at[tgI] * LICK_T;
   }
   // pounce when the cursor rests far enough away to jump to (not while it shuts an eye)
-  if (playing && idle && !lick.active && onEye < 0 && !mouse.pounced && mouse.inside && !mouse.overPanel &&
+  if (playing && idle && !holding && !lick.active && onEye < 0 && !mouse.pounced && mouse.inside && !mouse.overPanel &&
       now - mouse.still > 1200 && now - mouse.moved < 30000 && cursorJumpTarget()){
     mouse.pounced = true; doMove('jump');
   }
@@ -7879,6 +8270,23 @@ function shapeStep(lived, step, T){
   }
   return shaped;
 }
+// the cat as last drawn (for a move cut into: what is drawn is more than the pose it carries on from: a walk's legs, a frame's own changes, the footing)
+let wasShown = null;
+const CUT_T = 0.28;
+const keepShown = (p, r, lift) => { wasShown = (p.fx.spin || 0) > 0.0005 ? null : { f: r.facing, x: r.x, lift, ...structuredClone({ body: p.body, tail: p.tail, tailIn: p.tailIn, neck: p.neck, legs: p.legs, skel: p.skel, head: [p.head.x, p.head.y] }) }; };
+function cutEase(p, r, lift){
+  const c = plan.cut; if (!c || planT >= CUT_T || (p.fx.spin || 0) > 0.0005) return p;
+  if (!c.B){ const d = (c.A.x - r.x) * stageW / catScale() * screenFacing(r.facing), h = lift - c.A.lift;   // how far what was drawn is from the new move's first moment
+    c.B = structuredClone({ body: p.body, tail: p.tail, tailIn: p.tailIn, neck: p.neck, legs: p.legs, skel: p.skel, head: [p.head.x, p.head.y] }); c.d = [d, h]; }
+  const w = 1 - smooth(clamp(planT / CUT_T, 0, 1)), [dx, dy] = c.d;
+  const go = (q, a, b) => !q || !a || !b ? q : Array.isArray(q) && typeof q[0] === 'number' ? [q[0] + (a[0] + dx - b[0]) * w, q[1] + (a[1] + dy - b[1]) * w, ...q.slice(2)] : Array.isArray(q) ? q.map((v, i) => go(v, a[i], b[i]))
+    : typeof q === 'object' ? Object.fromEntries(Object.keys(q).map(k => [k, go(q[k], a[k], b[k])])) : q;
+  for (const k of ['body', 'tail', 'tailIn', 'neck']) if (p[k]) p[k] = go(p[k], c.A[k], c.B[k]);
+  for (const l in p.legs){ const n = p.legs[l].length; p.legs[l] = p.legs[l].map((q, i) => r.feet && i >= n - 2 ? q : go(q, c.A.legs[l][i], c.B.legs[l][i])); }   // (the paws: see footing)
+  if (p.skel){ p.skel = { ...p.skel }; for (const k of SOFT_SKEL) if (p.skel[k]) p.skel[k] = go(p.skel[k], c.A.skel[k], c.B.skel[k]); }
+  [p.head.x, p.head.y] = go([p.head.x, p.head.y], c.A.head, c.B.head);
+  return p;
+}
 function frame(now){
   if (PAGES.open || (FURPAGE && !innerWidth)){ last = now; setTimeout(() => requestAnimationFrame(frame), 250); return; }   // (the fur page is over it, or it is the fur page's cat and that is closed: nothing to draw)
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -7892,15 +8300,17 @@ function frame(now){
   const r = evalPlan(planT);
   livePose = carried(r.pose, plan, planT); curStep = r.step; facing = r.facing; lift = r.lift;
   const G = curStep && curStep.gait ? curStep : null, gt = G ? clamp(planT - G.start, 0, G.dur) : 0;
-  let shown = solveLegs(shapeStep(leanUp(addLife(livePose, life, playing ? dt : 0)), curStep, planT));
+  let shown = solveLegs(onFeet(shapeStep(hipDodge(leanUp(addLife(livePose, life, playing ? dt : 0))), curStep, planT), r));
   if (curStep && curStep.ground) shown = groundPose(shown);
+  const liftNow = r.lift + (G ? gaitLift(G.gait, gt) : 0);
+  shown = cutEase(softPose(shown, plan, planT, r), r, liftNow); shown.tail = tailPointsFit(shown.tail, tailRef()); if (!plan.raw) elbows(shown, holding ? smooth(pawTest.hw) : 1); keepShown(shown, r, liftNow);
   // the skeleton's handles: on the same moment held still, so they don't breathe or sway with the cat
   skelPose = null;
-  if (skelShown){ skelPose = solveLegs(shapeStep(leanUp(addLife(livePose, life, 0, true)), curStep, planT)); if (curStep && curStep.ground) skelPose = groundPose(skelPose); }
+  if (skelShown){ skelPose = solveLegs(onFeet(shapeStep(leanUp(addLife(livePose, life, 0, true)), curStep, planT), r)); if (curStep && curStep.ground) skelPose = groundPose(skelPose); skelPose = softPose(skelPose, plan, planT, r); }
   bellyPlay(shown, playing ? dt : 0, now);
   testPaw(shown, playing ? dt : 0, now);
   shown.tail = followTail(shown.tail, playing ? dt : 0, tailHold());
-  if (romp.sway) shown.tail = bendTail(shown.tail, romp.sway);   // on its back, swaying while you play (see bellyPlay)
+  if (romp.sway) shown.tail = bendTail(shown.tail, romp.sway.map((a, i) => a * DODGE_W[i]));   // on its back, swaying while you play (see bellyPlay)
   shown.tail = dodgeTail(shown.tail, shown, playing ? dt : 0, now);
   const lifted = r.lift + (G ? gaitLift(G.gait, gt) : 0);
   const gv = stateSel !== null ? holding : plan === playGhost;   // ghosts: while a state is held, or its move plays
@@ -8183,7 +8593,7 @@ function holdOn(rep, home, via, label){
     from = curStep.home;
   }
   steps.push(...postureSteps(from, home));
-  steps.push({ to: rep, via, dur: S.trans, ease: 'inOutCubic', label, home }, { to: rep, dur: Infinity, label, home });
+  steps.push({ to: rep, via, dur: S.trans, ease: 'inOutCubic', label, home }, { to: rep, dur: Infinity, label, home, hold:true, back: rep === 'spine' });
   plan = compile(steps, structuredClone(livePose), 'edit', home, lift); planT = 0;
   holding = true; markActive(null);
   if (!playing) setPlaying(true);
@@ -8341,7 +8751,7 @@ const TRANSITIONS = {
   hop:     { btn:'Close jump', label:'Close jump', states:[['stand'], ['pokeStartle', 'Clicked: startled'], ['pokeFront', 'Turning round'], ['pokeRear', 'Rearing up'], ['pokeLeap', 'Leaping'],
                                                     ['pokeRise', 'Turning over'], ['pokeDive', 'Diving'], ['pokeLand', 'Landing'], ['pokePin', 'Pinning'], ['pokeSettle', 'Sitting back'], ['sit']] },
   turn:    { btn:'Turn',      label:'Turn round', states:[['stand'], ['turnA', 'Quarter round'], ['turnMid', 'End on'], ['turnC', 'Three quarters'], ['stand']] },
-  groom:   { btn:'Lick paw',  label:'Licking the paw', states:[['sit'], ['lickReady', 'Paw up'], ['lickDown', 'Lick down'], ['lickUp', 'Lick up'], ['sit']] },
+  groom:   { btn:'Lick paw',  label:'Licking the paw', states:[['sit'], ['lickReady', 'Paw up'], ['lickDown', 'Lick: starts by the body'], ['lickUp', 'Lick: ends at the tip'], ['sit']] },
   run:     { btn:'Run',       label:'Run', states:[['stand'], RUN_ENDS[0], ...RUN_KEYS, RUN_ENDS[1], RUN_ENDS[2], ['stand']], ring:[2, 5] },   // ring: the stride's moments, round and round
 };
 const RUN_KEY = Object.fromEntries([...RUN_KEYS, ...RUN_ENDS]);
@@ -8415,7 +8825,8 @@ function trRef(id){
   if (id === 'run') trRunRef = P;
   return P;
 }
-function stateMoment([name]){
+function stateMoment(e){ const m = stateMoment0(e); m.P.raw = true; return m; }   // (a frame to edit shows its own numbers: see footing)
+function stateMoment0([name]){
   const fr = TR_FRAME.exec(name);
   if (fr){ const P = trRef(fr[2]), s = P.steps.find(q => q.tr === fr[2]), t = trAt(s.trB - s.trA); return { P, T: s.trA + t }; }
   if (SHAPE_GROUPS.includes(name)) return { P: compile([{ to: GROUP_POSE[name], dur: Infinity }], structuredClone(POSES[GROUP_POSE[name]]), 'edit', GROUP_HOME[name]), T: 0 };
@@ -8425,14 +8836,14 @@ function stateMoment([name]){
 }
 // what the stage would show at time T of plan P, without moving the real cat (the frame loop's steps, still)
 function poseAt(P, T){
-  const r = evalPlan(T, P), p = solveLegs(shapeStep(addLife(r.pose, 0, 0), r.step, T));
-  return r.step && r.step.ground ? groundPose(p) : p;
+  const r = evalPlan(T, P), p = solveLegs(onFeet(shapeStep(addLife(r.pose, 0, 0), r.step, T), r));
+  const q = softPose(r.step && r.step.ground ? groundPose(p) : p, P, T, r); q.tail = tailPointsFit(q.tail, tailRef()); return P.raw ? q : elbows(q);
 }
 // previews: each state is drawn on the stage between two frames (never seen there) and copied into its window
 let snapTimer = 0;
 // a copy of the cat as drawn just now, with no skeleton, ghosts or controls (tag: the end of its gradients' ids, one per window)
 function catSnap(tag){
-  const g = catBody.cloneNode(true); g.removeAttribute('transform');
+  const g = catCopy(); g.removeAttribute('transform');
   // a <use> of one of its own parts (the tail's copies over the legs, its tip …) shows the copy's part, not the live cat's: once their ids
   // go, they pointed at the live cat's, which stands on the stage (a second, still tail in every window)
   for (let pass = 0; pass < 3; pass++) for (const u of g.querySelectorAll('use')){
@@ -8680,10 +9091,10 @@ function selectState(i){
       worldX = evalPlan(planT).x; ({ P: plan, T: planT } = stateMoment([name]));
       holding = true; markActive(null); setPlaying(false); statePaused = true;
     } else if (/^jump/.test(name)){   // a frozen moment of a real jump (tilt, height and planted paws as they really are)
-      plan = jumpRef(structuredClone(livePose), posture); planT = phaseTime(plan, name);
+      plan = jumpRef(structuredClone(livePose), posture); plan.raw = true; planT = phaseTime(plan, name);
       holding = true; markActive(null); setPlaying(false); statePaused = true;
     } else if (RUN_KEY[name]){   // and of a real run, at full speed
-      worldX = evalPlan(planT).x; ({ P: plan, T: planT } = runRef(name));
+      worldX = evalPlan(planT).x; ({ P: plan, T: planT } = runRef(name)); plan.raw = true;
       holding = true; markActive(null); setPlaying(false); statePaused = true;
     } else holdStill(name, GROUP_HOME[TRANSITIONS[stateTr].states[0][0]], `Editing ${TRANSITIONS[stateTr].btn}: ${label}`);
   }
@@ -9260,8 +9671,8 @@ document.querySelectorAll('[data-edpart]').forEach(b => b.onclick = () => {
   edDraw();
 });
 /* ---------- Tongue tab: pick a lick and a moment; the cat holds that moment on stage while its shape is dragged here ----------
-   The grid is in head units round the mouth, with the muzzle drawn as the sitting cat has it. Dragging snaps to half
-   units; Mirror sides moves a dot's partner too */
+   The grid is in head units round the mouth, with the muzzle drawn as the sitting cat has it. Three dots: root, bend and tip.
+   Dragging snaps to half units */
 let tgLick = TONGUE[UI.tgLick] ? UI.tgLick : 'paw', tgI = 2, tgSel = null, tgDrag = null;
 if (!TONGUE[tgLick].keys[tgI]) tgI = 0;
 const TG_E = 17, TG_L = 16, tgBoxEl = $('tgBox'), tgSvg = mk('svg', { viewBox: `${-TG_E} ${-TG_E} ${2 * TG_E} ${2 * TG_E}`, role: 'img', 'aria-label': 'Tongue shape grid' }, tgBoxEl);
@@ -9277,16 +9688,16 @@ tgV.stain = mk('path', { fill: COAT.point }, tgSvg);
 tgV.pads0 = mk('path', { fill: COAT.point }, tgSvg);
 tgV.cut = mk('rect', { x: -TG_E, width: 2 * TG_E, height: 3 * TG_E }, mk('clipPath', { id: 'cpTgCut' }, mk('defs', {}, tgSvg)));
 { const g = mk('g', { 'clip-path': 'url(#cpTgCut)' }, tgSvg);
-  tgV.tongue = mk('path', { fill: 'url(#tongueFill)' }, g);
-  tgV.crease = mk('path', { fill: 'none', 'stroke-width': 0.6, 'stroke-linecap': 'round' }, g); }
+  tgV.tongue = mk('path', { fill: 'none', stroke: 'url(#tongueFill)', 'stroke-linecap': 'round' }, g);
+  tgV.crease = mk('path', { fill: 'none', 'stroke-width': 0.45, 'stroke-opacity': 0.55, 'stroke-linecap': 'round' }, g); }
 tgV.lips = mk('g', {}, tgSvg);
-tgV.pads = mk('path', { fill: COAT.point }, tgV.lips);
+tgV.pads = mk('path', { fill: COAT.point, 'fill-opacity': 0.3 }, tgV.lips);   // (see-through: the tongue shows behind it)
 tgV.mouth = mk('path', { fill: LIP_INK }, tgV.lips);
 tgV.outline = mk('path', { fill: 'none', stroke: SK.pink, 'stroke-width': 0.12, 'stroke-dasharray': '0.45 0.45' }, tgSvg);
-tgV.dots = Array.from({ length: 8 }, (_, j) => {
+tgV.dots = ['Root', 'Bend', 'Tip'].map((name, j) => {
   const g = mk('g', { class: 'dot', 'data-j': j }, tgSvg);
-  mk('circle', { r: 1.7, fill: 'transparent' }, g);
-  return { g, c: mk('circle', { r: 0.85, fill: j % 2 ? SK.pink : SK.head, stroke: '#fff', 'stroke-width': 0.18 }, g) };
+  mk('circle', { r: 1.7, fill: 'transparent' }, g); mk('title', {}, g).textContent = name;
+  return { g, c: mk('circle', { r: 0.85, fill: j === 1 ? SK.pink : SK.head, stroke: '#fff', 'stroke-width': 0.18 }, g) };
 });
 tgV.move = mk('g', { class: 'dot gmove' }, tgSvg);
 mk('circle', { r: 1.3, fill: 'transparent' }, tgV.move);
@@ -9295,7 +9706,7 @@ mk('path', { d: 'M-0.55 0H0.55M0 -0.55V0.55', stroke: '#1e201e', 'stroke-width':
 // the moment's stored copy (made on its first edit from the built-in one)
 function tgEdit(){
   const k = tongueKey(tgLick, tgI), id = TONGUE[tgLick].keys[tgI].id, T = S.tongue = S.tongue || {}, L = T[tgLick] = T[tgLick] || {};
-  return L[id] || (L[id] = { pts: structuredClone(k.pts), over: k.over });
+  return L[id] && L[id].line ? L[id] : (L[id] = { line: structuredClone(k.line), w: k.w, over: k.over });
 }
 // a frozen moment of a real lick of the paw (from the paw raised: reach, then the stroke); a lick of the cursor runs on the sitting cat
 function tgPawPlan(st){
@@ -9307,7 +9718,7 @@ function tgFreeze(){
   resumeState();
   if (tgLick === 'cursor'){ holdPosition(true, 'sit'); return; }
   worldX = evalPlan(planT).x; posture = 'sit'; holdGroup = 'sit';
-  const st = LICK.stroke[0] + LICK.stroke[1] * S.lickFriction;
+  const st = lickStrokeT();
   plan = tgPawPlan(st);
   planT = tgMoments().list[tgI].T;
   holding = true; markActive(null); setPlaying(false); statePaused = true;
@@ -9328,9 +9739,9 @@ function tgMoments(){
     const P = compile([{ to:'sit', dur:Infinity, label:'', home:'sit' }], structuredClone(POSES.sit), 'edit', 'sit');
     return { total: LICK_T, list: TONGUE.cursor.at.map(u => ({ time: u * LICK_T, P, T: 0, u })) };
   }
-  const st = LICK.stroke[0] + LICK.stroke[1] * S.lickFriction, r = LICK.reach, D = LICK.drag, P = tgPawPlan(st);
-  const at = [r + st, 0.55 * r, r, r + D * st, r + st * (D + (1 - D) / 2)];
-  return { total: r + st, list: at.map((T, i) => ({ time: i ? T : 0, P, T })) };
+  const st = lickStrokeT(), P = tgPawPlan(st), t = lickTimes(st);
+  const at = [t[5], ...t.slice(1, 5)];
+  return { total: t[5], list: at.map((T, i) => ({ time: i ? T : 0, P, T })) };
 }
 function tgBreakdown(){
   const { total, list } = tgMoments(), K = TONGUE[tgLick].keys;
@@ -9357,7 +9768,7 @@ function tgSnaps(){
     const i = +sec.dataset.i, m = list[i];
     lick.w = tgLick === 'cursor' ? 1 : 0; lick.t = m.u !== undefined ? m.u * LICK_T : 0;
     draw(poseAt(m.P, m.T), 0);
-    const g = catBody.cloneNode(true); g.removeAttribute('transform');
+    const g = catCopy(); g.removeAttribute('transform');
     g.querySelectorAll('#skel, #ghosts, #edgeFurG, #skullOverLegs, #tailOnTop, .earSpine, [id^="legTop-"]').forEach(e => e.remove());
     g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); g.removeAttribute('id');
     g.querySelectorAll('[clip-path]').forEach((e, n) => {
@@ -9389,7 +9800,7 @@ function tgLight(p){
 $('tgLicks').addEventListener('click', e => { const b = e.target.closest('[data-tglick]'); if (b) tgSelect(b.dataset.tglick, 0); });
 $('tgKeys').addEventListener('click', e => { const b = e.target.closest('[data-tgkey]'); if (b) tgSelect(tgLick, +b.dataset.tgkey); });
 function tgDraw(){
-  const k = tongueKey(tgLick, tgI), P = k.pts, sh = POSES.sit.shape, hw = sh.headWidth, [, ay] = tongueRoot(sh, hw, 0), sia = S.coat === 'siamese', M = muzzleParts(sh, 1);
+  const k = tongueKey(tgLick, tgI), P = k.line, sh = POSES.sit.shape, hw = sh.headWidth, [, ay] = tongueRoot(sh, hw, 0), sia = S.coat === 'siamese', M = muzzleParts(sh, 1);
   tgV.bg.setAttribute('fill', sia ? COAT.pale : S.catColor);
   tgV.stain.setAttribute('fill', COAT.point); tgV.mouth.setAttribute('fill', LIP_INK);
   const at = `translate(${-sh.muzzleX} ${-ay.toFixed(2)})`;
@@ -9397,18 +9808,17 @@ function tgDraw(){
   for (const e of [tgV.pads0, tgV.pads]){ e.setAttribute('d', M.pads); e.setAttribute('transform', at); e.setAttribute('fill', sia ? COAT.point : S.catColor); }
   tgV.mouth.setAttribute('d', sia ? M.mouth : ''); tgV.mouth.setAttribute('transform', at);
   tgV.lips.setAttribute('opacity', 1 - k.over); tgV.cut.setAttribute('y', k.over ? -TG_E : TONGUE_CUT);
-  tgV.tongue.setAttribute('d', roundedPath(P)); tgV.crease.setAttribute('d', tongueCreaseD(P)); tgV.crease.setAttribute('stroke', mixHex(S.tongueColor, '#000000', 0.38));
-  tgV.outline.setAttribute('d', 'M' + P.map(q => q[0] + ' ' + q[1]).join('L') + 'Z');
+  tongueStroke(tgV.tongue, tgV.crease, P, k.w); tgV.crease.setAttribute('stroke', mixHex(S.tongueColor, '#000000', 0.38));
+  tgV.outline.setAttribute('d', tongueLineD(P));
   tgV.dots.forEach(({ g, c }, j) => {
     g.setAttribute('transform', `translate(${P[j][0]} ${P[j][1]})`);
     const on = tgSel === j; c.setAttribute('r', on ? 1.25 : 0.85); c.setAttribute('stroke-width', on ? 0.32 : 0.18);
   });
-  const mid = P.reduce((a, q) => [a[0] + q[0] / 8, a[1] + q[1] / 8], [0, 0]);
+  const right = Math.max(...P.map(q => q[0])) + k.w / 2 + 2, mid = [right > TG_L - 1 ? Math.min(...P.map(q => q[0])) - k.w / 2 - 2 : right, P[1][1]];   // (beside it: on it, it would lie on the bend's dot)
   tgV.move.setAttribute('transform', `translate(${mid[0].toFixed(2)} ${mid[1].toFixed(2)})`);
   if (tgDrag && tgDrag.moved) tgRefresh();
   $('tgOver').checked = !!k.over;
-  const rd = $('tgRd'); rd.disabled = tgSel === null; if (tgSel !== null) rd.value = P[tgSel][2];
-  rd.nextElementSibling.textContent = tgSel === null ? '–' : (+P[tgSel][2]).toFixed(2);
+  const w = $('tgW'); w.value = k.w; w.nextElementSibling.textContent = (+k.w).toFixed(1);
 }
 const tgAt = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(tgSvg.getScreenCTM().inverse());
 const tgSnap = v => clamp(Math.round(v * 2) / 2, -TG_L, TG_L);
@@ -9416,7 +9826,7 @@ tgSvg.addEventListener('pointerdown', e => {
   const g = e.target.closest('.dot');
   if (!g){ tgSel = null; tgDraw(); return; }
   e.preventDefault(); tgSvg.setPointerCapture(e.pointerId); tgBoxEl.classList.add('dragging');
-  if (g.classList.contains('gmove')){ tgSel = null; tgDrag = { from: tgAt(e), all: structuredClone(tongueKey(tgLick, tgI).pts), moved: false }; }
+  if (g.classList.contains('gmove')){ tgSel = null; tgDrag = { from: tgAt(e), all: structuredClone(tongueKey(tgLick, tgI).line), moved: false }; }
   else { tgSel = +g.dataset.j; tgDrag = { moved: false }; }
   tgDraw();
 });
@@ -9426,25 +9836,18 @@ tgSvg.addEventListener('pointermove', e => {
   if (tgDrag.all){
     const A = tgDrag.all, xs = A.map(c => c[0]), ys = A.map(c => c[1]);
     const dx = clamp(Math.round((q.x - tgDrag.from.x) * 2) / 2, -TG_L - Math.min(...xs), TG_L - Math.max(...xs)), dy = clamp(Math.round((q.y - tgDrag.from.y) * 2) / 2, -TG_L - Math.min(...ys), TG_L - Math.max(...ys));
-    tgEdit().pts.forEach((c, j) => { c[0] = A[j][0] + dx; c[1] = A[j][1] + dy; });
+    tgEdit().line.forEach((c, j) => { c[0] = A[j][0] + dx; c[1] = A[j][1] + dy; });
     tgDrag.moved = true; tgDraw(); return;
   }
   if (tgSel === null) return;
-  const P = tongueKey(tgLick, tgI).pts, x = tgSnap(q.x), y = tgSnap(q.y), m = PT8_MIRROR[tgSel], mirror = $('tgMirror').checked;
-  if (P[tgSel][0] === (mirror && m === tgSel ? 0 : x) && P[tgSel][1] === y) return;
-  const E = tgEdit().pts;
-  E[tgSel][0] = mirror && m === tgSel ? 0 : x; E[tgSel][1] = y;
-  if (mirror && m !== tgSel){ E[m][0] = -x; E[m][1] = y; }
+  const c = tongueKey(tgLick, tgI).line[tgSel], x = tgSnap(q.x), y = tgSnap(q.y);
+  if (c[0] === x && c[1] === y) return;
+  tgEdit().line[tgSel] = [x, y];
   tgDrag.moved = true; tgDraw();
 });
 const tgEnd = () => { if (tgDrag){ if (tgDrag.moved) save(); tgDrag = null; tgBoxEl.classList.remove('dragging'); } };
 tgSvg.addEventListener('pointerup', tgEnd); tgSvg.addEventListener('pointercancel', tgEnd);
-$('tgRd').addEventListener('input', () => {
-  if (tgSel === null) return;
-  const E = tgEdit().pts, v = +$('tgRd').value; E[tgSel][2] = v;
-  if ($('tgMirror').checked) E[PT8_MIRROR[tgSel]][2] = v;
-  save(); tgDraw(); tgRefresh();
-});
+$('tgW').addEventListener('input', () => { tgEdit().w = +$('tgW').value; save(); tgDraw(); tgRefresh(); });
 $('tgOver').addEventListener('change', () => { tgEdit().over = $('tgOver').checked ? 1 : 0; save(); tgDraw(); tgRefresh(); });
 $('tgStPlay').onclick = () => $('tgPlay').click();
 $('tgPlay').onclick = () => {
@@ -9762,6 +10165,7 @@ requestAnimationFrame(frame);
 // settings.json next to the page (e.g. in the GitHub repo) is used when it is newer than what this browser saved
 function useSettings(j){
   if (j.legs5 !== 1){ toHind5(j.shapes, j.states); j.legs5 = 1; }
+  if (j.legFit !== 1){ fitLegs(j); j.legFit = 1; }
   const legacy = Object.fromEntries(Object.keys(SHAPE_DEFAULT).filter(k => k in j).map(k => [k, j[k]]));
   dropOldEyes(j); eyeLineOld(j);
   S = { ...DEFAULTS, ...j, shapes: freshShapes(j.shapes || Object.fromEntries(SHAPE_GROUPS.map(g => [g, legacy]))), states: upgradeStates(structuredClone(j.states || DEFAULTS.states || {})) };

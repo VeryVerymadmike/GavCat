@@ -43,9 +43,16 @@ leave a line here only if every session needs it.
   head → withers → middle → tail point → tail tip, and the tail is its last curve. Shoulder
   blades and haunches are traced shapes that hang on the spine. There are two coats, Siamese and
   black.
+- **Footing** (`footing`, `footRange`): a move is tried out in advance so the hind paws hold their spot (the cat's x moves
+  instead) and other paws step rather than slide. Positions and frames keep their numbers; a frame held to be edited is
+  shown without it (`plan.raw`). `evalPlan` is the plan with it, `evalRaw` without.
+- **Limits on every pose:** a front leg's elbow never passes `ELBOW_MAX` (`elbows`), and the tail keeps standing's length
+  within `TAIL_GIVE` (`tailRef`, `tailPointsFit`): dragging its tip bends it, not stretches it.
+  Dragging a leg's point past standing's length + `LEG_GIVE` brings the shoulder or hip along (`legLimits`, editing only).
 - **Fur:** the drawing is the cat. Each frame rim-fur.js takes its parts' outlines as drawn and grows
   hairs on them, on one WebGL canvas over the SVG (WebKit paints no WebGL canvas inside one). Each hair
-  stays at the same spot of its part (`follow()`). Inside, a fixed fur texture lies on the drawing. The
+  stays at the same spot of its part (`follow()`). Inside, a fur texture lies on the drawing, bent by the
+  same spots the edge's hairs go by so both move as one (`skins()`); turning round, it goes with the turn (`p.turned`). The
   head is one picture, painted in the same hairs when its drawing changes (`headColours`, `paintHead`).
   `RIM_FUR` and `HEAD_FUR` in cat-stretch.html hold the state.
 - **Without the module** (the app's bundled page, no WebGL2) the SVG draws its own edge hairs

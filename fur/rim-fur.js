@@ -3,7 +3,7 @@
 // The drawing is the cat. Each frame its parts' outlines, as the SVG has them, get a fringe of hairs. Every hair keeps its share of the
 // way round its part's outline (fixed once, with its length, colour and lean; follow() keeps that share at the same spot of the part as
 // it moves), so it is carried along and never crawls, and the fur is on the drawn border in every frame, whatever the drawing does.
-// Inside, the drawing shows, with a fixed fur texture over it (one tile, in the cat's own units: drawn once, never made again). The head
+// Inside, the drawing shows, with a fur texture over it (one tile, drawn once), bent by the same spots the edge's hairs go by, so the two move as one (skins). The head
 // is one picture, painted in the same hairs when its drawing changes: headColours() (its colours, softened), then paintHead().
 // (It took the place of fur.js, 2026-12-15, which bent a picture of each part along spines: its shape was not the drawing's when he moved.)
 //
@@ -123,11 +123,11 @@ const BAND = '5.1';   // (how sharply a marking turns from pale to dark: as the 
 /* ---------- shaders ---------- */
 // the layer picture: each part's outlines filled (stencil, so any outline fills as the SVG's nonzero rule does), its z kept where it is the topmost
 const VS_MASK = `#version 300 es
-layout(location=0) in vec3 a_p; layout(location=1) in vec2 a_uv; uniform vec2 u_size; out float v_d; out vec2 v_uv;   // (x, y, how dark: shade; where on the fur inside's picture: skin)
+layout(location=0) in vec3 a_p; layout(location=1) in vec4 a_uv; uniform vec2 u_size; out float v_d; out vec4 v_uv;   // (x, y, how dark: shade; where on the fur inside's picture: skin)
 void main(){ v_d = a_p.z; v_uv = a_uv; gl_Position = vec4(a_p.x / u_size.x * 2.0 - 1.0, 1.0 - a_p.y / u_size.y * 2.0, 0.0, 1.0); }`;
 const FS_MASK = `#version 300 es
-precision highp float; uniform float u_z, u_row, u_own; in float v_d; in vec2 v_uv; layout(location=0) out vec4 o; layout(location=1) out vec4 o_uv;
-void main(){ o_uv = vec4(u_own > 0.5 ? v_uv : vec2(-99.0), 0.0, 1.0); o = vec4(u_z * ${ZQ.toFixed(1)} / 255.0, u_row / 255.0, v_d, u_own); }`;   // (its layer, which part is on top there, and where the part gives its own darkness (shade), that)
+precision highp float; uniform float u_z, u_row, u_own; in float v_d; in vec4 v_uv; layout(location=0) out vec4 o; layout(location=1) out vec4 o_uv;
+void main(){ o_uv = u_own > 0.5 ? v_uv : vec4(-99.0); o = vec4(u_z * ${ZQ.toFixed(1)} / 255.0, u_row / 255.0, v_d, u_own > 1.5 ? 0.0 : u_own); }`;   // (its layer, which part is on top there, and where the part gives its own darkness (shade), that)
 // looking round a spot in the layer picture (u_rad: how far, in its pixels): how much of it lies in front of z, and how much counts as
 // inside (z's own layer or above, or the layers lo…hi it melts into)
 const LOOK = `
@@ -195,7 +195,7 @@ void main(){
   float mid = max(mix(texelFetch(u_geo, ivec2(3 * j0 + 2, row), 0).x, texelFetch(u_geo, ivec2(3 * j1 + 2, row), 0).x, t), 1.0), deep = u_over > 0.5 ? max(u_b.x, 0.05) * mid : min(u_back, mid);   // (to the part's middle there, and where the mask ends)
   float len = I1.w * a_h0.z * length(nl) * mix(1.0, u_b.z, u_over), bend = a_h1.w, s = u_over * pow(a_h2.w, 1.3) * min(I0.w - 1.0, 1.0);
   vec2 r = root - n * min(len * u_a.z * a_h1.z + deep * s, 0.95 * mid);
-  { vec2 tw = texelFetch(u_info, ivec2(5, row), 0).xy; if (dot(tw, tw) == 0.0) tw = fl; if (s > 0.0) dir = normalize(mix(dir, normalize(tw), 0.95 * smoothstep(0.0, 0.55, s)) + vec2(1e-5, 0.0)); }   // (as long all the way in, only fainter: shortened there to those inside, its length slider hardly showed)
+  { vec2 tw = texelFetch(u_info, ivec2(5, row), 0).xy; if (dot(tw, tw) == 0.0) tw = texelFetch(u_info, ivec2(7, row), 0).yz; if (dot(tw, tw) == 0.0) tw = fl; if (s > 0.0) dir = normalize(mix(dir, normalize(tw), 0.95 * smoothstep(0.0, 0.55, s)) + vec2(1e-5, 0.0)); }   // (as long all the way in, only fainter: shortened there to those inside, its length slider hardly showed)
   if (r.y > u_floor) { hide(); return; }
   { float dy = max(dir.y + 0.5 * bend * dir.x, 0.5 * dir.y) * len, fl0 = u_floor - a_h2.z * 0.3 * len;   // (the floor: shorter, its tip on it; a little above, by hair, so the edge is ragged)
     if (dy > 1e-4 && r.y + dy > fl0) len *= clamp((fl0 - r.y) / dy, 0.0, 1.0); }
@@ -291,16 +291,16 @@ ${RAMP_GLSL}
 uniform float u_hz, u_all;   // (u_all 1: in its own colour all over, see view.solid)
 uniform highp sampler2D u_uv;
 // where a spot of a part that bends lies on the picture (skin; the layer picture's size, so blended between its spots of the same part), or -99
-vec2 skin(vec2 c, float row){ c -= 0.5; ivec2 i = ivec2(floor(c)); vec2 f = fract(c), s = vec2(0.0); float n = 0.0;
-  for (int k = 0; k < 4; k++){ ivec2 e = ivec2(k & 1, k >> 1), p = clamp(i + e, ivec2(0), u_zs - 1); vec2 v = texelFetch(u_uv, p, 0).rg; if (v.x < -50.0 || texelFetch(u_zt, p, 0).g != row) continue;
+vec4 skin(vec2 c, float row){ c -= 0.5; ivec2 i = ivec2(floor(c)); vec2 f = fract(c); vec4 s = vec4(0.0); float n = 0.0;
+  for (int k = 0; k < 4; k++){ ivec2 e = ivec2(k & 1, k >> 1), p = clamp(i + e, ivec2(0), u_zs - 1); vec4 v = texelFetch(u_uv, p, 0); if (v.x < -50.0 || texelFetch(u_zt, p, 0).g != row) continue;
     float w = (e.x == 1 ? f.x : 1.0 - f.x) * (e.y == 1 ? f.y : 1.0 - f.y) + 1e-5; s += w * v; n += w; }
-  return n > 0.0 ? s / n : vec2(-99.0); }
+  return n > 0.0 ? s / n : vec4(-99.0); }
 vec4 fixedFur(vec4 at, vec3 px, bool solid, vec2 c){   // (c: the spot of the layer picture at is from)
   int row = int(at.g * 255.0 + 0.5);
   vec4 A = texelFetch(u_info, ivec2(4, row), 0), M = texelFetch(u_info, ivec2(5, row), 0), N = texelFetch(u_info, ivec2(6, row), 0);
   if (A.w <= 0.0) return vec4(0.0);
-  vec2 w2 = vec2(dot(M.xyz, px), dot(vec3(M.w, N.xy), px)); if (dot(M.xy, M.xy) == 0.0) w2 = skin(c, at.g);
-  vec2 T = textureLod(u_tile, w2, u_lod).rg; float h = T.r * ${HR.toFixed(3)} + (${H0.toFixed(3)});
+  vec2 w2 = vec2(dot(M.xyz, px), dot(vec3(M.w, N.xy), px)); vec4 w4 = w2.xyxy; float fd = 0.0; if (dot(M.xy, M.xy) == 0.0) { w4 = skin(c, at.g); fd = texelFetch(u_info, ivec2(7, row), 0).x; }
+  vec2 T = textureLod(u_tile, w4.xy, u_lod).rg; if (fd > 0.0) { vec2 T2 = textureLod(u_tile, w4.zw, u_lod).rg, mT = textureLod(u_tile, vec2(0.5), 12.0).rg; T = mT + ((T - mT) * (1.0 - fd) + (T2 - mT) * fd) / sqrt(fd * fd + (1.0 - fd) * (1.0 - fd)); } float h = T.r * ${HR.toFixed(3)} + (${H0.toFixed(3)});
   // (the colour it lies on: pale → the brown between → dark, as the hairs')
   float b = at.a > 0.5 ? at.b * 4.0 - 2.0 : dot(A.xyz, px); b += clamp((T.g - 0.5) * 2.2, -1.0, 1.0) * ${JIT.toFixed(2)} * (1.0 - smoothstep(1.2, 2.0, abs(b)));
   float d = 1.0 / (1.0 + exp(clamp(-${BAND} * b, -30.0, 30.0)));
@@ -356,11 +356,11 @@ export function createRimFur(container, options = {}) {
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, infoT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 8, MAXR, 0, gl.RGBA, gl.FLOAT, null);
   // the layer picture (half the canvas) with a stencil for filling
   // (and beside it where each spot of a part that bends lies on the fur inside's picture: numbers finer than a byte, where the browser can)
-  const FL = gl.getExtension('EXT_color_buffer_float') ? [gl.RG32F, gl.FLOAT] : gl.getExtension('EXT_color_buffer_half_float') ? [gl.RG16F, gl.HALF_FLOAT] : null, uvT = tex(10);
+  const FL = gl.getExtension('EXT_color_buffer_float') ? [gl.RGBA32F, gl.FLOAT] : gl.getExtension('EXT_color_buffer_half_float') ? [gl.RGBA16F, gl.HALF_FLOAT] : null, uvT = tex(10);
   const zT = tex(2); let zW = 0, zH = 0; const fbo = gl.createFramebuffer(), rb = gl.createRenderbuffer();
   const sizeZ = (w, h) => { if (w === zW && h === zH) return; zW = w; zH = h;
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, zT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    if (FL) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, uvT); gl.texImage2D(gl.TEXTURE_2D, 0, FL[0], w, h, 0, gl.RG, FL[1], null); }
+    if (FL) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, uvT); gl.texImage2D(gl.TEXTURE_2D, 0, FL[0], w, h, 0, gl.RGBA, FL[1], null); }
     gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, zT, 0);
     if (FL) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, uvT, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); }
@@ -434,7 +434,7 @@ export function createRimFur(container, options = {}) {
   const hairBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, hairBuf);
   for (const l of [1, 2, 3]) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); }
   const hairsFrom = s => { gl.bindBuffer(gl.ARRAY_BUFFER, hairBuf); [1, 2, 3].forEach((l, k) => gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, s * 48 + k * 16)); };
-  const vaoM = gl.createVertexArray(); gl.bindVertexArray(vaoM); const maskBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, maskBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+  const vaoM = gl.createVertexArray(); gl.bindVertexArray(vaoM); const maskBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, maskBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
   const vaoF = gl.createVertexArray();
   gl.bindVertexArray(null);
 
@@ -468,13 +468,14 @@ export function createRimFur(container, options = {}) {
      the outline's points' share, 0 … 1 rising), else KN spots of it are followed: carried on as the part's frame goes, put on the outline as it is
      now at the nearest place, and drawn back toward even spacing, only a little while it is still. → [segment, how far along it] for each of m samples */
   let at0 = [0, 0, 1];   // (the canvas's corner on the page, and its pixels a page pixel: roots)
-  function follow(rec, li, L, m, st, f) {
+  function follow(rec, li, L, m, st, f, keep) {   // (keep: the hairs go with the outline's own points, see steady)
     const n = L.length, at = new Float64Array(2 * m), C = new Float64Array(n + 1); for (let i = 0; i < n; i++) { const a = L[i], b = L[(i + 1) % n]; C[i + 1] = C[i] + Math.hypot(b[0] - a[0], b[1] - a[1]); }
     const T = C[n] || 1, put = (D, hi, u, q) => { let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (D[c] <= u) a = c; else b = c; } const w = (a + 1 < n ? D[a + 1] : hi) - D[a]; at[2 * q] = a; at[2 * q + 1] = w > 1e-9 ? Math.min(1, Math.max(0, (u - D[a]) / w)) : 0; };
     if (st) { for (let q = 0; q < m; q++) { let u = (q + 0.5) / m; if (u < st[0]) u += 1; put(st, st[0] + 1, u, q); } return at; }
     let K = rec.knots[li]; const fresh = () => { let f = 0; for (let q = 0; q < KN; q++) f += K.s[q] - q / KN; f /= KN; for (let q = 0; q < KN; q++) K.s[q] = f + q / KN; };   // (evenly, from where they are)
-    const spot = u => { u = (u - Math.floor(u)) * T; let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (C[c] <= u) a = c; else b = c; } const w = C[a + 1] - C[a], t = w > 1e-9 ? (u - C[a]) / w : 0, p = L[a], q = L[(a + 1) % n]; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, a]; };
+    const spot = u => { u = (u - Math.floor(u)) * T; let a = 0, b = n; while (b - a > 1) { const c = (a + b) >> 1; if (C[c] <= u) a = c; else b = c; } const w = C[a + 1] - C[a], t = w > 1e-9 ? (u - C[a]) / w : 0, p = L[a], q = L[(a + 1) % n]; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, a, t]; };
     if (!K || K.n !== nFrame - 1) { K = rec.knots[li] = { s: new Float64Array(KN), p: new Float64Array(2 * KN), f: null, n: 0 }; for (let q = 0; q < KN; q++) K.s[q] = q / KN; }
+    else if (K.n !== nFrame && keep && K.len === n) { let was = -1e9; for (let q = 0; q < KN; q++) { let u = (C[K.seg[q]] + K.t[q] * (C[K.seg[q] + 1] - C[K.seg[q]])) / T; while (u < was - 1e-9) u += 1; K.s[q] = was = u; } }
     else if (K.n !== nFrame) {
       // (the frame's own move since the last time: from its spot, turned with its way)
       let c = 1, s = 0, o0 = [0, 0], o1 = [0, 0]; if (f && K.f) { const a0 = Math.atan2(K.f.to[1] - K.f.at[1], K.f.to[0] - K.f.at[0]), a1 = Math.atan2(f.to[1] - f.at[1], f.to[0] - f.at[0]), l = Math.min(Math.hypot(K.f.to[0] - K.f.at[0], K.f.to[1] - K.f.at[1]), Math.hypot(f.to[0] - f.at[0], f.to[1] - f.at[1])); let d = a1 - a0; d -= 2 * PI * Math.round(d / (2 * PI)); if (l < 5 || Math.abs(d) > 1.2) d = 0; c = Math.cos(d); s = Math.sin(d); o0 = K.f.at; o1 = f.at; }
@@ -498,11 +499,11 @@ export function createRimFur(container, options = {}) {
         const even = k => { let a = K.s[KN - 1] - 1; const z = K.s[0] + 1; for (let q = 0; q < KN; q++) { const b = K.s[q], e = q + 1 < KN ? K.s[q + 1] : z; K.s[q] = b + k * ((a + e) / 2 - b); a = b; } };
         even(0.01 + 0.15 * Math.min(1, moved / KN / 1.5)); for (let r = 0; r < 12; r++) { let g = 1; for (let q = 0; q < KN; q++) g = Math.min(g, (q + 1 < KN ? K.s[q + 1] : K.s[0] + 1) - K.s[q]); if (g > 0.25 / KN) break; even(0.5); if (r === 11 && g < 0.02 / KN) fresh(); } }
     }
-    if (K.n !== nFrame) { K.n = nFrame; K.f = f ? { at: [...f.at], to: [...f.to] } : null; for (let q = 0; q < KN; q++) { const p = spot(K.s[q]); K.p[2 * q] = p[0]; K.p[2 * q + 1] = p[1]; } }
+    if (K.n !== nFrame) { K.n = nFrame; K.len = n; K.seg ||= new Int32Array(KN); K.t ||= new Float64Array(KN); K.f = f ? { at: [...f.at], to: [...f.to] } : null; for (let q = 0; q < KN; q++) { const p = spot(K.s[q]); K.p[2 * q] = p[0]; K.p[2 * q + 1] = p[1]; K.seg[q] = p[2]; K.t[q] = p[3]; } }
     for (let q = 0; q < m; q++) { const u = (q + 0.5) / m * KN, i = Math.floor(u), a = K.s[i % KN], b = i + 1 < KN ? K.s[i + 1] : K.s[0] + 1; let v = a + (b - a) * (u - i); v -= Math.floor(v); put(C, T, v * T, q); }
     return at;
   }
-  function sampleRow(row, loops, aux, flowC, M, darkAt, own, hideAt, lenAt, rec, stations, frameOf, cap, onPage) {   // (darkAt(x, y) in the part's units, own: its outlines there; cap: DEEP, canvas pixels; onPage: from its units to the page, in the settings' units)
+  function sampleRow(row, loops, aux, flowC, M, darkAt, own, hideAt, lenAt, rec, stations, frameOf, cap, onPage, steady, turning) {   // (darkAt(x, y) in the part's units, own: its outlines there; cap: DEEP, canvas pixels; onPage: from its units to the page, in the settings' units)
     const base = row * 3 * MS * 4, lens = loops.map(L => { let s = 0; for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; });
     const tot = lens.reduce((a, b) => a + b, 0); if (!(tot > 1)) return false;
     // (how many each outline gets: kept until it is far off, as one more for the first moved every hair of the next)
@@ -514,10 +515,10 @@ export function createRimFur(container, options = {}) {
       let area = 0; for (let i = 0; i < n; i++) { const a = L[i], b = L[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
       let sg = area > 0 ? 1 : -1; const j0 = j, ok = m >= 5 && Math.abs(area) > 4;
       // (followed as it is on the screen, always round the same way there: as a turn ends the cat's own units are mirrored, and nothing on the screen moves)
-      const back = area < 0, at = onPage, st = stations && stations[li];
+      const back = steady ? (rec.back[li] ??= area < 0) : area < 0, at = onPage, st = stations && stations[li];   // (steady: its points are the same spots of him also mirrored)
       const R = st ? own[li] : own[li].map(at); if (!st && back) R.reverse();
-      const where = follow(rec, li, R, m, st, st ? null : frameOf ? { at: at(frameOf.at), to: at(frameOf.to) } : { at: at([0, 0]), to: at([10, 0]) });   // (a part with none goes as its own units do)
-      if (!st && back) sg = 1;   // (the samples go the other way than its points: out is their other side)
+      const where = follow(rec, li, R, m, st, st ? null : frameOf ? { at: at(frameOf.at), to: at(frameOf.to) } : { at: at([0, 0]), to: at([10, 0]) }, steady && turning);   // (a part with none goes as its own units do)
+      if (!st && back) sg = -sg;   // (the samples go the other way than its points: out is their other side)
       if (!st && back) for (let q = 0; q < m; q++) { where[2 * q] = (2 * n - 2 - where[2 * q]) % n; where[2 * q + 1] = 1 - where[2 * q + 1]; }   // (its stretches counted from the other end)
       for (let q = 0; q < m; q++, j++) {
         const seg = where[2 * q], t = where[2 * q + 1], a = L[seg], b = L[(seg + 1) % n], k = base + j * 12;
@@ -563,7 +564,90 @@ export function createRimFur(container, options = {}) {
     const a = F.lie - F.th, c = Math.cos(a), s = Math.sin(a), K = 1 / (px * TILE * (P.tileK ?? 1));
     return [c * K, -s * K, -(c * A[0] - s * A[1]) * K, s * K, c * K, -(s * A[0] + c * A[1]) * K];
   }
-  let nFrame = 0;
+  let nFrame = 0, turnedAt = -9;
+  /* one motion for all of his fur: the knots the edge's hairs go by (follow) carry the fur inside too. It was one stiff picture a part, pinned at one spot, and
+     slid under the edge's hairs as the part changed shape (the user, 2026-12-20). Each knot on a part's border keeps the spot of the tile it had, and between
+     them the tile is bent smoothly (moving least squares on a grid). Bent too far (BENT), or lying the wrong way (SWING), a fresh one fades in, going with the
+     same knots: the hairs' pattern changes over, nothing slides. The parts of one frame.key are one skin.
+     While he turns round (view.turn) the body's is wrapped round him and goes with the turn itself: his one side's passes over to the other's as he is end on,
+     and each lies as it should on its side (it swung round by itself once he had turned) */
+  const SKINS = new Map(), FADE = 16, BENT = 1.25, SWING = 0.7, GRID = 8;
+  const skinOf = P => P.skin || P.hairs === false || !P.frame || (P.tile ?? 1) === 0 ? null : P.frame.key || P.key;
+  // the tile on a page spot, a plain one (affine), best for the knots: { x, y → u, v, and L, its 2 × 2 }
+  const fit = (Q, m) => { let n = 1e-9, x = 0, y = 0, u = 0, v = 0; for (const e of Q) { const w = e.wt, t = e.w[m]; n += w; x += w * e.x; y += w * e.y; u += w * t[0]; v += w * t[1]; } x /= n; y /= n; u /= n; v /= n;
+    let a = 1e-6, b = 0, c = 1e-6, p = 0, q = 0, r = 0, s = 0; for (const e of Q) { const w = e.wt, t = e.w[m], X = e.x - x, Y = e.y - y, U = t[0] - u, V = t[1] - v; a += w * X * X; b += w * X * Y; c += w * Y * Y; p += w * U * X; q += w * U * Y; r += w * V * X; s += w * V * Y; }
+    // (the best turn and size, then as much of a stretch as the knots bear out)
+    const k = 1 / (a + c), C = (p + s) * k, S = (r - q) * k, g = 30 * n, D = (a + g) * (c + g) - b * b, A = [[p - C * a + S * b, q - C * b + S * c], [r - S * a - C * b, s - S * b - C * c]];
+    const L = A.map(([i, j], z) => [(z ? S : C) + (i * (c + g) - j * b) / D, (z ? C : -S) + (j * (a + g) - i * b) / D]), G = { x, y, u, v, L };
+    for (const e of Q) { const X = e.x - x, Y = e.y - y, t = e.w[m]; e.r[m] = [t[0] - u - L[0][0] * X - L[0][1] * Y, t[1] - v - L[1][0] * X - L[1][1] * Y]; }   // (and what it leaves at each knot, for fieldAt)
+    return G; };
+  let near = new Float64Array(1024);
+  const fieldAt = (Q, G, m, X, Y) => { let n = 1e-12, x = 0, y = 0, u = 0, v = 0; if (near.length < Q.length) near = new Float64Array(2 * Q.length);
+    for (let i = 0; i < Q.length; i++) { const e = Q[i], dx = e.x - X, dy = e.y - Y, d = dx * dx + dy * dy + 2, w = near[i] = e.wt / (d * d), r = e.r[m]; n += w; x += w * dx; y += w * dy; u += w * r[0]; v += w * r[1]; }
+    x /= n; y /= n; u /= n; v /= n; let a = 36, b = 0, c = 36, p = 0, q = 0, r = 0, s = 0;
+    for (let i = 0; i < Q.length; i++) { const e = Q[i], w = near[i] / n, dx = e.x - X - x, dy = e.y - Y - y, R = e.r[m], U = R[0] - u, V = R[1] - v; a += w * dx * dx; b += w * dx * dy; c += w * dy * dy; p += w * U * dx; q += w * U * dy; r += w * V * dx; s += w * V * dy; }
+    const D = a * c - b * b, L = G.L, gx = X - G.x, gy = Y - G.y;
+    return [G.u + L[0][0] * gx + L[0][1] * gy + u - (p * c - q * b) / D * x - (q * a - p * b) / D * y, G.v + L[1][0] * gx + L[1][1] * gy + v - (r * c - s * b) / D * x - (s * a - r * b) / D * y]; };
+  const inLoops = (S, x, y) => { let w = 0; for (const L of S) for (let i = 0, j = L.length - 1; i < L.length; j = i++) { const a = L[j], b = L[i]; if ((a[1] <= y) !== (b[1] <= y) && (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0] > x) w += b[1] > a[1] ? 1 : -1; } return w !== 0; };
+  const stretch = (a, b, c, d) => { const t = a * a + b * b + c * c + d * d, D = Math.abs(a * d - b * c), hi = Math.sqrt((t + Math.sqrt(Math.max(0, t * t - 4 * D * D))) / 2); return Math.max(hi, hi / Math.max(1e-6, D)); };   // (how far from its own size, longer or shorter, × )
+  function skins(list, unit, toC, tris, B, sx, sy, turn) {   // → each part's piece of tris: its grid { first, n }
+    const out = new Map(), groups = new Map(); for (const it of list) { const g = skinOf(it.P); if (g) (groups.get(g) || groups.set(g, []).get(g)).push(it); }
+    const px = unit * dpr, left = B.a < 0, kx = B.a / unit, ky = B.d / unit, ex = B.e / unit, ey = B.f / unit, smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+    for (const [g, its] of groups) {
+      const main = (its.find(i => i.P.key === g) || its[0]).P, K0 = TILE * (main.tileK ?? 1), F = FRAMES.get(main.frame.key || main.key), D = TILE_DIR * PI / 180;
+      // a fresh one: the tile as it lies on him still (tileFrame), its way at once: page spots in, tile units out
+      F.lie = main.frame.along ? 0 : left ? D - PI : -D; const T = tileFrame(main, sx, sy, B, px), plain = (x, y) => { const [X, Y] = toC(x, y); return [(T[0] * X + T[1] * Y + T[2]) * K0, (T[3] * X + T[4] * Y + T[5]) * K0]; };
+      let Z = SKINS.get(g); if (!Z || Z.n !== nFrame - 1 || FRAMES.still) SKINS.set(g, Z = { E: new Map(), maps: [0], next: 1, fade: 0, bent: 1, left, turn: null }); Z.n = nFrame; Z.turnAt = null;
+      const rows = its.map(it => PARTS.get(it.P.key).row * 32), lay = (gr, f, w) => its.forEach((it, i) => { INFO.set([0, 0, 0, 0, 0, 0], rows[i] + 20); INFO.set([f, w[0] || 1e-3, w[1], 0], rows[i] + 28); out.set(it.P.key, gr); });
+      const loops = its.map(i => i.S.map(L => L.map(([x, y]) => [x / unit, y / unit]))), boxes = loops.map(S => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const L of S) for (const [x, y] of L) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } return [a, b, c, d]; });
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const b of boxes) { x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); } x0--; y0--; x1++; y1++;
+      const mainTurn = turn && g === 'body' ? turn : null; let start = null;
+      if (!mainTurn && Z.turn) {   // (turned: from where the turn left it, his other side now the one seen)
+        const U = Z.turn, A = left !== U.left ? U.b : U.a; start = left === U.left && U.th > PI / 2 ? plain : (x, y) => { const X = (x - ex) / kx, Y = (y - ey) / ky; return [A[0] * X + A[1] * Y + A[2], A[3] * X + A[4] * Y + A[5]]; };
+        Z.E.clear(); Z.maps = [Z.next++]; Z.fade = 0; Z.bent = 1; Z.left = left; Z.turn = null; }
+      const U = Z.turn;
+      if (!U || U.f < 1) {
+        // the knots, where they are now; one inside another part of the same skin fades out
+        const seen = new Set(), fresh = [];
+        its.forEach((it, pi) => { const rec = PARTS.get(it.P.key); if (it.P.stations) return; rec.knots.forEach((K, li) => { if (!K || K.n !== nFrame) return; for (let q = 0; q < KN; q++) { const x = K.p[2 * q], y = K.p[2 * q + 1], id = it.P.key + li + '|' + q;
+          let hid = false; for (let o = 0; o < its.length && !hid; o++) if (o !== pi && x > boxes[o][0] && x < boxes[o][2] && y > boxes[o][1] && y < boxes[o][3]) hid = inLoops(loops[o], x, y);
+          let e = Z.E.get(id); if (e && (e.K !== K || Math.hypot(x - e.x, y - e.y) > 14)) { Z.E.delete(id); e = null; }   // (followed anew, or thrown: it takes the spot of the tile where it is now)
+          if (!e) { if (!hid) fresh.push([id, x, y, K]); continue; }
+          e.x = x; e.y = y; e.wt = hid ? e.wt * 0.8 : Math.min(1, e.wt + 0.12); if (e.wt > 0.01) seen.add(id); } }); });
+        for (const id of Z.E.keys()) if (!seen.has(id)) Z.E.delete(id);
+        const Q = [...Z.E.values()], G = {}, fits = () => { for (const m of Z.maps) G[m] = fit(Q, m); }, blank = Q.length < 8; if (blank) { Z.E.clear(); Q.length = 0; } else fits();
+        for (const e of fresh.map(([id, x, y, K]) => ({ id, x, y, K, wt: blank ? 1 : 0.12, w: Object.fromEntries(Z.maps.map(m => [m, blank ? (start || plain)(x, y) : fieldAt(Q, G[m], m, x, y)])), r: {} }))) { Z.E.set(e.id, e); Q.push(e); }
+        if (Q.length < 4) continue; fits();
+        const cur = Z.maps[Z.maps.length - 1], L = G[cur].L; let sw = Math.atan2(L[1][0] - L[0][1], L[0][0] + L[1][1]) - Math.atan2(T[3], T[0]); sw -= 2 * PI * Math.round(sw / (2 * PI));
+        if (Z.maps.length > 1) { Z.fade += (1 + 3 * Math.min(2, Math.max(0, (Z.bent - BENT) / 0.4))) / FADE; if (Z.fade >= 1) { const old = Z.maps.shift(); for (const e of Q) { delete e.w[old]; delete e.r[old]; } Z.fade = 0; } }   // (the sooner, the further it is bent)
+        else if (!mainTurn && (Z.bent > BENT || Math.abs(sw) > SWING || Z.left !== left)) { const m = Z.next++; Z.made = (Z.made || 0) + 1; for (const e of Q) e.w[m] = plain(e.x, e.y); Z.maps.push(m); G[m] = fit(Q, m); }
+        Z.left = left;
+        if (mainTurn && !U) {   // (a turn begins: his side as it lies now, and his other as it will lie, in body's units: [u: x, y, 1; v: x, y, 1])
+          const c = G[Z.fade > 0.5 ? Z.maps[Z.maps.length - 1] : Z.maps[0]], l = c.L, of = (i, o) => [l[i][0] * kx, l[i][1] * ky, o + l[i][0] * (ex - c.x) + l[i][1] * (ey - c.y)];
+          const th = wrapPi(PI - F.th), w = (left ? -D : D - PI) - th, C = Math.cos(w), S = Math.sin(w); Z.turn = { a: [...of(0, c.u), ...of(1, c.v)], b: [-C * kx, -S * ky, 0, -S * kx, C * ky, 0], f: FRAMES.still ? 1 : 0, left, th: 0 }; }
+        Z.Q = Q; Z.G = G;
+        if (!mainTurn) {
+          // the grid over it, each corner's spot of the tile; and how far the tile is bent inside it
+          const nx = Math.ceil((x1 - x0) / GRID) + 1, ny = Math.ceil((y1 - y0) / GRID) + 1, hx = (x1 - x0) / (nx - 1), hy = (y1 - y0) / (ny - 1), V = [], a = Z.maps[0], b = Z.maps[1] ?? a;
+          for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * hx, y = y0 + j * hy, u = fieldAt(Q, G[a], a, x, y), v = b === a ? u : fieldAt(Q, G[b], b, x, y), c = toC(x, y); V.push([c[0], c[1], 0, u[0] / K0, u[1] / K0, v[0] / K0, v[1] / K0]); }
+          const first = tris.length / 7, hop = Math.max(1, Math.ceil((nx - 1) * (ny - 1) / 90)), bent = []; let k = 0;
+          for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) { const p = V[j * nx + i], q = V[j * nx + i + 1], r = V[(j + 1) * nx + i], s = V[(j + 1) * nx + i + 1]; tris.push(...p, ...q, ...r, ...q, ...s, ...r);
+            if (k++ % hop === 0 && loops.some(S => inLoops(S, x0 + (i + 0.5) * hx, y0 + (j + 0.5) * hy))) bent.push(stretch((q[5] - p[5]) * K0 / hx, (r[5] - p[5]) * K0 / hy, (q[6] - p[6]) * K0 / hx, (r[6] - p[6]) * K0 / hy)); }
+          if (b !== a || !bent.length) { const c = G[b].L; Z.bent = Math.max(1, stretch(c[0][0], c[0][1], c[1][0], c[1][1])); } if (bent.length) Z.bent = bent.sort((p, q) => p - q)[Math.floor(0.93 * bent.length)];
+          // (which way its hairs lie, for the edge's)
+          const way = m => { const l = G[m].L, d = Math.hypot(l[0][0], l[0][1]) || 1; return [l[0][0] / d, l[0][1] / d]; }, p = way(a), q = way(b), f = Z.fade;
+          lay({ first, n: tris.length / 7 - first }, f, [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]); continue; }
+      }
+      // turning: what shows at each x, as two rows of the tile from his top to his bottom (it goes with him across, never up or down)
+      const R = Z.turn, A = turn.at, end = A.length - 1, Y = y => (y - ey) / ky, la = (x0 - ex) / kx, lb = (x1 - ex) / kx, lo = Math.min(la, lb), hi = Math.max(la, lb); R.th = turn.th;
+      const cols = [[Math.min(lo, A[0][0] - 1), A[0][1] - Math.max(1, A[0][0] - lo)], ...A, [Math.max(hi, A[end][0] + 1), A[end][1] + Math.max(1, hi - A[end][0])]], past = smooth((R.th / PI - 0.3) / 0.4);
+      const on = (M, x, y) => [M[0] * x + M[1] * y + M[2], M[3] * x + M[4] * y + M[5]], first = tris.length / 7; R.f = Math.min(1, R.f + 1 / 8);
+      const starts = R.f < 1 && Z.Q, m = starts && Z.maps[Z.maps.length - 1], Gm = starts && Z.G[m], rowsY = starts ? Array.from({ length: 9 }, (_, i) => y0 + (y1 - y0) * i / 8) : [y0, y1], at = ([x, s], y) => { const X = x * kx + ex, c = toC(X, y), a = starts ? fieldAt(Z.Q, Gm, m, X, y) : on(R.a, s, Y(y)), b = starts ? on(R.a, s, Y(y)) : on(R.b, turn.far - s, Y(y)); return [c[0], c[1], 0, a[0] / K0, a[1] / K0, b[0] / K0, b[1] / K0]; };
+      for (let j = 0; j + 1 < rowsY.length; j++) for (let i = 0; i + 1 < cols.length; i++) { const p = at(cols[i], rowsY[j]), q = at(cols[i + 1], rowsY[j]), r = at(cols[i], rowsY[j + 1]), s = at(cols[i + 1], rowsY[j + 1]); tris.push(...p, ...q, ...r, ...q, ...s, ...r); }
+      const f = starts ? R.f : past, g0 = kx < 0 ? -1 : 1, p = [R.a[0] * g0, R.a[1]], q = starts ? p : [-R.b[0] * g0, R.b[1]]; lay({ first, n: tris.length / 7 - first }, f, [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]);
+    }
+    return out;
+  }
 
   /* frame(parts, view): every frame.
      parts: [{ key, el, loops?, z, lo?, hi?, zTop?, hairs?, solid?, pale, flow?, aux?, band?, dark?, hideAt?, lenK?, lenAt?, depthK?, frame?, tileK?, shade? }]
@@ -578,10 +662,13 @@ export function createRimFur(container, options = {}) {
        straight band won't do (a tail curling round)
        skin: true: the shade's corners are [x, y, d, u, v], where each lies along and across the part (units): the fur inside is bent with it, its hairs along u
        stations: for each outline, each of its points' share of the way round (0 … 1, rising): its hairs keep to those (left out: followed, see follow)
+       steady: its points are the same spots of it in every frame: while he turns round, its hairs go with them
+       floor: its own floor (a y in units of view.body; left out: view.floor), where its fur is cut
        hideAt(x, y) in its units: how faint the hair there is (0 … 1 gone), as where other fur lies over it
        frame: { at: [x, y], to: [x, y], key?, along? } in units of view.body: the spot of the part its fixed fur goes with, and the way it turns with
        flow: [x, y] in its units, the way its fur runs (left out: down); lenK: its hairs' length ×; lenAt(x, y) in its units: and × at each spot of its outline (a leg's hair shorter toward its paw); depthK: × how far in they grow (depth)
-     view: { head (the head's own picture, whose fluff goes over what is behind it: { pic: a canvas, x, y, w, h, m: its units → the screen }), solid (the fur inside covers the drawing all over, not only by the outline), ramp: the markings' fade, [[#rrggbb, opacity], …] evenly from pale to dark, over a part's pale (a new array when it changes; none: no markings), unit (screen pixels per unit), floor (a y in units of body, or none), body (a DOMMatrix: units → screen, for the floor and the tile) } */
+     view: { turn (while he turns round: { at: [[x, s], …], far, th }: which spot round his body shows at each x of body's units, left to right: s is x on the side seen first and
+       runs on round his chest; on his other side x is far − s; th: how far round he is, 0 … π), head (the head's own picture, whose fluff goes over what is behind it: { pic: a canvas, x, y, w, h, m: its units → the screen }), solid (the fur inside covers the drawing all over, not only by the outline), ramp: the markings' fade, [[#rrggbb, opacity], …] evenly from pale to dark, over a part's pale (a new array when it changes; none: no markings), unit (screen pixels per unit), floor (a y in units of body, or none), body (a DOMMatrix: units → screen, for the floor and the tile) } */
   function frame(parts, view) {
     const t0 = performance.now(); nFrame++;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -610,7 +697,7 @@ export function createRimFur(container, options = {}) {
     for (const it of list) {
       const { P, m } = it;
       let rec = PARTS.get(P.key), len = 0;
-      if (!rec) { if (PARTS.size >= MAXR) continue; PARTS.set(P.key, rec = { row: PARTS.size, hairs: false, sets: [0, 1].map(over => ({ over, hairs: null, first: 0, n: 0, goal: 0 })), knots: [], mid: [], cnt: null }); }
+      if (!rec) { if (PARTS.size >= MAXR) continue; PARTS.set(P.key, rec = { row: PARTS.size, hairs: false, sets: [0, 1].map(over => ({ over, hairs: null, first: 0, n: 0, goal: 0 })), knots: [], mid: [], cnt: null, back: [] }); }
       if (P.hairs !== false) {
         for (const L of it.S) for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; len += Math.hypot(b[0] - a[0], b[1] - a[1]); }
         // (as many as its length asks for, kept until that is well off and then eased there: by every breath, some of the hairs came and went)
@@ -620,47 +707,50 @@ export function createRimFur(container, options = {}) {
       const C = it.S.map(L => L.map(([X, Y]) => [sx(X), sy(Y)]));
       const M = [m.a, m.b, m.c, m.d], fl = P.flow || [0, 1], fc = [M[0] * fl[0] + M[2] * fl[1], M[1] * fl[0] + M[3] * fl[1]];
       const bd = P.band, gg = bd ? bd.u[0] * bd.u[0] + bd.u[1] * bd.u[1] || 1 : 1, at = bd && ((x, y) => ((x - bd.at[0]) * bd.u[0] + (y - bd.at[1]) * bd.u[1]) / gg / bd.ramp);   // (the band, −1 pale … 1 dark)
-      const ok = P.hairs !== false && sampleRow(rec.row, C, P.aux ? P.aux(it.loops) : null, fc, M, at && ((x, y) => Math.max(-3, Math.min(3, at(x, y)))), it.loops, P.hideAt, P.lenAt, rec, P.stations, P.frame, DEEP * unit * dpr, q => [(m.a * q[0] + m.c * q[1] + m.e) / unit, (m.b * q[0] + m.d * q[1] + m.f) / unit]);
+      const ok = P.hairs !== false && sampleRow(rec.row, C, P.aux ? P.aux(it.loops) : null, fc, M, at && ((x, y) => Math.max(-3, Math.min(3, at(x, y)))), it.loops, P.hideAt, P.lenAt, rec, P.stations, P.frame, DEEP * unit * dpr, q => [(m.a * q[0] + m.c * q[1] + m.e) / unit, (m.b * q[0] + m.d * q[1] + m.f) / unit], P.steady, !!view.turn || turnedAt === nFrame - 1);
       const pale = hexRGB(P.pale), r4 = rec.row * 32, lenPx = o.len * (P.lenK ?? 1) * unit * dpr;
       INFO.set([P.z, P.lo ?? -100, P.hi ?? -100, ok && rec.hairs ? 1 + (P.depthK ?? 1) : 0, ...pale, lenPx, 0, 0, 0, o.width * unit * dpr, P.zTop ?? P.z, P.frame && P.frame.along ? 1 : 0, 0, 0], r4);
       // (the layer picture: fans from each outline's first point, then a box over them all)
       // (union: each outline filled by itself and the fills added up, so a shape made of pieces that fold over one another has no holes)
       for (const G of P.union ? C.map(L => [L]) : [C]) {
-        const first = tris.length / 5; let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-        for (const L of G) { for (let i = 1; i + 1 < L.length; i++) tris.push(L[0][0], L[0][1], 0, 0, 0, L[i][0], L[i][1], 0, 0, 0, L[i + 1][0], L[i + 1][1], 0, 0, 0);
+        const first = tris.length / 7; let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+        for (const L of G) { for (let i = 1; i + 1 < L.length; i++) tris.push(L[0][0], L[0][1], 0, 0, 0, 0, 0, L[i][0], L[i][1], 0, 0, 0, 0, 0, L[i + 1][0], L[i + 1][1], 0, 0, 0, 0, 0);
           for (const q of L) { if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0]; if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1]; } }
-        const fan = tris.length / 5 - first; for (const [x, y] of [[bx0, by0], [bx1, by0], [bx0, by1], [bx1, by0], [bx1, by1], [bx0, by1]]) tris.push(x, y, 0, 0, 0);
-        drawsM.push({ first, fan, z: P.z, row: rec.row });
+        const fan = tris.length / 7 - first; for (const [x, y] of [[bx0, by0], [bx1, by0], [bx0, by1], [bx1, by0], [bx1, by1], [bx0, by1]]) tris.push(x, y, 0, 0, 0, 0, 0);
+        drawsM.push({ first, fan, z: P.z, row: rec.row, floor: P.floor, key: P.key });
       }
       // (its own darkness: each piece laid over its fill, a fan too, as dark as its corners say)
       const skinned = !!(FL && P.skin), kT = 1 / (TILE * (P.tileK ?? 1)), hand = m.a * m.d - m.b * m.c < 0 ? -kT : kT;   // (mirrored on screen, its other side: nothing jumps as the cat turns round)
-      if (P.shade) { const first = tris.length / 5, D = drawsM[drawsM.length - 1];
-        for (const Q of P.shade) { const c = Q.map(([x, y, d, u, v]) => [sx(m.a * x + m.c * y + m.e), sy(m.b * x + m.d * y + m.f), d / 4 + 0.5, skinned ? u * kT : 0, skinned ? v * hand : 0]); for (let i = 1; i + 1 < c.length; i++) tris.push(...c[0], ...c[i], ...c[i + 1]); }
-        D.own = first; D.ownN = tris.length / 5 - first; }
+      if (P.shade) { const first = tris.length / 7, D = drawsM[drawsM.length - 1];
+        for (const Q of P.shade) { const c = Q.map(([x, y, d, u, v]) => [sx(m.a * x + m.c * y + m.e), sy(m.b * x + m.d * y + m.f), d / 4 + 0.5, skinned ? u * kT : 0, skinned ? v * hand : 0, skinned ? u * kT : 0, skinned ? v * hand : 0]); for (let i = 1; i + 1 < c.length; i++) tris.push(...c[0], ...c[i], ...c[i + 1]); }
+        D.own = first; D.ownN = tris.length / 7 - first; }
       // (how dark it is at a spot: past its band, or all of it; as band units over canvas pixels, gx x + gy y + c. And how strong the fixed fur is on it)
       let g = [0, 0, P.dark ? 9 : -9];
       if (at) { const I = new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]).inverse(), A = (cx, cy) => { const q = I.transformPoint(new DOMPoint(cx / dpr + ox + R0.left, cy / dpr + oy + R0.top)); return at(q.x, q.y); }, c = A(0, 0); g = [A(1, 0) - c, A(0, 1) - c, c]; }
       INFO.set([...g, P.tile ?? 1, ...(skinned ? [0, 0, 0, 0, 0, 0] : tileFrame(P, sx, sy, B, unit * dpr)), at && !P.aux ? 1 : 0, P.solid ? 1 : 0], r4 + 16);
     }
     at0 = [ox + R0.left, oy + R0.top, dpr];
+    const grids = FL ? skins(list, unit, (X, Y) => [(X * unit - R0.left - ox) * dpr, (Y * unit - R0.top - oy) * dpr], tris, B, sx, sy, view.turn) : new Map();
+    if (view.turn) turnedAt = nFrame;
     if (dirty) rebuildHairs();
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, geoT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3 * MS, PARTS.size, gl.RGBA, gl.FLOAT, GEO.subarray(0, PARTS.size * 3 * MS * 4));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, infoT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 8, PARTS.size, gl.RGBA, gl.FLOAT, INFO.subarray(0, PARTS.size * 32));
     // the floor, in canvas pixels (the cat is never turned on screen, only moved, sized and mirrored)
-    const floor = B && typeof view.floor === 'number' ? sy(B.b * 0 + B.d * view.floor + B.f) : 1e9;
+    const floorAt = y => B && typeof y === 'number' ? sy(B.d * y + B.f) : 1e9, floor = floorAt(view.floor), lowOf = P => P.floor === undefined ? floor : floorAt(P.floor);
     // 1. the layer picture
     const zw = Math.max(1, Math.round(W / 2)), zh = Math.max(1, Math.round(H / 2)); sizeZ(zw, zh);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, zw, zh);
     gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); if (FL) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, null); } gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-    gl.enable(gl.SCISSOR_TEST); const fz = Math.max(0, Math.min(zh, Math.round((H - floor) / 2))); gl.scissor(0, fz, zw, zh - fz);   // (nothing below the floor: the drawing is cut there)
+    gl.enable(gl.SCISSOR_TEST); const cutAt = y => { const fz = Math.max(0, Math.min(zh, Math.round((H - y) / 2))); gl.scissor(0, fz, zw, zh - fz); };   // (nothing below the floor: the drawing is cut there)
     gl.useProgram(pMask); gl.bindVertexArray(vaoM); gl.bindBuffer(gl.ARRAY_BUFFER, maskBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tris), gl.STREAM_DRAW);
     gl.uniform2f(uM.size, W, H); gl.enable(gl.STENCIL_TEST); gl.disable(gl.BLEND);   // (from the back: the last one painted is the one on top)
     for (const D of drawsM.sort((a, b) => a.z - b.z)) {
+      cutAt(lowOf(D));
       gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 0xff);
       gl.stencilOpSeparate(gl.FRONT, gl.KEEP, gl.KEEP, gl.INCR_WRAP); gl.stencilOpSeparate(gl.BACK, gl.KEEP, gl.KEEP, gl.DECR_WRAP);
       gl.drawArrays(gl.TRIANGLES, D.first, D.fan);
-      gl.colorMask(true, true, true, true); gl.stencilFunc(gl.NOTEQUAL, 0, 0xff); gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
-      gl.uniform1f(uM.z, D.z); gl.uniform1f(uM.row, D.row); gl.uniform1f(uM.own, 0); gl.drawArrays(gl.TRIANGLES, D.first + D.fan, 6);
+      gl.colorMask(true, true, true, true); gl.stencilFunc(gl.NOTEQUAL, 0, 0xff); const GR = grids.get(D.key); gl.stencilOp(...(GR ? [gl.KEEP, gl.KEEP, gl.KEEP] : [gl.ZERO, gl.ZERO, gl.ZERO]));
+      gl.uniform1f(uM.z, D.z); gl.uniform1f(uM.row, D.row); gl.uniform1f(uM.own, 0); gl.drawArrays(gl.TRIANGLES, D.first + D.fan, 6); if (GR) { gl.uniform1f(uM.own, 2); gl.colorMask(false, false, false, false); gl.colorMask(true, true, true, true); gl.drawBuffers([gl.NONE, gl.COLOR_ATTACHMENT1]); gl.drawArrays(gl.TRIANGLES, GR.first, GR.n); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO); gl.colorMask(false, false, false, false); gl.drawArrays(gl.TRIANGLES, D.first + D.fan, 6); gl.colorMask(true, true, true, true); }
       if (D.ownN) { gl.stencilFunc(gl.ALWAYS, 0, 0xff); gl.uniform1f(uM.own, 1); gl.drawArrays(gl.TRIANGLES, D.own, D.ownN); }
     }
     gl.disable(gl.STENCIL_TEST); gl.disable(gl.SCISSOR_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -683,12 +773,11 @@ export function createRimFur(container, options = {}) {
       gl.useProgram(pHair); gl.bindVertexArray(vaoH); look(uH); lit(uH);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, geoT); gl.uniform1i(uH.geo, 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, infoT); gl.uniform1i(uH.info, 1);
-      gl.uniform1f(uH.floor, floor);
       gl.uniform4f(uH.a, o.out, o.lean, o.inset, o.variation); gl.uniform4f(uH.b, o.reach, o.lenIn, o.lenOver, o.streak); gl.uniform1f(uH.back, BACK * unit * dpr); gl.uniform1i(uH.mx, 7);
       // (the tail's outer part is over the body: its hairs after the body's, which painted them out where it crosses his outline)
-      const order = list.flatMap(it => { const rec = PARTS.get(it.P.key), z = it.P.z, zt = it.P.zTop ?? z; return zt === z ? [{ z, rec, half: 0 }] : [{ z, rec, half: 1 }, { z: zt, rec, half: 2 }]; }).filter(q => q.rec && q.rec.hairs).sort((a, b) => a.z - b.z);
+      const order = list.flatMap(it => { const rec = PARTS.get(it.P.key), z = it.P.z, zt = it.P.zTop ?? z; const low = lowOf(it.P); return zt === z ? [{ z, rec, half: 0, low }] : [{ z, rec, half: 1, low }, { z: zt, rec, half: 2, low }]; }).filter(q => q.rec && q.rec.hairs).sort((a, b) => a.z - b.z);
       let hd0 = hRec && view.head && view.head.pic ? hd.z : null; const over = () => { headOver(view.head, hd0, sx, sy, W, H, floor, look); hd0 = null; };
-      for (const { rec, z, half } of order) { if (hd0 !== null && z > hd0) over(); gl.uniform1f(uH.half, half); for (const Q of rec.sets) { hairsFrom(Q.first); gl.uniform1f(uH.over, Q.over); gl.uniform1f(uH.n, Q.n); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, TV, Math.min(Q.hairs.length / 12, Math.ceil(Q.n))); } }
+      for (const { rec, z, half, low } of order) { if (hd0 !== null && z > hd0) over(); gl.uniform1f(uH.half, half); gl.uniform1f(uH.floor, low); for (const Q of rec.sets) { hairsFrom(Q.first); gl.uniform1f(uH.over, Q.over); gl.uniform1f(uH.n, Q.n); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, TV, Math.min(Q.hairs.length / 12, Math.ceil(Q.n))); } }
       if (hd0 !== null) over();
       hairsFrom(0);
     }
