@@ -32,6 +32,7 @@ leave a line here only if every session needs it.
 | `tools/*.py` | Older Python Playwright scripts (smoke, gait, jump, frame strips). |
 | `GavApp/GavApp.swift`, `GavCat.xcodeproj` | The app: a WKWebView around index.html (Xcode 16+). |
 | `reference/` | Reference pictures, used by the page's "Picture behind" and the Eyes grid. |
+| `reference/jump/`, `tools/jumpmap/` | The jumps' photo frames, the skeleton read off them (`map.json`) and the scripts that fit the jump poses to it. |
 
 ## Architecture in brief
 
