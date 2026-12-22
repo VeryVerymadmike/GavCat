@@ -1236,6 +1236,48 @@ POSES.spineKickB = derive(POSES.spine, {
   tail:[[300,228],[332,232],[362,230],[388,218],[402,196],[404,172]],
 });
 
+/* clicked: the scared jump (Michael's reference, 2026-12-22: a photo series of a cat turning over in the air and landing
+   arched, 1–5, and a clip of its skeleton doing it). It starts and gathers in a flash, shoots straight up, ears flat and
+   tail up; over the top it has gone over onto its back (1), turns round through facing you, belly to you, paws flung
+   out (2), comes out of it stretched long, front paws reaching down (3), drops arched with every leg hanging straight
+   down to the floor (4) and lands in the arch, tail straight up (5), then stands down out of it. Each key is its own
+   position (Scared jump in the Animation tab), so each can be dragged to the reference */
+const SCARED = { head:{ ear:20 }, eye:{ lid:0, lx:0, ly:-0.2, pr:5.8, mood:0 } };   // ears flat back, eyes wide
+// gathering: dropped low on bent legs for the spring, head pulled in, tail low
+POSES.scareCrouch = derive(POSES.jumpReady, { ...SCARED, head:{ x:292, y:176, rot:-6, ear:22 },
+  tail:[[118,166],[94,182],[70,192],[46,196],[24,192],[8,180]], fx:{ swish:0 } });
+// up in the air, legs hanging straight down, back humped, tail straight up (ref 4 the way up)
+POSES.scareUp = derive(POSES.stand, { ...SCARED, head:{ x:300, y:66, rot:-8, ear:22 },
+  body:[[130,92],[196,78],[262,86],[306,120],[292,166],[210,168],[136,162],[112,122]],
+  legs:{ bf:[[176,150],[170,198],[166,244]], ff:[[272,158],[278,204],[282,248]], bn:[[150,148],[146,198],[140,242]], fn:[[292,158],[300,204],[306,246]] },
+  tail:[[124,104],[116,72],[110,40],[110,8],[116,-22],[126,-48]], fx:{ air:1, arch:18 } });
+// leaving the floor: the same, tipped nose up round the hind paws, which have only just let go
+POSES.scareLaunch = tiltPose(POSES.scareUp, -24, [150, 244]);
+// going over backwards (between up and 1)
+POSES.scareOver = derive(tiltPose(POSES.scareUp, -100, massMid(POSES.scareUp)), { head:{ ear:20 } });
+// 1: over on its back in the air, paws up, the hind ones kicking, tail curling under
+POSES.scareBack = derive(POSES.spine, { ...SCARED, head:{ x:154, y:176, rot:-30, ear:20 },
+  legs:{ fn:[[212,180],[230,146],[226,112]], ff:[[198,222],[220,190],[214,160]], bn:[[270,190],[280,146],[300,106]], bf:[[262,212],[250,168],[262,126]] },
+  tail:[[300,228],[330,236],[358,232],[378,214],[384,190],[376,168]], fx:{ air:1, round:14, fore:0 } });
+// 2: turned round facing you, belly to you, front paws flung out wide, hind paws out and down, tail out to the side
+POSES.scareFace = derive(POSES.sitFront, { ...SCARED, head:{ x:240, y:84, rot:6, ear:22 },
+  legs:{ fn:[[226,170],[196,150],[172,128]], ff:[[254,170],[284,150],[310,130]], bn:[[204,218],[184,236],[176,262]], bf:[[276,218],[296,236],[304,262]] },
+  tail:[[240,226],[212,236],[184,236],[160,226],[146,208],[142,186]], fx:{ air:1, flat:0 } });
+// 3: out of the turn stretched long and nose down, front legs reaching down and forward, hind legs out behind
+POSES.scareStretch = tiltPose(derive(POSES.jumpFly, { ...SCARED, head:{ x:310, y:120, rot:4, ear:18 },
+  legs:{ ff:[[290,166],[318,196],[340,220]], fn:[[302,166],[332,194],[356,214]], bf:[[150,166],[122,184],[94,192]], bn:[[140,164],[110,180],[82,186]] },
+  tail:[[116,138],[94,152],[72,162],[48,166],[26,162],[8,152]], fx:{ air:1 } }), 14, [220, 150]);
+// 4: dropping: back arched up, head down looking at the floor, all four legs hanging straight down to it, tail out behind
+POSES.scareDrop = derive(POSES.scareUp, { head:{ x:304, y:98, rot:22, ear:20 }, eye:{ ly:0.6 },
+  body:[[136,108],[196,72],[256,82],[306,128],[290,170],[214,170],[140,168],[116,132]],
+  tail:[[124,116],[100,108],[78,94],[60,76],[46,54],[38,30]], fx:{ air:1, arch:50 } });
+// 5: landed in the arch (the Halloween cat): back humped high on straight legs, head low, tail straight up
+POSES.scareArch = derive(POSES.stand, { ...SCARED, head:{ x:306, y:96, rot:14, ear:24 }, eye:{ ly:0.3 },
+  body:[[136,96],[196,60],[256,74],[308,124],[292,170],[214,160],[140,164],[114,126]],
+  rib:[248,130,50,39,18], pel:[160,126,37,37,-18],
+  legs:{ bf:[[176,150],[176,200],[184,242]], ff:[[272,158],[270,202],[268,242]], bn:[[150,148],[150,198],[156,242]], fn:[[292,158],[292,202],[294,242]] },
+  tail:[[124,104],[120,70],[118,38],[118,6],[120,-26],[122,-58]], fx:{ arch:90 } });
+
 /* ---------- front legs: two joints ----------
    shoulder → elbow (middle joint) → wrist (end joint) → paw.
    Pose data gives [shoulder, elbow, paw]. Bone lengths come from each pose and blend like any
@@ -1603,6 +1645,7 @@ const GROUP_OF = { stand:'stand', standSpun:'stand', turnA:'stand', turnMid:'sta
   lie:'lie', lieAwake:'lie', stretch:'stretch', stretchLook:'stretch', sitFront:'front', sitFrontTiltA:'front', sitFrontTiltB:'front',
   jumpReady:'jump', jumpWiggle:'jump', jumpPush:'jump', jumpRise:'jump', jumpFly:'jump', jumpReach:'jump', jumpAbsorb:'jump',
   pokeStartle:'lie', pokeStartleSit:'sit', pokeStartleStand:'stand', pokeFront:'front', pokeRear:'sit', pokeLeap:'stand', pokeRise:'stand', pokeDive:'stand', pokeLand:'stand', pokePin:'jump',
+  scareCrouch:'jump', scareLaunch:'stand', scareUp:'stand', scareOver:'stand', scareBack:'spine', scareFace:'front', scareStretch:'stand', scareDrop:'stand', scareArch:'stand',
   spineCrouch:'sit', spineLean:'spine', spineUp:'spine', spineTip:'spine', spineBack:'spine', spine:'spine', spineKickA:'spine', spineKickB:'spine',
   runLand:'stand', runGather:'stand', runPush:'stand', runFly:'stand', runStart:'stand', runLanding:'stand', runStop:'stand' };   // (the run's key moments, see RUN_KEYS)
 const MID_OF = { sitMid:['stand', 'sit'], lieMid:['sit', 'lie'], reach:['stand', 'stretch'], faceMid:['sit', 'front'], pokeSettle:['jump', 'sit'] };   // in-between poses blend both
@@ -2091,6 +2134,12 @@ const HEAD_DROP = 12;     // heads sit this much lower than the pose data says (
 // thickness (radius) at the body end and at the knee/elbow; the tail keeps one width
 const LIMB = { tail:[8.5, 5.2], bf:[15, 9], bn:[15, 9], ff:[10, 8.5], fn:[10, 8.5] };
 const JUMP_G = 6800;      // gravity for jumps, cat units / s² (a 150-unit-high jump is 0.42 s in the air)
+// the scared jump (clicked): how high and how far away the middle of the body flies (cat units), seconds in the air at
+// that height (slower than real gravity, so the turn over can be seen), seconds from the start to leaving the floor and
+// when in that it is crouched lowest, the poses it passes in the air and when (share of the flight), when it is highest,
+// seconds it stays arched after landing
+const SCARE = { height:150, travel:24, air:0.95, spring:0.2, crouch:0.45, keys:['scareOver', 'scareBack', 'scareFace', 'scareStretch'],
+                at:[0, 0.18, 0.38, 0.56, 0.76, 1], top:0.42, hold:0.7 };
 const POKE = { travel:50, height:55, climb:0.2, air:0.27, turn:0.13, rear:0.41, keys:[0, 0.22, 0.58, 1], land:[0, 0.14, 0.4, 1] };
   // the small jump, clicked or close: how far forward and how high the middle of the body flies when clicked (cat units;
   // about twice as far as high makes a round arc), how much higher per unit farther for a close jump (a flatter arc),
@@ -3249,7 +3298,8 @@ const MOVES = {
   run:     { posture:'stand' },
   face:    { posture:'sit' },
   spine:   { posture:'sit' },
-  poke:    { posture:'any', ends:'sit' },   // clicked: starts lying, sitting or standing as it is, ends sitting
+  poke:    { posture:'any', ends:'stand' },   // clicked: starts lying, sitting or standing as it is, ends standing
+  scare:   { posture:'any', ends:'stand' },   // the same, from the Scared jump frames (Animation tab)
   stand:   { posture:'stand' },
   sit:     { posture:'sit' },
   lie:     { posture:'lie' },
@@ -3401,18 +3451,25 @@ function moveSteps(kind, ctx){
       { to:'lie', dur:n*0.6, label:'Napping' },
     ];
   }
-  if (kind === 'poke'){
-    // poked awake (see POSES.pokeStartle … pokePin): a start in the very first frame (eyes wide, ears back), then in one
-    // flowing spring it gathers up on its haunches and launches; the middle of its body flies a round gravity arc
-    // forward (as far as the screen allows) while it turns over and dives; it lands nose first and, in one motion,
-    // crouches over the spot and sits back (quick at the touchdown, slowing into the sit). From lying, sitting or
-    // standing; springing off, the hind paws stay where they stand and the body moves over them (plant)
-    // Leaping the other way (back), it whips round to facing you, turns over there and springs on from it
-    const start = { lie:'pokeStartle', sit:'pokeStartleSit', stand:'pokeStartleStand' }[ctx.posture] || 'pokeStartleSit', back = !!ctx.back;
-    const per = screenFacing(back ? -ctx.facing : ctx.facing) * catScale() / stageW, c0 = massMid(POSES.pokeLeap), c1 = massMid(POSES.pokeLand);
+  if (kind === 'poke' || kind === 'scare'){
+    // clicked: the scared jump (see POSES.scareCrouch … scareArch). A start in the very first frame, a flash of a crouch
+    // and it shoots up, high (SCARE.height), turning over on the way (on its back over the top, then round through
+    // facing you and out stretched long), drops arched with its legs hanging down and lands in the arch, tail up,
+    // stays so a moment and stands down out of it. Hind paws hold their spot to the take-off (plant); in the air the
+    // middle of its body flies a gravity arc a little away from the click (back: the other way, without turning round)
+    const start = { lie:'pokeStartle', sit:'pokeStartleSit', stand:'pokeStartleStand' }[ctx.posture] || 'pokeStartleStand';
+    const per = screenFacing(ctx.facing) * catScale() / stageW, off = ctx.x + (hindX(POSES[start]) - hindX(POSES.scareLaunch)) * per;
+    const to = onScreen(off + per * SCARE.travel * (ctx.back ? -1 : 1)), ahead = (to - off) / per;
+    const room = (stageH * (1 - S.ground / 100) - REACH.pad) / catScale() - REACH.jump;
+    const h = Math.min(SCARE.height * S.hopHeight, Math.max(REACH.hop * 0.9, room * 0.9)), dur = SCARE.air * Math.sqrt(h / SCARE.height);
+    const label = 'Scared';
     return [
       { to:start, dur:0.04, ease:'outCubic', label:'Startled', home:ctx.posture },
-      ...leapSteps(ctx.x, per, start, back, off => off + per * (POKE.travel + c0[0] - c1[0]), () => POKE.height * S.hopHeight),
+      { to:'scareLaunch', chain:['scareCrouch'], chainAt:[0, SCARE.crouch, 1], dur:SCARE.spring, label:'Leaping', toX:off, plant:per, home:'stand' },
+      { to:'scareDrop', chain:SCARE.keys, chainAt:SCARE.at, dur, label:'Leaping', toX:to, flight:true, jUp:SCARE.top, glide:{ ahead, h, per }, home:'stand' },
+      { to:'scareArch', dur:0.12, ease:'outCubic', label:'Landing', home:'stand' },
+      { to:'scareArch', dur:SCARE.hold, label:'Landing', home:'stand' },
+      { to:'stand', dur:0.5, ease:'inOutSine', label, home:'stand' },
     ];
   }
   if (kind === 'hop'){
@@ -3858,7 +3915,7 @@ function gaitReach(p){
 /* an animation's first frame (first:sit …, in S.states): changes that belong to it alone. They are added on top of the move, reach their
    full size at the frame's moment and are gone again at the move's very start, so the position it comes from stays as it is. A move played
    backwards (standing up) meets them at its end. Its end has no frame of its own (last:sit …, until 2026-12-16): it is the position it goes to */
-const TR_FRAME = /^(first):(\w+)$/, TR_OF = { turn:'turn', stretch:'stretch', spine:'spine', face:'face', groom:'groom', run:'run', jump:'jump', hop:'hop', poke:'hop' };
+const TR_FRAME = /^(first):(\w+)$/, TR_OF = { turn:'turn', stretch:'stretch', spine:'spine', face:'face', groom:'groom', run:'run', jump:'jump', hop:'hop', poke:'scare', scare:'scare' };
 const trTag = (s, kind) => s.to === 'standSpun' ? { ...s, tr:'turn' } : { tr: TR_OF[kind], ...s };   // (a turn inside any move is the Turn transition's)
 // how long after the start the first frame comes (d: how long the move is, s: its first step): before the first of the step's key poses, however
 // soon that is (0.3 s into the quick roll onto its spine it was already leaning back, paws in the air, a frame ahead of its crouch)
@@ -5054,8 +5111,8 @@ function updateLook(pose, dt){
   // eyes, a hunt's and the moods are off for now). A jump: Sceptical getting ready, Surprised in the air, Default again landing. Clicked:
   // Surprised from the start and through the leap, then Angry from the landing until LOOK_EVENT.angry seconds after it
   const lab = curStep && curStep.label, kind = plan.kind, leap = lab === 'Jumping' || lab === 'Leaping';
-  if (kind === 'poke' && lab === 'Landing') evLook.angryUntil = look.t + LOOK_EVENT.angry;
-  const want = eyeEditing ? null : kind === 'poke' ? (lab === 'Landing' ? 'angry' : 'surprised')
+  if ((kind === 'poke' || kind === 'scare') && lab === 'Landing') evLook.angryUntil = look.t + LOOK_EVENT.angry;
+  const want = eyeEditing ? null : kind === 'poke' || kind === 'scare' ? (lab === 'Landing' ? 'angry' : 'surprised')
     : (kind === 'jump' || kind === 'hop') && lab === 'Getting ready to jump' ? 'sceptical' : (kind === 'jump' || kind === 'hop') && leap ? 'surprised'
     : look.t < evLook.angryUntil ? 'angry' : null;
   for (const n of LOOK_EVENT.order) evLook[n] = clamp(evLook[n] + (want === n ? dt / LOOK_EVENT.in[n] : -dt / LOOK_EVENT.out), 0, 1);
@@ -5220,7 +5277,7 @@ const TAIL_K = [0, 520, 300, 190, 130, 95];          // spring stiffness per tai
 // hold 0…1: how much the tail is simply where the pose puts it. The poked leap moves its tail with its own poses (they
 // already trail it); springs chasing them while the body turns over round its middle would fling it about. So none
 // while it leaps, easing back in as it sits after
-const tailHold = () => (plan.kind !== 'poke' && plan.kind !== 'hop') || !curStep ? 0
+const tailHold = () => (plan.kind !== 'poke' && plan.kind !== 'scare' && plan.kind !== 'hop') || !curStep ? 0
   : curStep === plan.steps[plan.steps.length - 1] ? 1 - smooth(clamp((planT - curStep.start) / curStep.dur, 0, 1))
   : plan.kind === 'hop' ? smooth(clamp(planT / 0.12, 0, 1)) : 1;   // (a close jump may start from any move)
 function followTail(tail, dt, hold = 0){
@@ -9051,6 +9108,9 @@ const TRANSITIONS = {
                                                   ['jumpReach', 'Reaching to land'], ['jumpAbsorb', 'Landing'], ['stand']] },
   hop:     { btn:'Close jump', label:'Close jump', states:[['stand'], ['pokeStartle', 'Clicked: startled'], ['pokeFront', 'Turning round'], ['pokeRear', 'Rearing up'], ['pokeLeap', 'Leaping'],
                                                     ['pokeRise', 'Turning over'], ['pokeDive', 'Diving'], ['pokeLand', 'Landing'], ['pokePin', 'Pinning'], ['pokeSettle', 'Sitting back'], ['sit']] },
+  scare:   { btn:'Scared jump', label:'Scared jump (clicked)', states:[['stand'], ['pokeStartleStand', 'Clicked: startled'], ['scareCrouch', 'Gathering'], ['scareLaunch', 'Leaving the floor'],
+                                                    ['scareOver', 'Going over'], ['scareBack', 'Ref 1: on its back'], ['scareFace', 'Ref 2: turning, facing you'], ['scareStretch', 'Ref 3: stretched out'],
+                                                    ['scareDrop', 'Ref 4: dropping'], ['scareArch', 'Ref 5: landed arched'], ['stand']] },
   turn:    { btn:'Turn',      label:'Turn round', states:[['stand'], ['turnA', 'Quarter round'], ['turnMid', 'End on'], ['turnC', 'Three quarters'], ['stand']] },
   groom:   { btn:'Lick paw',  label:'Licking the paw', states:[['sit'], ['lickReady', 'Paw up'], ['lickDown', 'Lick: starts by the body'], ['lickUp', 'Lick: ends at the tip'], ['sit']] },
   run:     { btn:'Run',       label:'Run', states:[['stand'], RUN_ENDS[0], ...RUN_KEYS, RUN_ENDS[1], RUN_ENDS[2], ['stand']], ring:[2, 5] },   // ring: the stride's moments, round and round
