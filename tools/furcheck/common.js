@@ -34,7 +34,7 @@ const SCENARIOS = [
   ['stand>sit', 'stand', 'sit'], ['sit>lie', 'sit', 'lie'], ['lie>sit', 'lie', 'sit'], ['sit>stand', 'sit', 'stand'], ['stand>lie', 'stand', 'lie'], ['lie>stand', 'lie', 'stand'],
   ['stretch', 'stand', 'stretch'], ['watch', 'sit', 'watch'], ['groom', 'sit', 'groom'], ['nap', 'lie', 'nap'], ['face', 'sit', 'face'], ['spine', 'sit', 'spine'],
   ['turn(stand)', 'stand', 'turn'], ['turn(sit)', 'sit', 'turn'], ['turn(lie)', 'lie', 'turn'],
-  ['jumpFar', 'stand', 'jumpFar'], ['hop(stand)', 'stand', 'hop'], ['hop(sit)', 'sit', 'hop'], ['hop(lie)', 'lie', 'hop'], ['walk', 'stand', 'walk'], ['run', 'stand', 'run'],
+  ['jumpFar', 'stand', 'jumpFar'], ['hop(stand)', 'stand', 'hop'], ['hop(sit)', 'sit', 'hop'], ['hop(lie)', 'lie', 'hop'], ['walk', 'stand', 'walk'], ['run', 'stand', 'run'], ['walkrun', 'stand', 'walkrun'],
   ['lie>stretch', 'lie', 'stretch'], ['lie>spine', 'lie', 'spine'], ['stand>face', 'stand', 'face'], ['lie>run', 'lie', 'run'],
   ['turn|sit@.3', 'stand', 'turn', { at: 0.3, kind: 'sit' }], ['turn|lie@.5', 'stand', 'turn', { at: 0.5, kind: 'lie' }], ['turn|run@.7', 'stand', 'turn', { at: 0.7, kind: 'run' }],
   ['turn|turn@.5', 'stand', 'turn', { at: 0.5, kind: 'turn' }],

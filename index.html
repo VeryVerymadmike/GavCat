@@ -522,6 +522,7 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
     <button class="btn move" type="button" data-kind="turn">Turn</button>
     <button class="btn move" type="button" data-kind="walk">Walk</button>
     <button class="btn move" type="button" data-kind="run">Run</button>
+    <button class="btn move" type="button" data-kind="walkrun">Walk, run</button>
     <button class="btn move" type="button" data-kind="face">Face me</button>
     <button class="btn move" type="button" data-kind="spine">On spine</button>
   </div>
@@ -1104,10 +1105,11 @@ POSES.sitSpun   = derive(POSES.sit,   { fx:{ spin:1 } });
 // facing you: head tilts to one side, then the other (the reference's slow head roll)
 POSES.sitFrontTiltA = derive(POSES.sitFront, { head:{ rot:-9, x:236, y:74 }, eye:{ lx:-0.3 } });
 POSES.sitFrontTiltB = derive(POSES.sitFront, { head:{ rot:8, x:244, y:73 }, eye:{ lx:0.3, ly:-0.2 } });
-// walking: head level with the back, tail up with the tip hooked forward (the legs come from the gait)
-POSES.walk = derive(POSES.stand, { head:{ x:306, y:72, rot:3 }, tail:[[124,104],[118,72],[116,40],[120,10],[132,-12],[146,-18]] });
-// running: head low and forward, ears back a little, tail streaming out behind
-POSES.run = derive(POSES.stand, { head:{ x:314, y:88, rot:6, ear:-4 }, tail:[[122,108],[98,98],[72,92],[46,90],[22,94],[0,102]] });
+// walking (the walking photos, frames 1–6, reference/walk-run): head a little below the withers and forward, tail up and leaning
+// back (about 50°), its tip hooked over (the legs come from the gait)
+POSES.walk = derive(POSES.stand, { head:{ x:306, y:78, rot:5 }, tail:[[124,104],[110,78],[97,52],[88,26],[88,4],[98,-8]] });
+// running light (the running photos, frames 13–24): head low and forward, ears back a little, tail up and back at about 45°
+POSES.run = derive(POSES.stand, { head:{ x:314, y:92, rot:7, ear:-4 }, tail:[[122,106],[106,80],[92,56],[80,34],[74,10],[76,-10]] });
 POSES.run.legReach = { f:1.08, b:1.16 };   // running: legs reach further (hind leg: thigh, shin and long foot)
 
 const massMid = P => [(P.rib[0] + P.pel[0]) / 2, (P.rib[1] + P.pel[1]) / 2];   // between ribcage and pelvis
@@ -2484,7 +2486,7 @@ Object.assign(DEFAULTS, {
   lickFriction:0.6, napTime:2, jumpPrep:0.9, jumpHeight:1.7, jumpTop:0.47, hopCrouch:0.2, hopHeight:1,
   hopTop:0.47, hopReach:3.5, eyeAuto:true, routine:true, auto:true, useStretch:true, useWatch:true,
   useGroom:true, useNap:true, useJump:true, useWalk:true, useRun:true, useFace:true, useSpine:true,
-  walkSpeed:1.25, runSpeed:2.5, runStride:0.54, furDens:1.7, furLen:0.3, furW:0.8, furSoft:1.6, furReach:0.6,
+  walkSpeed:1.25, runSpeed:1.1, runStride:0.54, furDens:1.7, furLen:0.3, furW:0.8, furSoft:1.6, furReach:0.6,
   furShade:0, furShine:1.3, mouthOpen:0, tongueOut:0, coatWhite:"#f5e5d9", coatDark:"#1e130f",
   coatBrown:"#5a3522", coatBrownLight:"#8a6247", coatFaint:"#b39c88", coatEarTop:"#a9756d",
   coatEarBottom:"#bf776c", coat:"siamese", catColor:"#191a19", eyeColor:"#2eafff", tongueColor:"#cc8185",
@@ -3251,6 +3253,7 @@ const MOVES = {
   turn:    { posture:null },     // turns in its current posture (sits up first if lying)
   walk:    { posture:'stand' },
   run:     { posture:'stand' },
+  walkrun: { posture:'stand' },   // walks, runs, walks (see gaitPlanMix)
   face:    { posture:'sit' },
   spine:   { posture:'sit' },
   poke:    { posture:'any', ends:'sit' },   // clicked: starts lying, sitting or standing as it is, ends sitting
@@ -3372,16 +3375,18 @@ function moveSteps(kind, ctx){
       back({ to:'spine', dur:0.5, label }), up,
     ].map(s => ({ ...s, ground:true }));
   }
-  if (kind === 'walk' || kind === 'run'){
+  if (kind === 'walk' || kind === 'run' || kind === 'walkrun'){
     // across to the other side of the screen (turning first if that is behind)
     const target = onScreen(ctx.to ?? (ctx.x < 0.5 ? 0.78 + Math.random() * 0.1 : 0.12 + Math.random() * 0.1));   // (to: a spot the daily routine picked)
     if (Math.abs(target - ctx.x) * stageW / catScale() < 30) return [];   // no room to walk anywhere
     const a = []; let x = ctx.x;
     if (Math.sign(target - x) !== screenFacing(ctx.facing)){ a.push(...turnSteps('stand', 'Turning')); x = turnedX(x, ctx.facing); if ((target - x) * -screenFacing(ctx.facing) * stageW / catScale() < 30) return a; }   // (turning took it there)
-    const G = gaitPlan(kind, Math.abs(target - x) * stageW / catScale()), label = GAITS[kind].label;
+    // a run sets off walking and walks its last steps, Walk, run walks a while first and after (see gaitPlanMix)
+    const D = Math.abs(target - x) * stageW / catScale(), G = kind === 'walk' ? gaitPlan('walk', D) : gaitPlanMix(kind, D) || gaitPlan(kind === 'run' ? 'run' : 'walk', D);
+    const pose = G.mix ? 'walk' : G.kind, label = G.mix === 'walkrun' ? 'Walking, running' : GAITS[G.mix ? 'run' : G.kind].label;
     G.need = gaitNeed(G);
-    a.push({ to: kind, dur: 0.35, ease:'inOutSine', label },
-           { to: kind, dur: G.T, ease:'linear', label, toX: target, gait: G },
+    a.push({ to: pose, dur: 0.35, ease:'inOutSine', label },
+           { to: pose, dur: G.T, ease:'linear', label, toX: target, gait: G },
            { to: 'stand', dur: 0.4, ease:'inOutSine', label:'Standing' });
     return a;
   }
@@ -3481,8 +3486,11 @@ const GAITS = {
   // lead = when in the cycle each leg lifts off; duty = share of the cycle it stays planted (front f / back b);
   // land = how far ahead of its joint a paw lands (share of its stance); kickB / kickF = how far a swinging paw
   // trails back first / reaches past its landing spot; curlAt = where in the swing the paw is folded most
-  walk: { label:'Walking', Tc:0.85, V:130, duty:{ f:0.62, b:0.62 }, land:{ f:0.5, b:0.5 }, lift:{ f:12, b:11 },
-          curl:{ f:60, b:18 }, curlAt:{ f:0.5, b:0.5 }, crouch:3, Ta:1.0,
+  // walk (the walking photos, frames 1–6): a front paw is planted from about 0.15 of the leg's height behind its shoulder to
+  // 0.65 ahead (it reaches forward), a hind paw from 0.7 behind its hip to 0.15 ahead (it pushes back): land f / b. The hind
+  // paw lifts higher than the front one and folds as it swings
+  walk: { label:'Walking', Tc:0.85, V:130, duty:{ f:0.62, b:0.62 }, land:{ f:0.72, b:0.28 }, lift:{ f:12, b:16 },
+          curl:{ f:60, b:35 }, curlAt:{ f:0.5, b:0.5 }, crouch:3, Ta:1.0,
           swingDelay:{ f:0, b:0 }, swingPow:{ f:1, b:1 }, high:null, surge:{ a:0.05, at:0.2, n:2 }, stretch:1,
           lead:{ fn:0.05, bf:0.30, ff:0.55, bn:0.80 },
           peel:{ f:0, b:0.12 } },   // s: a hind paw rolls over its toes (heel rising) before it lifts, and settles after it lands
@@ -3495,14 +3503,16 @@ const GAITS = {
   // rest on the floor. high = rise / drop share of a lift that holds high in between
   // surge: the body speeds up while it is pushed off and flies (fastest at 'at') and slows a little as the front
   // paws land and take the weight (a = ± share of the speed)
-  run:  { label:'Running', Tc:0.46, V:720, duty:{ f:0.33, b:0.40 }, land:{ f:0.25, b:0.22 }, lift:{ f:44, b:34 },
-          curl:{ f:115, b:45 }, curlAt:{ f:0.3, b:0.55 }, crouch:0, Ta:0.6, surge:{ a:0.3, at:0.85, n:1 }, stretch:1.08, flightG:3600, flightMax:40,
+  // light run (the running photos, frames 13–24): low to the ground (crouch), paws lifted low, one short flight after the
+  // hind push-off; the hind paws land a little later in the stride, just as the front ones leave
+  run:  { label:'Running', Tc:0.46, V:720, duty:{ f:0.38, b:0.36 }, land:{ f:0.25, b:0.22 }, lift:{ f:30, b:24 },
+          curl:{ f:115, b:45 }, curlAt:{ f:0.3, b:0.55 }, crouch:10, Ta:0.6, surge:{ a:0.3, at:0.85, n:1 }, stretch:1.08, flightG:3600, flightMax:14,
           swingDelay:{ f:0, b:0.1 }, swingPow:{ f:0.62, b:0.7 }, high:{ f:[0.3, 0.3], b:[0.25, 0.35] },
           // run swings follow the body: the paw sweeps from where it left to where it will land, trailing back
           // (kickB) / reaching past its spot (kickF) by set amounts, and matches the floor only in the last and
           // first 'tau' of the swing, so it still leaves and lands at rest however fast the cat runs
           bodySwing:true, tau:0.12, kickB:{ f:0, b:46 }, kickF:{ f:40, b:6 },
-          lead:{ fn:0.33, ff:0.45, bn:0.68, bf:0.82 } },   // rotary gallop: near front lands at 0, far front 0.12 later; near hind at 0.28, far hind 0.14 later
+          lead:{ fn:0.38, ff:0.52, bn:0.76, bf:0.86 } },   // gallop: near front lands at 0, far front 0.14 later; near hind at 0.40, far hind 0.1 later (photos 22–24, 19)
 };
 function gaitPlan(kind, D){
   const g = GAITS[kind], run = kind === 'run';
@@ -3542,6 +3552,152 @@ function gaitPlan(kind, D){
   const surgeAt = longest ? (longest[0] + longest[1] * 0.45) % 1 : GAITS[kind].surge.at;
   return { kind, D, V, Tc, duty, lead, flights, surgeAt, Ta: g.Ta, Tcr, stop, T: stop + (1 - Math.min(duty.f, duty.b)) * Tc + 0.05 };
 }
+/* walking into running and back (the photos, reference/walk-run: walking 1–6, speeding up 7–12, the light run 13–24). A run sets off
+   walking: as the speed rises the steps go over into the run (low and long-reaching while it speeds up, photos 7–12), it runs, and
+   slowing down it walks its last steps. "Walk, run" walks a while before and after. One stride clock runs through the whole trip:
+   its pace, the paws' order in the stride (the walk's one after another, the run's in pairs), how long each paw stays down, how
+   high it lifts, how the body moves, head and tail all go from the walk's to the run's with the speed (m: 0 walking … 1 running).
+   It is worked out in advance (a table of speed, distance and the stride clock, and every paw's steps), so scrubbing works. A trip
+   too short to reach the run's speed peaks lower, part way into it. */
+const MIX = { hz:240, off:0.45, up:1.0, down:1.0, walks:{ run:0.25, walkrun:1.3 }, sink:[14, 8], headDn:10 };
+const mixWrap = x => ((x + 0.5) % 1 + 1) % 1 - 0.5;
+function gaitPlanMix(kind, D){
+  const W = GAITS.walk, R = GAITS.run, Gw = gaitPlan('walk', 1e6), Gr = gaitPlan('run', 1e6), Vw = Gw.V, Vr = Gr.V, Ta = W.Ta;
+  if (!(Vr > Vw * 1.2)) return null;
+  let Tw = MIX.walks[kind] ?? 0;
+  // the trip for a peak speed Vp: [speeding up to walking, walking, into the run, running, out of it, walking, stopping]
+  const lay = Vp => { const k = clamp((Vp - Vw) / (Vr - Vw), 0, 1), Tu = Math.max(0.35, MIX.up * k), Td = Math.max(0.35, MIX.down * k);
+    return { Vp, Tu, Td, d: Vw * Ta + 2 * Vw * Tw + (Vw + Vp) / 2 * (Tu + Td) }; };
+  let L = lay(Vr);
+  if (L.d > D){
+    while (Tw > 0.05 && lay(Vw * 1.5).d > D) Tw *= 0.7;            // little room: shorter walks first
+    if (lay(Vw * 1.5).d > D) return null;                          // no room to run at all
+    let a = Vw * 1.5, b = Vr; for (let i = 0; i < 40; i++){ const c = (a + b) / 2; if (lay(c).d > D) b = c; else a = c; }
+    L = lay(a); L.Tr = 0;
+  } else L.Tr = (D - L.d) / Vr;
+  const { Vp, Tu, Td, Tr } = L, t1 = Ta, t2 = t1 + Tw, t3 = t2 + Tu, t4 = t3 + Tr, t5 = t4 + Td, t6 = t5 + Tw, stop = t6 + Ta;
+  const ss = v => v * v * v * (v * (6 * v - 15) + 10);
+  const vAt = t => t <= 0 ? 0 : t < t1 ? Vw * t / Ta : t < t2 ? Vw : t < t3 ? Vw + (Vp - Vw) * ss((t - t2) / Tu) : t < t4 ? Vp
+                 : t < t5 ? Vp + (Vw - Vp) * ss((t - t4) / Td) : t < t6 ? Vw : t < stop ? Vw * (1 - (t - t6) / Ta) : 0;
+  const reach = (P, pr) => { const b = POSES[P].bones[pr === 'f' ? 'fn' : 'bn']; return (b[0] + b[1]) * (pr === 'f' ? 0.75 : 0.85); };
+  const T = stop + 0.6, n = Math.ceil(T * MIX.hz) + 2, dt = 1 / MIX.hz;
+  const tab = { v: new Float64Array(n), d: new Float64Array(n), m: new Float64Array(n), ph: new Float64Array(n), Tc: new Float64Array(n), du: { f: new Float64Array(n), b: new Float64Array(n) } };
+  let d = 0, ph = 0;
+  for (let i = 0; i < n; i++){
+    const t = i * dt, v = vAt(t), m = clamp((v - Vw) / (Vr - Vw), 0, 1), Tc = Gw.Tc + (Gr.Tc - Gw.Tc) * m;
+    tab.v[i] = v; tab.m[i] = m; tab.Tc[i] = Tc; tab.d[i] = d; tab.ph[i] = ph;
+    for (const pr of ['f', 'b']){
+      const re = reach('walk', pr) + (reach('run', pr) - reach('walk', pr)) * m, minD = 0.5 + (0.1 - 0.5) * m;
+      tab.du[pr][i] = Math.max(minD, Math.min(W.duty[pr] + (R.duty[pr] - W.duty[pr]) * m, v > 1 ? re / (v * Tc) : 1));
+    }
+    const v2 = vAt(t + dt); d += (v + v2) / 2 * dt; ph += dt / Tc;
+  }
+  const sc = D / tab.d[Math.min(n - 1, Math.round(stop * MIX.hz))];   // (lands exactly on its spot)
+  for (let i = 0; i < n; i++){ tab.d[i] = Math.min(D, tab.d[i] * sc); tab.v[i] *= sc; }
+  const G = { kind: 'mix', mix: kind, D, V: Vw, Vr, Vw, Tc: Gw.Tc, duty: Gw.duty, lead: Gw.lead, Ta, stop, T, tab, n, runRef: Gr, marks: [t1, t2, t3, t4, t5, t6] };
+  // every paw's steps: it lands each time the stride clock passes its landing moment (which goes from the walk's to the run's),
+  // after a swing as long as the stride's share off the floor; it lands ahead of where its hip will be by its share of the stance
+  G.steps = {};
+  for (const l of ['fn', 'ff', 'bn', 'bf']){
+    const pr = l[0], Lw = W.lead[l] + 1 - W.duty[pr], Lr = R.lead[l] + 1 - R.duty[pr] + MIX.off, dL = mixWrap(Lr - Lw);
+    const f = i => tab.ph[i] - (Lw + dL * tab.m[i]);
+    const S = []; let W0 = 0, lastTe = -Infinity;
+    for (let i = 1; i < n; i++){
+      const a = f(i - 1), b = f(i); if (Math.floor(b) <= Math.floor(a)) continue;
+      const te = (i - 1 + (Math.floor(b) - a) / (b - a)) * dt, j = Math.min(n - 1, Math.round(te * MIX.hz));
+      const Tc = tab.Tc[j], du = tab.du[pr][j], m = tab.m[j];
+      const land = W.land[pr] + (R.land[pr] - W.land[pr]) * m;
+      // (while the stride's order changes the clock passes a paw's moment later than its stance needs: it lifts once its hip has gone
+      // as far past it as a stance reaches, and swings longer, rather than being dragged far behind)
+      const lim = (1 - land) * (reach('walk', pr) + (reach('run', pr) - reach('walk', pr)) * m) * 1.15;
+      let tl = Infinity; for (let q = Math.max(0, Math.ceil(lastTe * MIX.hz)); q < j; q++) if (tab.d[q] - W0 > lim){ tl = q * dt; break; }
+      const ts = Math.max(Math.min(te - (1 - du) * Tc, tl), lastTe + 0.12 * Tc);
+      if (ts <= 0 || te - ts < 0.05){ continue; }
+      const Wn = ts + Tc >= stop - 0.2 * Tc ? D : Math.min(D, tab.d[j] + tab.v[j] * du * Tc * land);
+      if (Math.abs(Wn - W0) < 0.3) continue;
+      S.push({ ts, te, Wa: W0, Wb: Wn, m: tab.m[Math.min(n - 1, Math.round((ts + te) / 2 * MIX.hz))], ref: (Vw + (Vr - Vw) * m) * du * Tc });
+      W0 = Wn; lastTe = te;
+      if (W0 >= D && ts > stop) break;
+    }
+    G.steps[l] = S;
+  }
+  // flights: while no paw is down the whole cat flies a little (as gaitLift), only as much as it is running
+  G.air = [];
+  { let a0 = -1; const up = t => Object.values(G.steps).every(S => S.some(s => t >= s.ts && t < s.te));
+    for (let i = 0; i < n; i++){ const t = i * dt, u = up(t); if (u && a0 < 0) a0 = t; else if (!u && a0 >= 0){ if (t - a0 > 0.02) G.air.push([a0, t]); a0 = -1; } } }
+  G.T = Math.max(stop, ...Object.values(G.steps).map(S => S.length ? S[S.length - 1].te : 0)) + 0.05;
+  return G;
+}
+// the table at time t (linear between its rows)
+function mixAt(G, t){
+  const x = clamp(t * MIX.hz, 0, G.n - 1), i = Math.min(G.n - 2, Math.floor(x)), f = x - i, tb = G.tab, L = (a) => a[i] + (a[i + 1] - a[i]) * f;
+  return { v: L(tb.v), d: L(tb.d), m: L(tb.m), ph: L(tb.ph), Tc: L(tb.Tc), du: { f: L(tb.du.f), b: L(tb.du.b) } };
+}
+// speeding up or slowing down between the walk and the run (photos 7–12): 0 walking or running … 1 halfway between
+const mixTween = m => 4 * m * (1 - m);
+// the gait's numbers at blend m (0 the walk's … 1 the run's)
+function mixParams(m){
+  const W = GAITS.walk, R = GAITS.run, L = (a, b) => a + (b - a) * m, P = (a, b) => ({ f: L(a.f, b.f), b: L(a.b, b.b) });
+  return { curl: P(W.curl, R.curl), curlAt: P(W.curlAt, R.curlAt), stretch: L(W.stretch, R.stretch), peel: { f: W.peel.f * (1 - m), b: W.peel.b * (1 - m) }, lift: P(W.lift, R.lift) };
+}
+function mixLeg(G, l, t){
+  const S = G.steps[l], W = GAITS.walk, R = GAITS.run, A = mixAt(G, t);
+  let Wp = 0, landed = -Infinity, next = Infinity;
+  for (const s of S){
+    if (s.ts > t){ next = s.ts; break; }
+    if (t < s.te){
+      const u0 = (t - s.ts) / (s.te - s.ts), m = s.m, step = s.Wb - s.Wa, k2 = clamp(Math.abs(step) / Math.max(s.ref, 1), 0.25, 1);
+      const sm = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+      const eOf = (g, pr) => { const d0 = g.swingDelay[pr], u = u0 <= d0 ? 0 : (u0 - d0) / (1 - d0); return sm(Math.pow(u, g.swingPow[pr])); };
+      const pr = l[0], xw = s.Wa + step * eOf(W, pr) - A.d;
+      const dA = mixAt(G, s.ts).d, dB = mixAt(G, s.te).d, relA = s.Wa - dA, relB = s.Wb - dB, Vs = dB - dA, tau = R.tau;
+      const gb = v => v * (1 - v) * (1 - v), Rr = u0 < tau ? -tau * gb(u0 / tau) : u0 > 1 - tau ? tau * gb((1 - u0) / tau) : 0;
+      const bump = (a, b) => u0 > a && u0 < b ? Math.sin(Math.PI * (u0 - a) / (b - a)) : 0;
+      const xr = relA + (relB - relA) * eOf(R, pr) + Vs * Rr + k2 * (-R.kickB[pr] * bump(0, 0.4) + R.kickF[pr] * bump(0.5, 0.95));
+      const hw = Math.pow(Math.sin(Math.PI * u0), 1.4), hr = sm(u0 / R.high[pr][0]) * sm((1 - u0) / R.high[pr][1]);
+      const lift = W.lift[pr] + (R.lift[pr] - W.lift[pr]) * m;
+      return { x: xw + (xr - xw) * m, y: -lift * k2 * (hw + (hr - hw) * m), s: u0, sw: s.te - s.ts };
+    }
+    Wp = s.Wb; landed = s.te;
+  }
+  return { x: Wp - A.d, y: 0, s: -1, toLift: next - t, sinceLand: t - landed, sw: (1 - A.du[l[0]]) * A.Tc };
+}
+function mixLift(G, t){
+  const R = GAITS.run; let h = 0;
+  for (const [a, b] of G.air){
+    if (t <= a || t >= b) continue;
+    const u = (t - a) / (b - a), T = b - a, H = Math.min(R.flightMax, R.flightG * T * T / 8), m = mixAt(G, (a + b) / 2).m;
+    const up = u < 0.45 ? 1 - Math.pow(1 - u / 0.45, 2) : 0, q = (u - 0.45) / 0.55, down = u >= 0.45 ? 1 - q * q * (3 - 2 * q) : 0;
+    h = Math.max(h, H * m * m * (u < 0.45 ? up : down));
+  }
+  return h;
+}
+// the body: the walk's small bob going over into the run's (see gaitBody), lower while it speeds up or slows down (photos 7–12: chest
+// lower than the hips, head down)
+function mixBody(p, G, t, noCrouch){
+  const A = mixAt(G, t), m = A.m, sp = Math.min(1, A.v / G.Vw), c = A.ph, cr = mod1(c - MIX.off), q = mixTween(m) * sp, k = noCrouch ? 0 : 1;
+  const b = 1.2 * sp, wb = [0, b * Math.sin(4 * Math.PI * c + 1.2), 0, 0, b * Math.sin(4 * Math.PI * c), 0];
+  const gt = Math.cos(2 * Math.PI * (cr - 0.27)), st = runStretch(G.runRef, cr), rb = [9.5 * st, 6 * gt, 3 * gt, -17 * st, -4 * gt, -5 * gt];
+  const cw = GAITS.walk.crouch * (1 - m) + GAITS.run.crouch * m;
+  const cf = (cw * sp + MIX.sink[0] * q + (G.need ? needAt(G.need[0], t) : 0)) * k, cb = (cw * sp + MIX.sink[1] * q + (G.need ? needAt(G.need[1], t) : 0)) * k;
+  p.gaitBody = wb.map((v, i) => v + (rb[i] - v) * m);
+  p.gaitBody[1] += cf; p.gaitBody[4] += cb;
+}
+const mod1 = x => ((x % 1) + 1) % 1;
+// head, tail and legs' reach go from the walking pose's to the running one's
+function mixPose(p, G, t){
+  const A = mixAt(G, t), m = A.m, q = mixTween(m) * Math.min(1, A.v / G.Vw), Wp = POSES.walk, Rp = POSES.run;
+  if (m > 0){
+    for (const k of ['x', 'y', 'rot', 'ear']) p.head[k] = (p.head[k] || 0) + ((Rp.head[k] || 0) - (Wp.head[k] || 0)) * m;
+    if (Array.isArray(p.tail[1])){                                 // (as points: moved by the difference of the two poses' points)
+      const tr = tailPoints(Rp.tail), tw = tailPoints(Wp.tail);
+      p.tail = p.tail.map((v, i) => [v[0] + (tr[i][0] - tw[i][0]) * m, v[1] + (tr[i][1] - tw[i][1]) * m]);
+    } else p.tail = p.tail.map((v, i) => i ? v + mixWrapA(Rp.tail[i] - Wp.tail[i]) * m : [v[0] + (Rp.tail[0][0] - Wp.tail[0][0]) * m, v[1] + (Rp.tail[0][1] - Wp.tail[0][1]) * m]);
+    for (const l in p.bones) p.bones[l] = p.bones[l].map((v, i) => v + ((Rp.bones[l][i] ?? v) - (Wp.bones[l][i] ?? v)) * m);
+  }
+  p.head.y += MIX.headDn * q;
+}
+const mixWrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 function baseDist(G, t){
   const { V, Ta, Tcr } = G;
   if (t <= 0) return 0;
@@ -3560,16 +3716,19 @@ function baseSpeed(G, t){
 }
 // surge within each stride, faded in and out with the speed (so the trip still ends exactly on its spot)
 function gaitDist(G, t){
+  if (G.mix) return mixAt(G, t).d;
   const su = GAITS[G.kind].surge, sp = G.V ? baseSpeed(G, t) / G.V : 0, w = 2 * Math.PI * su.n / G.Tc;
   return baseDist(G, t) + su.a * G.V / w * sp * sp * Math.sin(w * (t - (G.surgeAt ?? su.at) * G.Tc / su.n));
 }
 function gaitSpeed(G, t){
+  if (G.mix) return mixAt(G, t).v;
   const su = GAITS[G.kind].surge, sp = G.V ? baseSpeed(G, t) / G.V : 0, w = 2 * Math.PI * su.n / G.Tc, ph = w * (t - (G.surgeAt ?? su.at) * G.Tc / su.n);
   const dsp = t > 0 && t < G.Ta ? 1 / G.Ta : t >= G.Ta + G.Tcr && t < G.stop ? -1 / G.Ta : 0;
   return baseSpeed(G, t) + su.a * G.V / w * (2 * sp * dsp * Math.sin(ph) + sp * sp * w * Math.cos(ph));
 }
 // one paw at time t: x offset from its standing spot (body space), lift, swing progress (−1 = planted)
 function gaitLeg(G, l, t){
+  if (G.mix) return mixLeg(G, l, t);
   const g = GAITS[G.kind], Tc = G.Tc, pr = l[0], du = G.duty[pr], swing = (1 - du) * Tc, half = du * Tc / 2;
   let W = 0, landed = -Infinity, next = Infinity;              // where the paw is planted (distance along the floor); when it landed / lifts next
   for (let k = 0; ; k++){
@@ -3600,6 +3759,7 @@ function gaitLeg(G, l, t){
 // while no paw touches the floor the whole cat flies: up fast from the push-off (like a throw), slowing at
 // the top, then down softly so the paws touch down gently. Height comes from the flight time.
 function gaitLift(G, t){
+  if (G.mix) return mixLift(G, t);
   if (!G.flights || !G.flights.length) return 0;
   const g = GAITS[G.kind], c = t / G.Tc, sp = G.V ? baseSpeed(G, t) / G.V : 0;
   let h = 0;
@@ -3627,6 +3787,9 @@ function runStretch(G, c){
    the speed. Each sits on an event of the stride itself, so it stays on that event at any run speed. Setting off,
    Landing and Stopping come in once each: while the cat speeds up, as its front paws land for the last time (slowing
    down), and as its body comes to a stop and its paws take their last steps. */
+// how much of the stride's key moments the run shows: a light run (the running photos, reference/walk-run) keeps its back and head
+// nearly level, so the moments' rearing and diving come in at under half
+const RUN_LIGHT = 0.45;
 const RUN_KEYS = [['runLand', 'Front paws land'], ['runGather', 'Back paws land'], ['runPush', 'Push off'], ['runFly', 'In the air']];
 const RUN_ENDS = [['runStart', 'Setting off'], ['runLanding', 'Landing'], ['runStop', 'Stopping']];
 // when in the stride each one is (0 = the near front paw lands … 1)
@@ -3648,15 +3811,20 @@ function runEnds(G, t){
   const rise = (a, b) => ss((t - a) / (b - a)), fall = (a, b) => 1 - ss((t - a) / (b - a));
   return [t < h ? rise(0, h) : fall(h, G.Ta), t < L ? rise(L - G.Tc / 2, L) : fall(L, G.stop), t < G.stop ? rise(L, G.stop) : fall(G.stop, G.T)];
 }
+// walking into the run and out of it: Setting off while it speeds up into the run, Landing as it slows out of it, Stopping as it stops
+function mixEnds(G, t, X){
+  const q = mixTween(X.m), [, , t3, , , t6] = G.marks, ss = v => { v = clamp(v, 0, 1); return v * v * v * (v * (6 * v - 15) + 10); };
+  return [t < t3 ? q * RUN_LIGHT : 0, t >= t3 ? q * RUN_LIGHT : 0, (t < G.stop ? ss((t - t6) / (G.stop - t6)) : 1 - ss((t - G.stop) / Math.max(G.T - G.stop, 0.01))) * RUN_LIGHT];
+}
 // the key moments' changes at time t of the trip, added to p's shape. Smooth through every stride moment: each one's
 // slope points from the moment before it to the moment after
 function runKeys(p, G, t){
-  if (G.kind !== 'run') return;
-  const sp = G.V ? baseSpeed(G, t) / G.V : 0, keys = new Set();
+  if (G.kind !== 'run' && !G.mix) return;
+  const X = G.mix ? mixAt(G, t) : null, sp = X ? X.m : G.V ? baseSpeed(G, t) / G.V : 0, keys = new Set();
   for (const [k] of [...RUN_KEYS, ...RUN_ENDS]) for (const v in S.states[k] || {}) keys.add(v);
   if (!keys.size) return;
-  const [ws, wl, we] = runEnds(G, t), dS = S.states.runStart || {}, dL = S.states.runLanding || {}, dE = S.states.runStop || {};
-  const m = x => ((x % 1) + 1) % 1, at = runKeyPhases(G), c = m(t / G.Tc);
+  const [ws, wl, we] = X ? mixEnds(G, t, X) : runEnds(G, t), dS = S.states.runStart || {}, dL = S.states.runLanding || {}, dE = S.states.runStop || {};
+  const m = x => ((x % 1) + 1) % 1, at = runKeyPhases(X ? G.runRef : G), c = X ? m(X.ph - MIX.off) : m(t / G.Tc);
   const K = RUN_KEYS.map(([k]) => ({ c: at[k], d: S.states[k] || {} })).sort((a, b) => a.c - b.c), n = K.length;
   let i = n - 1; while (i > 0 && K[i].c > c) i--;
   if (K[0].c > c) i = n - 1;
@@ -3666,7 +3834,7 @@ function runKeys(p, G, t){
   const d = {};
   for (const k of keys){
     const v = q => q.d[k] || 0, sA = (v(B) - v(P)) / hA, sB = (v(N) - v(A)) / hB;
-    d[k] = sp * (w0 * v(A) + w1 * h * sA + w2 * v(B) + w3 * h * sB) + ws * (dS[k] || 0) + wl * (dL[k] || 0) + we * (dE[k] || 0);
+    d[k] = RUN_LIGHT * sp * (w0 * v(A) + w1 * h * sA + w2 * v(B) + w3 * h * sB) + ws * (dS[k] || 0) + wl * (dL[k] || 0) + we * (dE[k] || 0);
   }
   p.shape = withDelta(p.shape, d);
 }
@@ -3789,6 +3957,7 @@ function jumpLaunch(s){
 }
 // body motion: [rib dx, dy, rot, pelvis dx, dy, rot] (dy + = lower)
 function gaitBody(p, G, t, noCrouch){
+  if (G.mix) return mixBody(p, G, t, noCrouch);
   const g = GAITS[G.kind], c = t / G.Tc, sp = G.V ? baseSpeed(G, t) / G.V : 0, cyc = a => Math.cos(2 * Math.PI * (c - a));
   // how low the body goes: the design crouch plus what the legs need to reach every paw (worked out once per trip)
   const k = noCrouch ? 0 : 1, cf = (g.crouch * sp + (G.need ? needAt(G.need[0], t) : 0)) * k, cb = (g.crouch * sp + (G.need ? needAt(G.need[1], t) : 0)) * k;
@@ -3799,9 +3968,10 @@ function gaitBody(p, G, t, noCrouch){
     // heights from the reference: chest low and pelvis high at 0.27, the other way round at ~0.77 (a seesaw).
     // Chest–pelvis distance follows the front paws (runStretch): stretched at the top of the leap, gathered
     // as the front paws come down, opening up again once they leave the floor
+    // a light run (the running photos): the back stays nearly level (it tips 1°–12°), so the seesaw is small
     const gt = cyc(0.27) * sp, st = runStretch(G, c) * sp;
-    p.gaitBody = [9.5 * st, cf + 15 * gt, 8 * gt,
-                  -17 * st, cb - 9 * gt, -12 * gt];
+    p.gaitBody = [9.5 * st, cf + 6 * gt, 3 * gt,
+                  -17 * st, cb - 4 * gt, -5 * gt];
   }
 }
 // the whole trip, tried out in advance on the walking/running pose with the current shape: how far chest and
@@ -3812,8 +3982,8 @@ const NEED_HZ = 60;
 function gaitNeed(G){
   const n = Math.ceil(G.T * NEED_HZ) + 2, raw = [new Float64Array(n), new Float64Array(n)];
   for (let i = 0; i < n; i++){
-    const t = i / NEED_HZ, p = structuredClone(POSES[G.kind]);
-    p.shape = POSES[G.kind].shape; p.tail = tailPoints(p.tail);
+    const t = i / NEED_HZ, P0 = POSES[G.mix ? 'walk' : G.kind], p = structuredClone(P0);
+    p.shape = P0.shape; if (G.mix) mixPose(p, G, t); p.tail = tailPoints(p.tail);
     runKeys(p, G, t); gaitBody(p, G, t, true);
     applyShape(p); gaitPaws(p, G, t);
     const r = gaitReach(p); raw[0][i] = r[0]; raw[1][i] = r[1];
@@ -3828,11 +3998,11 @@ function gaitNeed(G){
 // the extra crouch at time t of the trip (smooth)
 function needAt(curve, t){ const x = clamp(t * NEED_HZ, 0, curve.length - 1), i = Math.floor(x), f2 = x - i; return curve[i] * (1 - f2) + curve[Math.min(i + 1, curve.length - 1)] * f2; }
 function gaitPaws(p, G, t){
-  const g = GAITS[G.kind]; p.pawCurl = {}; p.pawAir = {}; p.stepAir = g.peel ? {} : null; p.legStretch = g.stretch;
+  const mm = G.mix ? mixAt(G, t).m : 0, g = G.mix ? mixParams(mm) : GAITS[G.kind]; p.pawCurl = {}; p.pawAir = {}; p.stepAir = g.peel ? {} : null; p.legStretch = g.stretch;
   const sm = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
   for (const l in p.legs){
     // pe: how long the paw rolls over its toes before it lifts (and settles after it lands); L: from there until it is fully up
-    const q = gaitLeg(G, l, t), pw = p.legs[l][2], Sw = (1 - G.duty[l[0]]) * G.Tc, pe = (g.peel && g.peel[l[0]]) || 0, L = pe + 0.25 * Sw;
+    const q = gaitLeg(G, l, t), pw = p.legs[l][2], Sw = q.sw ?? (1 - G.duty[l[0]]) * G.Tc, pe = (g.peel && g.peel[l[0]]) || 0, L = pe + 0.25 * Sw;
     p.legs[l][2] = [pw[0] + q.x, pw[1] + q.y];
     if (q.s >= 0){
       const ca = g.curlAt[l[0]], cs = q.s < ca ? q.s / ca * 0.5 : 0.5 + (q.s - ca) / (1 - ca) * 0.5;
@@ -3840,7 +4010,7 @@ function gaitPaws(p, G, t){
       p.pawAir[l] = sm((pe + q.s * Sw) / L) * sm((pe + (1 - q.s) * Sw) / L);      // off the floor while it steps (no dragging)
     } else if (pe) p.pawAir[l] = Math.max(sm((pe - q.toLift) / L), sm((pe - q.sinceLand) / L));   // one smooth curve across lift-off / touchdown
     if (pe && p.pawAir[l]) p.stepAir[l] = p.pawAir[l];
-    if (G.kind === 'walk') (p.walkUp = p.walkUp || {})[l] = p.pawAir[l] || 0;
+    if (G.kind === 'walk' || G.mix && mm < 0.5) (p.walkUp = p.walkUp || {})[l] = p.pawAir[l] || 0;
   }
 }
 // how far chest and pelvis must come down so that every leg reaches its paw (legs never stretch).
@@ -4244,9 +4414,9 @@ function startIdle(dur){
   planT = 0; markActive(null);
 }
 function pickNext(){
-  const pool = [['stretch','useStretch'],['watch','useWatch'],['groom','useGroom'],['nap','useNap'],['jump','useJump'],['walk','useWalk'],['run','useRun'],['face','useFace'],['spine','useSpine']]
+  const pool = [['stretch','useStretch'],['watch','useWatch'],['groom','useGroom'],['nap','useNap'],['jump','useJump'],['walk','useWalk'],['run','useRun'],['walkrun','useRun'],['face','useFace'],['spine','useSpine']]
     .filter(([,k]) => S[k]).map(([m]) => m)
-    .filter(m => !['walk', 'run'].includes(m) || xRange()[1] - xRange()[0] > 0.1);   // a cat as wide as the screen stays put
+    .filter(m => !['walk', 'run', 'walkrun'].includes(m) || xRange()[1] - xRange()[0] > 0.1);   // a cat as wide as the screen stays put
   if (!pool.length) return null;
   const fresh = pool.length > 1 ? pool.filter(m => m !== lastMove) : pool;
   return fresh[Math.floor(Math.random() * fresh.length)];
@@ -8556,6 +8726,7 @@ function shapeStep(lived, step, T){
   trPush(lived, step, T); rollRump(lived, step, T);
   if (step && step.gait){
     const G = step.gait, gt = clamp(T - step.start, 0, step.dur);
+    if (G.mix) mixPose(lived, G, gt);
     runKeys(lived, G, gt); gaitBody(lived, G, gt);
     const again = structuredClone(lived);
     let shaped = applyShape(lived); gaitPaws(shaped, G, gt);
