@@ -1,6 +1,6 @@
 // Pose check: every position as drawn, against the rules the code sets (see CLAUDE.md, "Limits on every pose"):
 //   - a leg no longer than standing's + LEG_GIVE (front: shoulder → elbow → wrist, back: hip → knee → hock → ball)
-//   - the tail standing's length, give or take TAIL_GIVE
+//   - the tail the set length (TAIL_BASE × Tail length), give or take TAIL_GIVE
 //   - nothing below the floor (FLOOR_Y)
 //   - a front elbow open no more than ELBOW_MAX
 //   - no value that is not a number
@@ -50,14 +50,15 @@ const STRICT = process.argv.includes('--strict');
       const tail = p.tail.reduce((t, q, i) => i ? t + d(q, p.tail[i - 1]) : 0, 0);
       return { legs, elbow, nan, low, tail, view: p.fx.view || 0 };
     }); };
-  const K = await pg.evaluate(() => ({ LEG_GIVE, TAIL_GIVE, FLOOR_Y, ELBOW_MAX }));
+  const K = await pg.evaluate(() => ({ LEG_GIVE, TAIL_GIVE, FLOOR_Y, ELBOW_MAX, TAIL_L: typeof TAIL_BASE !== 'undefined' ? TAIL_BASE * tailK() : 0 }));
   const ref = await shot('stand'), bad = [...setup], rows = [], warns = [];
   for (const k of names){
     if (only.length ? !only.includes(k) : BASES.has(k)) continue;
     const r = await shot(k), out = [], warn = [];
     if (r.nan) out.push('a value not a number');
     for (const l in r.legs) if (!STRETCHY.has(k) && r.legs[l] > ref.legs[l] * (1 + K.LEG_GIVE) + 1) warn.push(`${l} leg ${r.legs[l].toFixed(0)} (stand ${ref.legs[l].toFixed(0)}, +${((r.legs[l] / ref.legs[l] - 1) * 100).toFixed(0)}%)`);
-    if (r.view < 0.5 && ref.tail > 1 && Math.abs(r.tail / ref.tail - 1) > K.TAIL_GIVE + 0.01) warn.push(`tail ${r.tail.toFixed(0)} (stand ${ref.tail.toFixed(0)})`);
+    // (against the one length every tail is held to, TAIL_BASE × Tail length: standing's own tail is only one of them, 2026-12-23)
+    if (r.view < 0.5 && K.TAIL_L > 1 && Math.abs(r.tail / K.TAIL_L - 1) > K.TAIL_GIVE + 0.01) warn.push(`tail ${r.tail.toFixed(0)} (set ${K.TAIL_L.toFixed(0)})`);
     if (r.low > K.FLOOR_Y + 0.5) out.push(`below the floor by ${(r.low - K.FLOOR_Y).toFixed(1)}`);
     for (const l in r.elbow) if (r.elbow[l] > K.ELBOW_MAX + 0.5) warn.push(`${l} elbow ${r.elbow[l].toFixed(0)}°`);
     if (STRICT) out.push(...warn.splice(0));
