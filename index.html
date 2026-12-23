@@ -8395,12 +8395,12 @@ addEventListener('pointerdown', e => {
    upright by the last rise units above the floor) and lands on his feet, crouching into it (land). Lowered onto the floor, he is set down there.
    Not while a position is edited, the skeleton is shown, or he is in the air. Always on, like the other cursor games. reach: how near the
    withers the press must be (units). upright: how he hangs, his back turned this far from level (− : the behind down; after a kitten carried by
-   its mother, reference picture of 2026-12-23: hanging straight down, the head bowed as the neck is held (tuck: degrees, nose down; headAt: moved, in his own frame, back and toward the belly: over the chest, the neck shorter), the front legs bent at the elbow, the
+   its mother, reference picture of 2026-12-23: hanging straight down, the head bowed as the neck is held (tuck: degrees, nose down; headAt: moved, in his own frame, back and toward the belly: away from the hand, lower, over the chest; neck: how much more the neck's back bows out, see neckMid), the front legs bent at the elbow, the
    hind legs drawn up toward the belly, the tail curled up between them, the eyes looking down). leg, tail: each piece's turn from straight down
    (− : toward the belly). gyr: how far
    his weight spreads round its middle (units, the swing's length: (gyr² + L²) / L). swing: the most he swings either way (radians). */
-const SCRUFF = { reach:42, hang:0.3, upright:-78, gyr:50, swing:0.6, g:2600, damp:3.2, gFall:4200, right:0.22, rise:90, head:0.85, tuck:28, headAt:[-26, 40], maxV:2400,
-  leg:{ fn:[-8, -80, -15], ff:[2, -70, -5], bn:[-95, 35, -45, -70], bf:[-80, 45, -35, -60] }, tail:[0, -25, -55, -85, -110, -130], land:[0.12, 0.4] };
+const SCRUFF = { reach:42, hang:0.3, upright:-78, gyr:50, swing:0.6, g:2600, damp:3.2, gFall:4200, right:0.22, rise:90, head:0.85, tuck:34, headAt:[-54, 92], neck:10, maxV:2400,
+  leg:{ fn:[6, -48, -10], ff:[14, -38, 0], bn:[-95, 35, -45, -70], bf:[-80, 45, -35, -60] }, tail:[0, -25, -55, -85, -110, -130], land:[0.12, 0.4] };
 // where his weight is: the chest and the hips most, the head, the legs and the tail less
 const weightAt = p => { let x = 0, y = 0, w = 0; const add = (q, k) => { if (q){ x += q[0] * k; y += q[1] * k; w += k; } };
   add(p.rib, 3); add(p.pel, 3); add([p.head.x, p.head.y], 1.5); for (const l in p.legs) p.legs[l].forEach(q => add(q, 0.5 / p.legs[l].length)); p.tail.forEach(q => add(q, 0.3 / p.tail.length));
@@ -8457,7 +8457,7 @@ function scruffStep(p, dt){
     return out; };
   for (const l in p.legs) p.legs[l] = hang(p.legs[l], SCRUFF.leg[l] || [], 0);
   p.tail = hang(p.tail, SCRUFF.tail, s.w * 0.05 * f);
-  if (p.head){ p.head.rot = (p.head.rot || 0) + (SCRUFF.tuck * k - rd) * SCRUFF.head; p.head.x += SCRUFF.headAt[0] * k; p.head.y += SCRUFF.headAt[1] * k; }   // (its turn on the screen: tuck)
+  if (p.head){ p.head.rot = (p.head.rot || 0) + (SCRUFF.tuck * k - rd) * SCRUFF.head; p.head.x += SCRUFF.headAt[0] * k; p.head.y += SCRUFF.headAt[1] * k; p.neckBow = (p.neckBow || 0) + SCRUFF.neck * k; }   // (its turn on the screen: tuck)
   if (p.eye) p.eye.ly = (p.eye.ly || 0) + (1 - (p.eye.ly || 0)) * k;   // (looking down)
   if (p.pawTurn) for (const l in p.pawTurn) p.pawTurn[l] *= 1 - k;
   // placed: the withers under the hand, and never below the floor (the lowest point turned round them stays on it)
