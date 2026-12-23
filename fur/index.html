@@ -112,6 +112,8 @@ const valuesOf = part => ({ ...(part === 'rim' ? RIM_DEFAULTS : {}), ...(all[par
 
 /* ---------- a value changed: on every open cat page at once (the one here too), into fur/settings.json (the edit server) a moment after ---------- */
 const chan = new BroadcastChannel('gav-fur');
+// (and what the cat page sets of these, its panel's Inner ear colours: here too, so a change made here next doesn't put the old ones back)
+chan.onmessage = e => { const k = e.data && e.data.part; if (/^(rim|legs|innerEars)(Siamese|Black)$/.test(k || '')) { all[k] = e.data.settings; try { syncControls(); } catch (err) {} } };
 // how the saving goes, in the corner's note on the cat page this is in (Saving… from the first change until it is written)
 let saving = 0, failed = false, waitT = null; const waiting = new Set();
 const note = () => { try { if (parent !== window) parent.savedNote('fur', failed ? 'err' : waiting.size || saving ? 'busy' : '', failed ? 'Could not write fur/settings.json. Is tools/edit_server.py still running?' : 'The fur is in fur/settings.json, and on the cat'); } catch (e) {} };

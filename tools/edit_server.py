@@ -26,6 +26,8 @@ class Handler(SimpleHTTPRequestHandler):
         if self.headers.get('Content-Type', '').split(';')[0] != 'application/json' or (origin and urlparse(origin).hostname not in ('127.0.0.1', 'localhost')):
             return self.reply(403, {'error': 'only the page served here can save'})
         if path == '/fur/__save': return self.save_fur()
+        if path == '/reference/walk-run/__save': return self.save_walkrun()
+        if path == '/reference/jump/__save': return self.save_jump()
         try:
             J = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
             assert isinstance(J, dict), 'settings must be an object'
@@ -52,6 +54,34 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             print('fur save failed:', e); return self.reply(400, {'error': str(e)})
         self.reply(200, {'ok': True})
+    # the photos' mapping page (reference/mapper.html): a whole map into reference/walk-run/map.json or reference/jump/map-gav.json
+    def save_map(self, out, parts):
+        try:
+            J = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
+            assert isinstance(J, dict), 'the map must be an object'
+            # a part the page sent without (a tab opened before it was added) is kept as the file has it
+            try:
+                with open(out) as f: old = json.load(f)
+            except FileNotFoundError: old = {}
+            for name, _ in parts:
+                if name and name not in J and name in old: J[name] = old[name]
+            for name, keys in parts:
+                frames = J.get(name) if name else J
+                assert isinstance(frames, dict), f'{name} is missing'
+                for k in keys:
+                    m = frames.get(k); assert isinstance(m, dict), f'photo {k} is missing'
+                    for l in ('fn', 'ff', 'bn', 'bf'):
+                        P = m.get(l); assert isinstance(P, list) and len(P) == 5 and all(isinstance(q, list) and len(q) == 2 and all(isinstance(v, (int, float)) for v in q) for q in P), f'photo {k}: {l} needs 5 points'
+            with LOCK:
+                with open(out + '.tmp', 'w') as f: json.dump(J, f, indent=1)
+                os.replace(out + '.tmp', out)
+        except Exception as e:
+            print('map save failed:', e); return self.reply(400, {'error': str(e)})
+        self.reply(200, {'ok': True})
+    def save_walkrun(self):
+        return self.save_map(os.path.join(ROOT, 'reference', 'walk-run', 'map.json'), [(None, [str(k) for k in range(1, 25)])])
+    def save_jump(self):
+        return self.save_map(os.path.join(ROOT, 'reference', 'jump', 'map-gav.json'), [('close', [f'{k:02d}' for k in range(2, 17)]), ('far', [str(k) for k in range(1, 8)]), ('scare', [str(k) for k in range(1, 8)])])
 
 print(f'Edit mode: open http://127.0.0.1:{PORT}/  (changes are written into cat-stretch.html; Ctrl+C to stop)')
 ThreadingHTTPServer(('127.0.0.1', PORT), partial(Handler, directory=ROOT)).serve_forever()

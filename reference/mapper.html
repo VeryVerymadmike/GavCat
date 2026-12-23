@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mapping the photos</title>
+<!-- The photos' skeletons, set by hand: the walk to run (walk-run/map.json), the close and the far jump (jump/map-gav.json).
+     Drag any point, click a leg to say whether it is the near or the far one. Open it from the edit server
+     (python3 tools/edit_server.py → http://127.0.0.1:8766/reference/mapper.html): every change is saved there. Gav's moves are then
+     fitted to it (tools/jumpmap/README.md). -->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; font: 14px/1.4 system-ui, sans-serif; background: #1b1d22; color: #e6e6e6; }
+  #side { width: 300px; flex: none; padding: 14px; overflow: auto; border-right: 1px solid #33363d; display: flex; flex-direction: column; gap: 14px; }
+  #main { flex: 1; overflow: auto; position: relative; }
+  h1 { font-size: 16px; margin: 0; }
+  h2 { font-size: 12px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .06em; color: #9aa0aa; font-weight: 600; }
+  #frames { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  #frames button { position: relative; padding: 6px 0; border: 1px solid #3a3e46; border-radius: 6px; background: #262930; color: inherit; font: inherit; cursor: pointer; }
+  #frames button.on { border-color: #e6e6e6; background: #3a3e46; }
+  #frames button.done::after { content: '✓'; position: absolute; top: -4px; right: 1px; font-size: 11px; color: #5fd38a; }
+  #frames button.key { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .btn { padding: 5px 10px; border: 1px solid #4a4f59; border-radius: 6px; background: #2c3038; color: inherit; font: inherit; cursor: pointer; }
+  .btn:hover { background: #363a44; }
+  .btn.on { background: #e6e6e6; color: #1b1d22; border-color: #e6e6e6; }
+  .legend div { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .sw { width: 22px; height: 4px; border-radius: 2px; flex: none; }
+  .muted { color: #9aa0aa; font-size: 12.5px; }
+  label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  #status { font-size: 12.5px; }
+  #status.bad { color: #ff8a7a; }
+  #status.ok { color: #5fd38a; }
+  /* one line, always the same height: a warning coming or going never moves the photo */
+  #head { position: sticky; top: 0; left: 0; height: 42px; padding: 0 14px; background: #1b1d22ee; border-bottom: 1px solid #33363d; z-index: 2;
+    display: flex; gap: 16px; align-items: center; white-space: nowrap; overflow: hidden; }
+  #sub { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #head b { font-size: 15px; }
+  #stage { padding: 14px; }
+  svg { display: block; user-select: none; touch-action: none; background: #000; }
+  svg .hit { stroke: transparent; fill: none; cursor: move; pointer-events: stroke; }
+  svg .pt { cursor: grab; }
+  svg text { pointer-events: none; font-weight: 700; paint-order: stroke; stroke: #000; }
+  #pop { position: absolute; display: none; z-index: 5; padding: 8px; border-radius: 8px; background: #2c3038; border: 1px solid #4a4f59; box-shadow: 0 6px 20px #0008; }
+  #pop .t { font-size: 12.5px; margin-bottom: 6px; }
+  kbd { font: 11.5px ui-monospace, monospace; padding: 1px 4px; border: 1px solid #4a4f59; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="side">
+  <h1>Mapping the photos</h1>
+  <div class="row" id="sets"></div>
+  <div>
+    <h2>Photo</h2>
+    <div id="frames"></div>
+    <div class="muted" style="margin-top:6px" id="note"></div>
+  </div>
+  <div>
+    <label><input type="checkbox" id="done"> This photo's mapping is right</label>
+  </div>
+  <div class="legend">
+    <h2>Colours</h2>
+    <div><span class="sw" style="background:#ff3c3c"></span>Front leg, near (to the camera)</div>
+    <div><span class="sw" style="background:#dd5e5e"></span>Front leg, far</div>
+    <div><span class="sw" style="background:#3a7dff"></span>Back leg, near</div>
+    <div><span class="sw" style="background:#5c88dd"></span>Back leg, far</div>
+    <div><span class="sw" style="background:#18c418"></span>Spine: 1 head (the middle of the skull: the dashed yellow outline is Gav's head there, as big to the set's photo cat as his to him, H to hide it) · 2 withers · 3 middle · 4 tail root. ◆ handles bend it, as on Gav's skeleton: between 1 and 2 the neck</div>
+    <div><span class="sw" style="background:#c85aff"></span>Tail: root · middle · tip</div>
+    <div><span class="sw" style="background:#fff;height:2px"></span>Floor</div>
+  </div>
+  <div>
+    <h2>Points</h2>
+    <div class="muted">Front legs: 1 top of the shoulder blade · 2 shoulder · 3 elbow · 4 wrist · 5 paw tip.<br>
+      Back legs: 1 hip · 2 knee · 3 hock (heel) · 4 ball of the foot · 5 toe tip.</div>
+  </div>
+  <div>
+    <h2>How</h2>
+    <div class="muted">Drag a point to move it. Drag a leg's line to move the whole leg. Click a leg to say whether it is
+      the near or the far one: the two legs of the pair swap if you change it. Drag the floor line by its handle on the right. The band round points 4 and 5 is the paw's size: a paw standing on
+      the floor touches the line with its lower edge (a white rim round it when it goes under; click the leg and "Paw on the floor" sets it down). Its length is Gav's paw's: point 5 turns round 4, it doesn't stretch.<br>
+      <kbd>←</kbd> <kbd>→</kbd> photo · <kbd>⌘Z</kbd> undo · <kbd>G</kbd> grid · <kbd>+</kbd> <kbd>−</kbd> zoom</div>
+  </div>
+  <div class="row">
+    <button class="btn" id="swapF" type="button">Swap front legs</button>
+    <button class="btn" id="swapB" type="button">Swap back legs</button>
+    <button class="btn" id="floorUp" type="button" title="The floor to the lower edge of the lowest paw">Floor under the paws</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="undo" type="button">Undo</button>
+    <button class="btn" id="grid" type="button">Grid</button>
+    <button class="btn" id="headBtn" type="button" title="Gav's head where it will be: his head as he stands, round the head point, as big as his head is to his back, the set's (H)">Gav's head</button>
+    <button class="btn" id="zout" type="button">−</button>
+    <button class="btn" id="zfit" type="button">Fit</button>
+    <button class="btn" id="zin" type="button">+</button>
+  </div>
+  <div class="row" title="Gav's head size: the same on every photo of every set, and Gav's own (live: an open cat page takes it at once and saves it, else the next one opened)">
+    <label for="headSize">Head size</label><input type="range" id="headSize" min="0.6" max="1.5" step="0.01" style="flex:1"><output id="headSizeOut" style="width:3em;text-align:right"></output>
+  </div>
+  <div id="status" class="muted">Loading…</div>
+</div>
+<div id="main">
+  <div id="head"><b id="title"></b><span id="sub" class="muted"></span></div>
+  <div id="stage"><svg id="svg"></svg></div>
+  <div id="pop"><div class="t" id="popT"></div><div class="row"><button class="btn" id="popN" type="button">Near</button><button class="btn" id="popF" type="button">Far</button><button class="btn" id="popFloor" type="button">Paw on the floor</button></div></div>
+</div>
+<script>
+// where each photo is in photos.jpg (as tools/jumpmap/view-walkrun.js has it)
+const ROWS = [108, 353, 594, 850], RH = [219, 215, 224, 213], X0 = 303, CW = 324.7;
+const wrBox = n => { const i = n - 1, c = i % 6, r = Math.floor(i / 6); return { href: 'walk-run/photos.jpg', x: X0 + c * CW, y: ROWS[r], w: CW, h: RH[r], iw: 2532, ih: 1170 }; };
+// the jumps: a picture a frame (its size read as it loads)
+const SIZE = {};
+const jumpBox = href => ({ href, x: 0, y: 0, w: SIZE[href][0], h: SIZE[href][1], iw: SIZE[href][0], ih: SIZE[href][1] });
+const WR_KEY = { 1: 'Walk: a back paw lands', 4: 'Walk: a front paw lands', 9: 'Run: Setting off', 24: 'Run: Front paws land', 18: 'Run: Back paws land',
+  21: 'Run: Push off', 22: 'Run: In the air', 15: 'Run: Landing', 2: 'Run: Stopping' };
+const SETS = {
+  'walk-run': { name: 'Walk, run', map: 'walk-run/map.json', save: 'walk-run/__save', part: D => D, frames: Array.from({ length: 24 }, (_, i) => String(i + 1)),
+    img: n => wrBox(+n), key: WR_KEY, what: n => (+n <= 6 ? 'walking' : +n <= 12 ? 'speeding up' : 'running'),
+    note: '1–6 walking · 7–12 speeding up · 13–24 running. <u><b>Underlined</b></u>: Gav has a key frame made from it. ✓: you marked it right.' },
+  'jump-close': { name: 'Close jump', map: 'jump/map-gav.json', save: 'jump/__save', part: D => D.close, frames: Array.from({ length: 15 }, (_, i) => String(i + 2).padStart(2, '0')),
+    img: n => jumpBox(`jump/close-${n}.png`), key: {}, what: () => 'close jump: a cat leaping a wall',
+    note: 'A cat leaping a wall, frames 02–16. Each is a position of Gav’s close jump. ✓: you marked it right.' },
+  'jump-far': { name: 'Far jump', map: 'jump/map-gav.json', save: 'jump/__save', part: D => D.far, frames: Array.from({ length: 7 }, (_, i) => String(i + 1)),
+    img: n => jumpBox(`jump/far-${n}.png`), key: {}, what: () => 'far jump: a cat’s long leap',
+    note: 'A cat’s long leap, frames 1–7. Each is a position of Gav’s far jump. In 2–5 the cat is in the air: no floor there, the jump’s arc sets its height (“Floor under the paws” puts one back). ✓: you marked it right.' },
+  'jump-scare': { name: 'Scared jump', map: 'jump/map-gav.json', save: 'jump/__save', part: D => D.scare, frames: Array.from({ length: 7 }, (_, i) => String(i + 1)),
+    img: n => jumpBox(`jump/scare-${n}.png`), key: {}, flip: ['1', '2'], what: n => 'scared jump: ' + ['on its back, the top', 'on its back, turning', 'on its back, head round', 'turning over', 'head and front paws down', 'dropping, legs down', 'landed, arched'][n - 1],
+    note: 'A cat turning over in the air, frames 1–7 (the top of the picture first). The jump goes up through them from 7 to 1 and comes down from 1 to 7. My first guess on each: put the points right. In 1–6 the cat is in the air: no floor there. ✓: you marked it right.' },
+};
+const q0 = new URLSearchParams(location.search), SETK = SETS[q0.get('set')] ? q0.get('set') : localStorage.getItem('mapper-set') || 'walk-run', SET = SETS[SETK];
+const KEY = SET.key, FR = SET.frames, box = n => { const b = SET.img(n); return [b.x, b.y, b.w, b.h]; };
+const LEGS = {
+  fn: { name: 'Front leg', col: '#ff3c3c', pair: 'ff', near: true },
+  ff: { name: 'Front leg', col: '#dd5e5e', pair: 'fn', near: false },
+  bn: { name: 'Back leg', col: '#3a7dff', pair: 'bf', near: true },
+  bf: { name: 'Back leg', col: '#5c88dd', pair: 'bn', near: false },
+};
+const $ = id => document.getElementById(id), svg = $('svg');
+let D = null, M = null, n = q0.get('photo') || localStorage.getItem('mapper-photo-' + SETK) || (SETK === 'walk-run' && localStorage.getItem('walkrun-mapper-photo')) || FR[0];
+if (!FR.includes(n)) n = FR.find(k => +k === +n) || FR[0];
+let GAV_HEAD = null, headOn = localStorage.getItem('mapper-head') !== '0';
+// Gav's head size (his Head size, standing's): read from the cat's own saved settings; set here, it goes to the cat (see setHeadSize)
+// (the one set last: one set here that no cat page has taken yet, it was closed or not reloaded since, is newer than the cat's own)
+const headSizeNow = () => { let cat = null, mine = null; try { cat = JSON.parse(localStorage.getItem('cat-stretch-v2')); } catch (e) {} try { mine = JSON.parse(localStorage.getItem('gav-head-size')); } catch (e) {}
+  const c = cat && cat.shapes && cat.shapes.stand && cat.shapes.stand.headSize;
+  if (mine && mine.v > 0 && (!(c > 0) || mine.at > (cat.headSizeAt || 0))) return mine.v;
+  return c > 0 ? c : 1.24; };
+let headSize = headSizeNow(), headChan = 'BroadcastChannel' in window ? new BroadcastChannel('gav-head') : null, headT = 0;
+// to the cat: an open cat page takes it now (and saves it as a change of its own); one opened later takes it then (gav-head-size, with when)
+function setHeadSize(v){
+  headSize = v; $('headSizeOut').textContent = v.toFixed(2); render();
+  clearTimeout(headT); headT = setTimeout(() => { const m = { v, at: Date.now() }; localStorage.setItem('gav-head-size', JSON.stringify(m)); if (headChan) headChan.postMessage(m); }, 150);
+}   // Gav's head outline (gav-head.json), shown round the head point
+let zoom = 0, grid = true, sel = null, drag = null, hist = [], saveT = 0;
+
+// a chain's points: get / set. The spine is Gav's: 1 head, 2 withers, 3 middle, 4 tail root (m.head, m.spine), a curve between each
+// two bent by their handles (m.h, as on Gav's skeleton: Hn the head's and Wn the withers' bend the neck, Wb / Mw the back, Mt / Tb
+// the loin). The tail's root is the spine's last point
+const chainPts = (m, k) => k === 'spine' ? [m.head, ...m.spine] : m[k];
+const HANDLES = [['Hn', 0, 1], ['Wn', 1, 0], ['Wb', 1, 2], ['Mw', 2, 1], ['Mt', 2, 3], ['Tb', 3, 2]];   // handle, its point, toward which
+const r1 = q => q.map(v => Math.round(v * 10) / 10);
+function setPt(m, k, i, q){
+  q = r1(q);
+  if (k === 'spine'){ if (i === 0) m.head = q; else m.spine[i - 1] = q; if (i === 3) m.tail[0] = q.slice(); }
+  else { m[k][i] = q; if (k === 'tail' && i === 0) m.spine[2] = q.slice(); }
+}
+// handles a third of the way to the next point (a straight spine); where an earlier version of this page had a point on the curve
+// (m.neck, m.curve: the neck, the back, the loin), the two handles of that stretch bend it through that point
+function addHandles(m){
+  if (m.h) return;
+  const P = chainPts(m, 'spine'), thru = [m.neck, m.curve && m.curve[0], m.curve && m.curve[1]];
+  m.h = {};
+  for (let j = 0; j < 3; j++){
+    const a = P[j], b = P[j + 1], c = thru[j], d = c ? [(c[0] - (a[0] + b[0]) / 2) * 4 / 3, (c[1] - (a[1] + b[1]) / 2) * 4 / 3] : [0, 0];
+    const [k1, k2] = [['Hn', 'Wn'], ['Wb', 'Mw'], ['Mt', 'Tb']][j];
+    m.h[k1] = r1([a[0] + (b[0] - a[0]) / 3 + d[0], a[1] + (b[1] - a[1]) / 3 + d[1]]);
+    m.h[k2] = r1([b[0] + (a[0] - b[0]) / 3 + d[0], b[1] + (a[1] - b[1]) / 3 + d[1]]);
+  }
+  delete m.neck; delete m.curve;
+}
+// a paw as thick as the photo cat's (about 8% of its back, withers to tail root): round round points 4 and 5. Its lowest edge
+// should touch the floor when it stands, never go under it (a white rim then: red is the far front leg's colour)
+// the photo cat's size: one for the whole set, the middle of its photos' backs (withers to tail point), for the photos are one cat at one
+// distance and the back stretches and bends as it moves (each photo's own made the head and the paws up to a fifth too small or big)
+const backOf = m => Math.hypot(m.spine[0][0] - m.spine[2][0], m.spine[0][1] - m.spine[2][1]);
+const setBack = () => { const v = FR.map(k => M[k] && M[k].spine ? backOf(M[k]) : 0).filter(x => x > 0).sort((a, b) => a - b), h = v.length >> 1; return v.length ? (v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2) : 100; };
+const pawR = m => 0.04 * setBack();
+const pawLow = (m, k) => Math.max(m[k][3][1], m[k][4][1]) + pawR(m);
+// a paw's length (point 4 to 5) is Gav's: 10.92 of his 95.53 from withers to tail root, on every leg (2026-12-23), so on a photo
+// that share of its own withers to tail root. Points 4 and 5 turn round each other but never stretch
+const PAW_LEN = 10.92 / 95.53;
+const pawLen = m => PAW_LEN * setBack();
+function fixPaws(m){
+  for (const k in LEGS){
+    const a = m[k][3], b = m[k][4], d = Math.hypot(b[0] - a[0], b[1] - a[1]), L = pawLen(m), u = d > 1e-6 ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : [1, 0];
+    m[k][4] = r1([a[0] + u[0] * L, a[1] + u[1] * L]);
+  }
+}
+function pawOnFloor(m, k){ const dy = m.floor - pawLow(m, k); for (const i of [3, 4]) m[k][i] = r1([m[k][i][0], m[k][i][1] + dy]); }
+const spinePath = m => { const P = chainPts(m, 'spine'), H = m.h, f = q => q.join(',');
+  return `M${f(P[0])} C${f(H.Hn)} ${f(H.Wn)} ${f(P[1])} C${f(H.Wb)} ${f(H.Mw)} ${f(P[2])} C${f(H.Mt)} ${f(H.Tb)} ${f(P[3])}`; };
+// a smooth line through points (Catmull-Rom as Béziers): the tail
+function smooth(P){
+  let d = `M${P[0][0]},${P[0][1]}`;
+  for (let i = 0; i < P.length - 1; i++){
+    const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], e = P[Math.min(P.length - 1, i + 2)];
+    d += ` C${b[0] + (c[0] - a[0]) / 6},${b[1] + (c[1] - a[1]) / 6} ${c[0] - (e[0] - b[0]) / 6},${c[1] - (e[1] - b[1]) / 6} ${c[0]},${c[1]}`;
+  }
+  return d;
+}
+
+function frameButtons(){
+  $('frames').innerHTML = FR.map(k =>
+    `<button type="button" data-n="${k}" class="${k === n ? 'on' : ''} ${M[k] && M[k].checked ? 'done' : ''} ${KEY[k] ? 'key' : ''}"
+      title="${KEY[k] ? 'Gav’s key frame: ' + KEY[k] : 'Photo ' + k}">${k}</button>`).join('');
+}
+$('frames').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.n); };
+$('sets').innerHTML = Object.entries(SETS).map(([k, S]) => `<button class="btn ${k === SETK ? 'on' : ''}" type="button" data-set="${k}">${S.name}</button>`).join('');
+$('sets').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.set === SETK) return;
+  if (saveT){ clearTimeout(saveT); await save(); }   // (what is waiting to be saved first)
+  localStorage.setItem('mapper-set', b.dataset.set); location.search = '?set=' + b.dataset.set;
+};
+$('note').innerHTML = SET.note;
+
+function scale(){
+  const [, , w, h] = box(n), main = $('main');
+  const fit = Math.min((main.clientWidth - 28) / w, (main.clientHeight - 80) / h);
+  return Math.max(1, fit * (zoom ? Math.pow(1.25, zoom) : 1));
+}
+
+function render(){
+  const m = M[n], [bx, by, w, h] = box(n), s = scale(), u = 1 / s;   // u: one screen pixel in the photo's pixels
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w * s); svg.setAttribute('height', h * s);
+  const B = SET.img(n);
+  let g = `<image href="${B.href}" x="${-bx}" y="${-by}" width="${B.iw}" height="${B.ih}"/>`;
+  if (grid){
+    for (let v = 10; v < w; v += 10) g += `<line x1="${v}" y1="0" x2="${v}" y2="${h}" stroke="#ff00ff" stroke-opacity="${v % 50 ? 0.12 : 0.3}" stroke-width="${u}"/>`;
+    for (let v = 10; v < h; v += 10) g += `<line x1="0" y1="${v}" x2="${w}" y2="${v}" stroke="#ff00ff" stroke-opacity="${v % 50 ? 0.12 : 0.3}" stroke-width="${u}"/>`;
+  }
+  // Gav's head where the fit puts it: round the head point (the spine's 1, the middle of his skull), as big to the photo cat's back
+  // (withers to tail point) as his is to his, upright as he stands; mirrored top to bottom on a frame fitted upside down (SET.flip)
+  if (headOn && GAV_HEAD && m.head){
+    const L = setBack() * headSize / (GAV_HEAD.headSize || headSize), fy = (SET.flip || []).includes(n) ? -1 : 1;
+    const path = P => 'M' + P.map(q => (m.head[0] + q[0] * L).toFixed(1) + ' ' + (m.head[1] + fy * q[1] * L).toFixed(1)).join('L') + 'Z';
+    g += `<g pointer-events="none" fill="#ffe9a8" fill-opacity="0.22" stroke="#ffd24a" stroke-width="${1.4 * u}" stroke-dasharray="${4 * u} ${3 * u}">` +
+      ['earL', 'earR', 'skull'].map(k => `<path d="${path(GAV_HEAD[k])}"/>`).join('') + '</g>';
+  }
+  // the floor, with its handle on the right
+  if (!m.floorGuess) g += `<line x1="0" y1="${m.floor}" x2="${w}" y2="${m.floor}" stroke="#fff" stroke-width="${1.5 * u}" stroke-dasharray="${6 * u} ${4 * u}"/>
+    <rect class="pt" data-k="floor" x="${w - 14 * u}" y="${m.floor - 5 * u}" width="${12 * u}" height="${10 * u}" rx="${2 * u}" fill="#fff"/>`;
+  const chain = (k, P, col, thick) => {
+    const pts = P.map(q => q.join(',')).join(' '), d = k === 'spine' ? spinePath(m) : k === 'tail' ? smooth(P) : 'M' + pts;
+    let o = `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="${(thick ? 6 : 4) * u}" stroke-linejoin="round"/>
+      <path d="${d}" fill="none" stroke="${col}" stroke-width="${(thick ? 3.5 : 2) * u}" stroke-linejoin="round"/>`;
+    if (LEGS[k]){   // the paw: its size, red round it when it goes under the floor
+      const r = pawR(m), a = P[3], b = P[4], under = !m.floorGuess && pawLow(m, k) > m.floor + 0.5;
+      const seg = (w, c, op) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round" pointer-events="none"/>`;
+      o = (under ? seg(2 * r + 4 * u, '#ffffff', 1) : '') + seg(2 * r, col, 0.4) + o;
+      o += `<polyline class="hit" data-k="${k}" points="${pts}" stroke-width="${12 * u}"/>`;
+    }
+    if (k === 'spine') for (const [h, i] of HANDLES){   // the handles: diamonds on a thin line from their point
+      const q = m.h[h], r = 6 * u;
+      o += `<line x1="${P[i][0]}" y1="${P[i][1]}" x2="${q[0]}" y2="${q[1]}" stroke="${col}" stroke-opacity=".8" stroke-width="${u}" stroke-dasharray="${3 * u} ${2 * u}"/>
+        <path class="pt" data-k="h" data-h="${h}" d="M${q[0]},${q[1] - r} L${q[0] + r},${q[1]} L${q[0]},${q[1] + r} L${q[0] - r},${q[1]}Z" fill="#fff" stroke="${col}" stroke-width="${1.5 * u}"/>`;
+    }
+    P.forEach((q, i) => { o += `<circle class="pt" data-k="${k}" data-i="${i}" cx="${q[0]}" cy="${q[1]}" r="${(thick ? 6 : 5) * u}" fill="${col}" stroke="#000" stroke-width="${1.2 * u}"/>
+      <text x="${q[0] + 7 * u}" y="${q[1] - 6 * u}" font-size="${12 * u}" fill="${col}" stroke-width="${3 * u}">${i + 1}</text>`; });
+    return o;
+  };
+  // far legs behind, then the spine and tail, then the near legs
+  for (const k of ['ff', 'bf']) g += chain(k, m[k], LEGS[k].col, sel === k);
+  g += chain('tail', m.tail, '#c85aff') + chain('spine', chainPts(m, 'spine'), '#18c418');
+  for (const k of ['fn', 'bn']) g += chain(k, m[k], LEGS[k].col, sel === k);
+  svg.innerHTML = g;
+  $('title').textContent = `${SET.name} · photo ${n}`;
+  const under = m.floorGuess ? [] : Object.keys(LEGS).filter(k => pawLow(m, k) > m.floor + 0.5).map(k => `${LEGS[k].name.toLowerCase()}, ${LEGS[k].near ? 'near' : 'far'}`);
+  $('sub').textContent = SET.what(n) + (KEY[n] ? ` · Gav's key frame: ${KEY[n]}` : '') + (m.floorGuess ? ' · in the air: no floor needed (the jump\'s arc sets the height)' : '') +
+    (under.length ? ` · under the floor: ${under.join(', ')}` : '');
+  $('sub').style.color = under.length ? '#ff8a7a' : '';
+  $('done').checked = !!m.checked;
+}
+
+function go(k){
+  n = FR.includes(String(k)) ? String(k) : n; sel = null; hidePop();
+  localStorage.setItem('mapper-photo-' + SETK, n); localStorage.setItem('mapper-set', SETK); history.replaceState(null, '', `?set=${SETK}&photo=${n}`);
+  frameButtons(); render(); $('main').scrollTo(0, 0);
+}
+
+// changes: kept for undo, then saved
+const remember = () => { hist.push({ n, s: JSON.stringify(M[n]) }); if (hist.length > 300) hist.shift(); };
+function changed(){ frameButtons(); render(); clearTimeout(saveT); saveT = setTimeout(save, 500); status('Not saved yet…'); }
+const step = d => go(FR[Math.min(FR.length - 1, Math.max(0, FR.indexOf(n) + d))]);
+function undo(){
+  const h = hist.pop(); if (!h) return;
+  M[h.n] = JSON.parse(h.s); if (h.n !== n){ n = h.n; frameButtons(); }
+  sel = null; hidePop(); changed();
+}
+function status(t, cls){ const e = $('status'); e.textContent = t; e.className = cls || 'muted'; }
+async function save(){
+  saveT = 0; localStorage.setItem('mapper-backup-' + SETK, JSON.stringify(D));
+  try {
+    const r = await fetch(SET.save, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(D) });
+    if (!r.ok) throw new Error(r.status === 404 || r.status === 501 ? 'this server cannot save: open the page from the edit server (port 8766)' : (await r.json()).error || r.status);
+    status('Saved into ' + SET.map, 'ok');
+  } catch (e){ status('Not saved: ' + e.message + ' (kept in this browser)', 'bad'); }
+}
+
+// dragging points, legs and the floor; a click on a leg asks near or far
+const toPhoto = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
+svg.addEventListener('pointerdown', e => {
+  const t = e.target, k = t.dataset && t.dataset.k; if (!k) { sel = null; hidePop(); render(); return; }
+  e.preventDefault(); svg.setPointerCapture(e.pointerId);
+  drag = { k, i: t.dataset.i !== undefined ? +t.dataset.i : null, h: t.dataset.h, at: toPhoto(e), moved: false, x: e.clientX, y: e.clientY,
+    was: JSON.parse(JSON.stringify(M[n])) };
+  hidePop();
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return;
+  if (!drag.moved){ drag.moved = true; remember(); }
+  const q = toPhoto(e), d = [q[0] - drag.at[0], q[1] - drag.at[1]], W = drag.was, m = M[n] = JSON.parse(JSON.stringify(W)), add = p => [p[0] + d[0], p[1] + d[1]];
+  if (drag.k === 'floor'){ m.floor = Math.round((W.floor + d[1]) * 10) / 10; delete m.floorGuess; }
+  else if (drag.k === 'h') m.h[drag.h] = r1(add(W.h[drag.h]));
+  else if (drag.i !== null){
+    setPt(m, drag.k, drag.i, add(chainPts(W, drag.k)[drag.i]));
+    if (LEGS[drag.k] && drag.i === 3) setPt(m, drag.k, 4, add(W[drag.k][4]));   // point 4 takes the paw tip along
+    if (drag.k === 'spine') for (const [h, i] of HANDLES) if (i === drag.i) m.h[h] = r1(add(W.h[h]));   // a spine point takes its handles along
+  } else chainPts(W, drag.k).forEach((p, i) => setPt(m, drag.k, i, add(p)));   // a leg's line: the whole leg
+  fixPaws(m); render(); status('Not saved yet…');
+});
+svg.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.moved){ if (LEGS[d.k]) sel = d.k; changed(); return; }
+  if (LEGS[d.k]){ sel = d.k; render(); showPop(d.k, e); }
+});
+
+function showPop(k, e){
+  const L = LEGS[k], pop = $('pop'), main = $('main').getBoundingClientRect();
+  $('popT').textContent = `${L.name}: is it the near or the far one?`;
+  $('popN').classList.toggle('on', L.near); $('popF').classList.toggle('on', !L.near);
+  pop.style.display = 'block';
+  pop.style.left = (Math.min(e.clientX - main.left + 12, main.width - 340) + $('main').scrollLeft) + 'px';
+  pop.style.top = (e.clientY - main.top + $('main').scrollTop + 12) + 'px';
+}
+function hidePop(){ $('pop').style.display = 'none'; }
+function swap(k){ const m = M[n], p = LEGS[k].pair; remember(); [m[k], m[p]] = [m[p], m[k]]; }
+function setNear(near){
+  if (!sel) return;
+  if (LEGS[sel].near !== near){ swap(sel); sel = LEGS[sel].pair; changed(); } else render();
+  hidePop();
+}
+$('popN').onclick = () => setNear(true);
+$('popFloor').onclick = () => { if (!sel) return; remember(); pawOnFloor(M[n], sel); hidePop(); changed(); };
+$('popF').onclick = () => setNear(false);
+$('swapF').onclick = () => { swap('fn'); sel = null; changed(); };
+$('swapB').onclick = () => { swap('bn'); sel = null; changed(); };
+// the floor where the cat stands: under the lowest paw's lower edge
+$('floorUp').onclick = () => { const m = M[n]; remember(); m.floor = Math.round(Math.max(...Object.keys(LEGS).map(k => pawLow(m, k))) * 10) / 10; delete m.floorGuess; changed(); };
+$('done').onchange = () => { remember(); M[n].checked = $('done').checked || undefined; changed(); };
+$('undo').onclick = undo;
+$('grid').onclick = () => { grid = !grid; $('grid').classList.toggle('on', grid); render(); };
+$('zin').onclick = () => { zoom++; render(); };
+$('zout').onclick = () => { zoom--; render(); };
+$('zfit').onclick = () => { zoom = 0; render(); };
+addEventListener('resize', () => M && render());
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); undo(); }
+  else if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'g' || e.key === 'G') $('grid').click();
+  else if (e.key === 'h' || e.key === 'H') $('headBtn').click();
+  else if (e.key === '+' || e.key === '=') $('zin').click();
+  else if (e.key === '-') $('zout').click();
+  else if (e.key === 'Escape'){ sel = null; hidePop(); render(); }
+});
+
+(async () => {
+  try { D = await (await fetch(SET.map, { cache: 'no-store' })).json(); M = SET.part(D); }
+  catch (e){ status('Could not load ' + SET.map + ': ' + e.message, 'bad'); return; }
+  // the jumps' pictures: their sizes before anything is drawn
+  await Promise.all(FR.map(k => SETK === 'walk-run' ? null : new Promise(ok => { const href = `jump/${SETK.slice(5)}-${k}.png`, im = new Image();
+    im.onload = () => { SIZE[href] = [im.naturalWidth, im.naturalHeight]; ok(); }; im.onerror = () => { SIZE[href] = [300, 220]; ok(); }; im.src = href; })));
+  for (const k of FR){ addHandles(M[k]); fixPaws(M[k]); }
+  $('grid').classList.toggle('on', grid);
+  GAV_HEAD = await fetch('gav-head.json', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+  $('headBtn').classList.toggle('on', headOn);
+  $('headSize').value = headSize; $('headSizeOut').textContent = headSize.toFixed(2); $('headSize').oninput = e => setHeadSize(+e.target.value);
+  window.addEventListener('storage', e => { if (e.key === 'cat-stretch-v2'){ const v = headSizeNow(); if (Math.abs(v - headSize) > 1e-3){ headSize = v; $('headSize').value = v; $('headSizeOut').textContent = v.toFixed(2); render(); } } });   // (changed on the cat's panel)
+  $('headBtn').onclick = () => { headOn = !headOn; localStorage.setItem('mapper-head', headOn ? '1' : '0'); $('headBtn').classList.toggle('on', headOn); render(); };
+  go(n);
+  const r = await fetch('/__edit').catch(() => null);
+  status(r && r.ok ? 'Changes are saved into ' + SET.map + ' as you make them' : 'This server cannot save: open it from the edit server (port 8766)', r && r.ok ? 'ok' : 'bad');
+})();
+</script>
+</body>
+</html>
