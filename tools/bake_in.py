@@ -1,6 +1,6 @@
 # bake settings into cat-stretch.html as built-in defaults
 # from a settings.json (Copy settings): python3 tools/bake_in.py settings.json; tools/edit_server.py calls bake() on every change
-import json, os, re, sys
+import json, os, re, sys, time
 SRC = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cat-stretch.html'))
 OBS = {'browColor','brows','savedAt','shapes','eyeLooks'}
 LEG_KEY = re.compile(r'[fb][nf]([0-46][xy]|4a)|b[nf]5a|(t[1-5]|tail[1-3])[xy]|headRot|cat[XY]|mask[1-8][xyr]|stain\d+[xyrb]|muzzle[XY]|stp\d+[xy]|stp[56]p\d[xyw]|eyeShift')   # dragged points: legs (fn1x … bf4y, back legs' bn5a), tail (t1x … t5y), head tilt, whole cat, face stain dots (and their blend) and nose
@@ -15,6 +15,7 @@ def bake(J, f=SRC):
     """write J into f; returns True when the file changed"""
     old=open(f).read(); s=old
     top={ident(k):v for k,v in J.items() if k not in OBS}
+    top['bakedAt']=J.get('savedAt') or int(time.time()*1000)   # a browser's own values from before this are set aside (see the page's setAside)
     items=[f"{k}:{num(v)}" for k,v in top.items()]; lines=[]; cur='  '
     for it in items:
         if len(cur)+len(it)>112: lines.append(cur.rstrip()); cur='  '

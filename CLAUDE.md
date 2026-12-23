@@ -38,7 +38,7 @@ leave a line here only if every session needs it.
 
 - **cat-stretch.html** is one `<script>`. Its main tables are `POSES` (each pose's body, skeleton
   masses, head, tail and the four legs `bf ff bn fn`), `MOVES`, `LINKS`, `GAITS`,
-  `TRANSITIONS` (the in-between states each move plays through), `DAY` / `ACTS` (the daily
+  `TRANSITIONS` (the in-between states each move plays through), `GROUP_OF` (each pose's shape group: Leap, Scared and Run have their own), `DAY` / `ACTS` (the daily
   routine), and `DEFAULTS` / `SHAPE_PRESET` (the tuned values).
 - **Skeleton:** each leg has points 1–4 (back legs a toe 5). The spine is one Bézier line
   head → withers → middle → tail point → tail tip, and the tail is its last curve. Shoulder
@@ -61,6 +61,7 @@ leave a line here only if every session needs it.
 - **Saving:** the panel POSTs its settings to `edit_server.py`. `bake_in.py` writes them into
   cat-stretch.html and `build.sh` remakes index.html. The fur page POSTs to `/fur/__save`, which
   writes `fur/settings.json`. Its changes reach any open cat page over BroadcastChannel `gav-fur`.
+  `bake_in.py` stamps `DEFAULTS.bakedAt`: a browser's saved settings older than that are set aside (`cat-stretch-v2-old`), so a push shows.
 - **For scripts:** `window.catDebug` (`pose(name)`, `settings`, `shown`, `setDay`, `furMap`,
   …). Settings are kept in localStorage `cat-stretch-v2` and the panel's UI state in
   `cat-stretch-ui`.
@@ -75,6 +76,7 @@ python3 tools/edit_server.py           # edit: open http://127.0.0.1:8766/, pane
 cd tools/furcheck && npm install       # once after a clone (Playwright for the checks)
 python3 -m http.server 8765 --bind 127.0.0.1   # plain server for checks and test scripts
 cd tools/furcheck && node slide.js [name]      # also border.js, pixels.js, perf.js, sheet.js (see common.js)
+cd tools/furcheck && node poses.js             # every pose against the limits below: run before a push
 ```
 
 The furcheck results go to `tools/furcheck/out/`, which git ignores. The transitions they run are
