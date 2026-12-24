@@ -3677,9 +3677,10 @@ function xRange(){
   return lo < hi ? [lo, hi] : [(lo + hi) / 2, (lo + hi) / 2];
 }
 const onScreen = x => { const [lo, hi] = xRange(); return clamp(x, lo, hi); };
-/* where a drawn pose may stand (share of the stage): as far as xRange allows any pose, or further where this one still shows whole (the
+/* where a drawn pose may stand (share of the stage): as far as this one still shows whole, nearer the edge than xRange allows any pose or less near (the
    user, 2026-12-24: standing near an edge and lying down, his hind paws were to hold their spot and his body to stretch out past where a
-   standing cat may go; held back at xRange he slid 120 units along the floor). p: a solved pose (points, the tail as points) */
+   standing cat may go; held back at xRange he slid 120 units along the floor. On his back facing left, he went 50 px off the right edge).
+   p: a solved pose (points, the tail as points) */
 function poseExt(p){
   let lo = Infinity, hi = -Infinity; const at = x => { if (x < lo) lo = x; if (x > hi) hi = x; };
   for (const q of p.body || []) at(q[0]); for (const l in p.legs || {}) for (const q of p.legs[l]) at(q[0]);
@@ -3690,8 +3691,8 @@ function poseExt(p){
 function screenLim(p, f){
   const [lo0, hi0] = xRange(); if (!p) return [lo0, hi0];
   const s = catScale(), sf = screenFacing(f), e = poseExt(p).map(q => TURN_AXIS + sf * (q - TURN_AXIS) - CAT_BOX.cx), L = Math.min(...e), R = Math.max(...e);
-  const lo = (REACH.pad - L * s) / stageW, hi = (stageW - REACH.pad - R * s) / stageW;
-  return lo < hi ? [Math.min(lo0, lo), Math.max(hi0, hi)] : [lo0, hi0];
+  const m = REACH.pad + 8 * s, lo = (m - L * s) / stageW, hi = (stageW - m - R * s) / stageW;   // (8: the fur past the outline)
+  return lo < hi ? [lo, hi] : [lo0, hi0];
 }
 let worldX = onScreen(S.posX / 100);
 function screenFacing(f){ return (S.flip ? -1 : 1) * f; }
