@@ -3627,8 +3627,8 @@ function pairSteps(a, b){
   const A = a === 'watch' ? 'sit' : a, B = b === 'watch' ? 'sit' : b, label = a === 'lie' && b === 'sit' ? 'Sitting up' : PAIR_LABEL[b];
   if (a === 'spine' || b === 'spine'){   // onto his back and up again: On spine's frames, the hips holding their spot (ground)
     const k = S.postureTime * SPINE.slow, keyed = (K, dur) => { const T = K[K.length - 1][1], ks = K.slice(0, -1); return { to: K[K.length - 1][0], keys: ks.map(e => e[0]), at: ks.map(e => e[1] / T), dur: dur || T * k, ease:'linear' }; };
-    if (b === 'spine'){ const lead = A === 'sit' ? 0 : 0.3; return [{ ...keyed(SPINE_ROLL.map(([n, t]) => [n, t + lead])), label, ground:true, home:'spine', tr:'spine' }]; }
-    return [{ ...keyed([...SPINE.upKeys, [POS[b], 1]], SPINE.up * S.postureTime * (B === 'sit' || B === 'front' ? 1 : 1.3)), label: PAIR_LABEL[b], ground:true, home:b, tr:'spine' }];
+    if (b === 'spine'){ const lead = A === 'sit' ? 0 : 0.3; return [{ ...keyed(SPINE_ROLL.map(([n, t]) => [n, t + lead])), label, ground:true, home:'spine', tr:'spine', anchor:true }]; }
+    return [{ ...keyed([...SPINE.upKeys, [POS[b], 1]], SPINE.up * S.postureTime * (B === 'sit' || B === 'front' ? 1 : 1.3)), label: PAIR_LABEL[b], ground:true, home:b, tr:'spine', anchor:true }];
   }
   if (A === B) return [{ to: POS[b], dur:0.5, ease:'inOutSine', label, home:b }];   // (sitting ↔ watching: the head and tail)
   const key = PAIRS[A + '>' + B] ? A + '>' + B : B + '>' + A, dur = key === 'stand>stretch' ? S.trans : S.postureTime * PAIR_K[key] * (B === 'sit' && A === 'lie' ? 0.85 : 1);
@@ -3687,7 +3687,7 @@ function poseExt(p){
 function screenLim(p, f){
   const [lo0, hi0] = xRange(); if (!p) return [lo0, hi0];
   const s = catScale(), sf = screenFacing(f), e = poseExt(p).map(q => TURN_AXIS + sf * (q - TURN_AXIS) - CAT_BOX.cx), L = Math.min(...e), R = Math.max(...e);
-  const m = REACH.pad + 8 * s, lo = (m - L * s) / stageW, hi = (stageW - m - R * s) / stageW;   // (8: the fur past the outline)
+  const m = REACH.pad - 30 * s, lo = (m - L * s) / stageW, hi = (stageW - m - R * s) / stageW;   // (it may go 30 past the edge, a tail's tip or a paw: the user, 2026-12-24, "if it exits a bit, make sure it's visible")
   return lo < hi ? [lo, hi] : [lo0, hi0];
 }
 let worldX = onScreen(S.posX / 100);
@@ -4573,6 +4573,12 @@ function footRange(P, steps, k, sh0, off0){
   }
   // rolling, the hips swing round fast: its spot follows them evenly
   if (steps.some(s => s.ground)) for (let pass = 0; pass < 3; pass++){ const o = sh.slice(); for (let i = 2; i < n - 2; i++) if (Q[i].step.ground) sh[i] = (o[i - 2] + o[i - 1] + o[i] + o[i + 1] + o[i + 2]) / 5; }
+  // onto his back or up from it between two positions (anchor): the hips hold their spot as he rolls, and the hind paws end where they
+  // started, the difference spread evenly over the roll (the user, 2026-12-24: from lying to his back and up, the paws ended 44 px along)
+  if (steps.every(s => s.anchor || s.pair) && steps.some(s => s.anchor)){
+    const mid = i => (Q[i].bn[0] + Q[i].bf[0]) / 2 + sh[i], d = mid(0) - mid(n - 1);
+    for (let i = 0; i < n; i++) sh[i] += d * smooth(i / (n - 1));
+  }
   // never past the edge of the screen: drawn there (applyTransform keeps him on it) but taken for further out, he jumped when a move brought
   // him back in (lying at the edge and getting up to walk away, the turn round: 40 px in a frame, 2026-12-23). At the edge a paw slides instead
   // (as far as each frame's own drawing still shows whole: see screenLim)
