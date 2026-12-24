@@ -23,7 +23,7 @@ html,body{height:100%}
 body{background:var(--stage);color:var(--ink);font-family:var(--font-ui);overflow:hidden;
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
 #stage{position:fixed;inset:var(--stageT,0px) var(--stageR,0px) var(--stageB,0px) var(--stageL,0px);touch-action:none}
-html.wallpaper,html.wallpaper body{background:transparent!important}
+html.wallpaper:not(.phone),html.wallpaper:not(.phone) body{background:transparent!important}
 /* the wallpaper never shows a control (they are for editing in a browser), not even in Plash's Browsing Mode */
 html.wallpaper #panel,html.wallpaper #showBtn,html.wallpaper #statesPanel,html.wallpaper #tgStates,html.wallpaper #colEdge,html.wallpaper #dotCopy{display:none!important}
 #stage svg{width:100%;height:100%;display:block}
@@ -38,6 +38,11 @@ html.skel-bare #skel .grab:not(.outside){display:none}
 html.skel-bare #ghosts,html.skel-bare .earSpine{display:none!important}
 html.skel-noctl #skel .grab{display:none}
 html.wallpaper #skel,html.wallpaper #ghosts{display:none!important}
+/* ?phone: the wallpaper's cat on its own background, with a bar of moves at the bottom (see PHONE) */
+#phoneBar{display:none}
+html.phone #phoneBar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;gap:6px;padding:5px calc(6px + env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));overflow-x:auto;-webkit-overflow-scrolling:touch;background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+html.phone #phoneBar button{flex:0 0 auto;font:600 14px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:7px 12px;-webkit-tap-highlight-color:transparent}
+html.phone #phoneBar button.active{background:#fff;color:#111}
 .earSpine{display:none}
 html.skel-on:not(.wallpaper) .earSpine{display:inline}
 .earSpine .line{fill:none;stroke:#5aa0bf;stroke-width:1.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
@@ -245,6 +250,13 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
 }
 </style>
 
+<div id="phoneBar" role="group" aria-label="Do a move now">
+  <button type="button" data-kind="stand">Stand</button><button type="button" data-kind="sit">Sit</button><button type="button" data-kind="lie">Lie</button>
+  <button type="button" data-kind="walk">Walk</button><button type="button" data-kind="walkLow">Crouch walk</button><button type="button" data-kind="run">Run</button><button type="button" data-kind="walkrun">Walk, run</button>
+  <button type="button" data-kind="jumpFar">Jump</button><button type="button" data-kind="scare">Scared</button><button type="button" data-kind="turn">Turn</button>
+  <button type="button" data-kind="stretch">Stretch</button><button type="button" data-kind="watch">Watch</button><button type="button" data-kind="groom">Lick paw</button><button type="button" data-kind="nap">Nap</button>
+  <button type="button" data-kind="face">Face me</button><button type="button" data-kind="spine">On spine</button>
+</div>
 <div id="stage">
   <!-- the picture behind Gav (see refShow): under everything on the stage, the fur layer (z-index -1) too; placed in Gav's frame like it -->
   <svg id="refLayer" aria-hidden="true" style="position:absolute;inset:0;z-index:-2;pointer-events:none;overflow:visible"><g id="refG" display="none"><image id="refPic" preserveAspectRatio="none"/></g></svg>
@@ -2411,7 +2423,10 @@ function spinPose(p){
 /* ---------- settings ---------- */
 // ?wallpaper in the address: see-through background (your desktop picture shows behind the cat) and no controls;
 // it always starts playing, never in an editing tab (see start)
-const WALL = document.documentElement.classList.contains('wallpaper') || new URLSearchParams(location.search).has('wallpaper');
+// ?phone: the wallpaper (no controls, always playing) on the cat's own background, with a bar of moves at the bottom (#phoneBar)
+const PHONE = new URLSearchParams(location.search).has('phone');
+const WALL = document.documentElement.classList.contains('wallpaper') || new URLSearchParams(location.search).has('wallpaper') || PHONE;
+document.documentElement.classList.toggle('phone', PHONE);
 // shown inside the fur page (fur/index.html: ?wallpaper&furpage): the cat as the project has him, zoomed in like the Shape tab; it never saves
 const FURPAGE = new URLSearchParams(location.search).has('furpage');
 // the cat's fur (2026-12-15): the drawing is the cat, and fur/rim-fur.js grows hairs on its outlines as drawn each frame, with a fixed fur
@@ -2819,7 +2834,9 @@ if (saved && saved.legFit !== 1){ fitLegs(saved); saved.legFit = 1; }
 if (saved && saved.spineSpot !== 1){ fitSpot(saved); saved.spineSpot = 1; }
 if (saved && saved.spineLegs !== 1){ fitSpineLegs(saved); saved.spineLegs = 1; }
 if (saved && saved.spineBow !== 1){ fitBow(saved); saved.spineBow = 1; }
+if (PHONE) saved = null;   // the phone always shows the cat as pushed, never what this browser kept
 eyeLineOld(saved); if (saved) Object.assign(S, saved);
+if (PHONE) S.ground = 5;   // (the bar of moves is the floor's edge: no floor left under him)
 // the run's moments: their paws' turns brought once within what the run shows (RUN_FIT.paw), so dragging point 5 moves the paw
 // from where it is seen (some were round the back, -250°, and dragging them showed nothing)
 // the walk's and the run's key moments fitted to the walk-run photos on Gav's skeleton (reference/walk-run, tools/jumpmap/fitwr.js;
@@ -2958,7 +2975,7 @@ function undo(){
   undoUse(UNDO.stack.pop()); toast(`Undone (${UNDO.stack.length} more step${UNDO.stack.length === 1 ? '' : 's'} back)`);
 }
 function save(keepTime, undoing){
-  if (FURPAGE) return;
+  if (FURPAGE || PHONE) return;
   // a value gone wild is never saved: everything goes back to how it was after the last good change
   if (!saneS()){
     const S0 = S; S = UNDO.base; const ok = UNDO.base && saneS(); S = S0;
@@ -3614,6 +3631,8 @@ let stageX = 0, stageY = 0, stageW = window.innerWidth, stageH = window.innerHei
 // the cat is never drawn bigger than fits: across the screen, and above the floor with room left for a small jump
 function catScale(){
   const above = stageH * (1 - S.ground / 100) - REACH.pad;
+  // the phone: as big as fits a short jump above him (its room, REACH.fly), and at most a third of the screen's width
+  if (PHONE) return Math.min(stageW / 3 / CAT_BOX.w, above / (REACH.fly + REACH.hop));
   return Math.min((S.size/100) * stageH / CAT_BOX.h, (stageW - 2 * REACH.pad) / (REACH.left + REACH.right), above / (REACH.jump + REACH.hop));
 }
 // how high a jump may fly (cat units): the room above the floor less the most the drawn cat reaches above its own lift in
@@ -8506,9 +8525,10 @@ function applyColors(){
   document.querySelectorAll('.eye .shade').forEach(r => { r.setAttribute('fill', S.eyeTop || mulHex(S.eyeColor, S.eyeColor)); r.setAttribute('opacity', EYE_SHADE.op); });   // the lid's shadow: in the iris's top colour
   document.querySelectorAll('.shut').forEach(r => r.setAttribute('fill', S.coat === 'siamese' ? LASH : S.eyeColor));
   tongueColors();
-  $('bg').setAttribute('fill', WALL ? 'none' : S.bgColor);
+  $('bg').setAttribute('fill', WALL && !PHONE ? 'none' : S.bgColor);
   els.shadow.setAttribute('fill', S.shadowColor); els.shadow.setAttribute('display', 'none');   // (no floor shadow since 2026-11-12: the user didn't want it)
-  document.documentElement.style.setProperty('--stage', WALL ? 'transparent' : S.bgColor);
+  document.documentElement.style.setProperty('--stage', WALL && !PHONE ? 'transparent' : S.bgColor);
+  if (PHONE) document.body.style.background = S.bgColor;
   coatColors();
 }
 // editing (skeleton shown, position held) the view eases in until the whole grid fits on the stage,
@@ -9475,14 +9495,14 @@ function doMove(kind, extra){
   worldX = evalPlan(planT).x;          // start from wherever the cat is right now
   holding = false; startMove(kind, true, extra); if (!playing) setPlaying(true);
 }
-document.querySelectorAll('.move').forEach(b => b.onclick = () => doMove(b.dataset.kind));
+document.querySelectorAll('.move, #phoneBar button').forEach(b => b.onclick = () => doMove(b.dataset.kind));
 // the daily routine's clock (not saved): set the time, speed it up, back to the real one
 $('dayHour').addEventListener('input', e => { setDayClock(+e.target.value); dayTick = -1e9; if (S.routine) routineStart(false); });
 $('daySpeed').value = String(dayClock.rate);
 $('daySpeed').addEventListener('change', e => { setDayClock(null, +e.target.value); dayTick = -1e9; endStill(); });
 $('dayReal').onclick = () => { realDay(); $('daySpeed').value = '1'; dayTick = -1e9; if (S.routine) routineStart(false); };
 document.querySelectorAll('.look').forEach(b => b.onclick = () => { const n = b.dataset.look; setLook(n, n === 'round' ? Infinity : LOOK_BY[n].hold + 1.5); });
-function markActive(kind){ document.querySelectorAll('.move').forEach(b => b.classList.toggle('active', b.dataset.kind === kind)); }
+function markActive(kind){ document.querySelectorAll('.move, #phoneBar button').forEach(b => b.classList.toggle('active', b.dataset.kind === kind)); }
 
 $('fullBtn').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen?.())?.catch?.(() => {}); };
 $('copySvg').onclick = () => {
@@ -9555,6 +9575,7 @@ function fitStage(){
   if (narrowWin()){ t = on(panel) ? panel.offsetHeight : 0; b = sp ? sp.offsetHeight : 0; }
   else if (UI.side === 'right'){ r = pw; l = sw; }
   else { l = pw; r = sw; }
+  if (PHONE){ l = r = t = 0; b = $('phoneBar').offsetHeight; }
   stageX = l; stageY = t; stageW = Math.max(1, W - l - r); stageH = Math.max(1, H - t - b);
   const st = document.documentElement.style;
   st.setProperty('--stageL', l + 'px'); st.setProperty('--stageR', r + 'px'); st.setProperty('--stageT', t + 'px'); st.setProperty('--stageB', b + 'px');
@@ -9641,7 +9662,7 @@ const endEdge = () => { if (edgeDrag){ edgeDrag = null; saveUI(); } };
 colEdge.addEventListener('pointerup', endEdge); colEdge.addEventListener('pointercancel', endEdge);
 // a panel shown, hidden, collapsed (a row, on a small screen) or resized moves the stage's edges
 const stageRO = new ResizeObserver(() => { if (fitStage()) layout(); });
-for (const el of [panel, $('statesPanel'), $('tgStates')]) stageRO.observe(el);
+for (const el of [panel, $('statesPanel'), $('tgStates'), $('phoneBar')]) stageRO.observe(el);
 // how see-through both panels are, 0 (solid) to 100 (clear); kept by this browser, like the panel's place and size
 function setGlass(v){ UI.glass = v; document.documentElement.style.setProperty('--glass', 1 - v / 100); }
 setGlass(0);   // (the panels are solid: the Transparent slider gave its place to Fur / Skeleton / Controls)
