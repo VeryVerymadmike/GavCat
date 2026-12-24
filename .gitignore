@@ -4,3 +4,8 @@ __pycache__/
 .a5c/
 node_modules/
 tools/furcheck/out/
+# the rigged model and its renders: kept locally, not published (its motion, extracted, is reference/blender/anim.json)
+reference/blender/cat.blend
+reference/blender/run/
+reference/blender/walk/
+reference/blender/*-sheet.png
