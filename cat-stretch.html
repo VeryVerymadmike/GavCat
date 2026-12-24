@@ -2836,7 +2836,8 @@ if (saved && saved.spineLegs !== 1){ fitSpineLegs(saved); saved.spineLegs = 1; }
 if (saved && saved.spineBow !== 1){ fitBow(saved); saved.spineBow = 1; }
 if (PHONE) saved = null;   // the phone always shows the cat as pushed, never what this browser kept
 eyeLineOld(saved); if (saved) Object.assign(S, saved);
-if (PHONE) S.ground = 5;   // (the bar of moves is the floor's edge: no floor left under him)
+if (PHONE){ S.ground = 5; S.routine = false; S.auto = false; }   // (the bar of moves is the floor's edge: no floor left under him; he moves only when a button
+                                                               // is tapped, and holds where the move ends)
 // the run's moments: their paws' turns brought once within what the run shows (RUN_FIT.paw), so dragging point 5 moves the paw
 // from where it is seen (some were round the back, -250°, and dragging them showed nothing)
 // the walk's and the run's key moments fitted to the walk-run photos on Gav's skeleton (reference/walk-run, tools/jumpmap/fitwr.js;
@@ -7072,7 +7073,7 @@ const HEAD_CHEEK = 0.65;   // the cheeks' hair, × the head's length; the top of
 const HEAD_FROM = [0, -2];   // where its fur starts: between the eyes (head units from the middle of the face)
 const HEAD_BLUR = 4.75;   // how soft its markings' edges are before they go into the hairs (body units)
 async function headRimPaint(job){
-  const H = HEAD_FUR, { d, sia, stain, cheeks, main, third, eyeLine, pads, rim, fx, turn, unit } = job, o = RIM_FUR.vals, M = RIM_FUR.mod, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const H = HEAD_FUR, { d, sia, stain, cheeks, main, third, eyeLine, pads, rim, fx, turn, unit } = job, o = RIM_FUR.vals, M = RIM_FUR.mod, dpr = Math.min(PHONE ? 1.5 : 2, window.devicePixelRatio || 1);
   H.probe.setAttribute('d', d); const b = H.probe.getBBox(), k = job.side / Math.max(b.width, b.height) * dpr, pad = (o.len * 1.4 + 3) * unit;
   const x = b.x - pad, y = b.y - pad, w = b.width + 2 * pad, h = b.height + 2 * pad, W = Math.ceil(w * k), Hh = Math.ceil(h * k), pale = sia ? COAT.pale : S.catColor;
   // its colours: the markings, soft, and the light from above. Kept, as only the hairs change with most of the Fur sliders
@@ -7198,7 +7199,7 @@ async function rimFurStart(){
 // the coat's values (the fur page's, else the module's own)
 function rimFurCoat(){
   const F = RIM_FUR; F.coat = furCoat();
-  F.vals = { ...F.mod.RIM_DEFAULTS, ...(F.cfg['rim' + F.coat] || {}) }; F.fur.set(F.vals); F.valsKey = JSON.stringify(F.vals);   // (the head's picture goes by them too)
+  F.vals = { ...F.mod.RIM_DEFAULTS, ...(F.cfg['rim' + F.coat] || {}), ...(PHONE ? { maxDpr:1.5, per:(F.cfg['rim' + F.coat] || {}).per * 0.65 || 4.5 } : {}) }; F.fur.set(F.vals); F.valsKey = JSON.stringify(F.vals);   // (the head's picture goes by them too)
   earGlowShow();   // (each coat's own place for them, its own colours if the fur page gave it some)
 }
 rimFurStart();
@@ -8621,6 +8622,7 @@ function layout(){
 const mouse = { x:0, y:0, inside:false, overPanel:false, moved:-1e9, still:0, restX:-1e9, restY:-1e9, pounced:false, w:0 };
 // touch: the last touch point acts like a resting cursor (tap the nose = licks, tap nearby = pounce)
 function onPointer(e){
+  if (PHONE) return;   // the phone: no cursor, touches don't play with him (only the bar's buttons move him)
   const now = performance.now();
   mouse.touch = e.pointerType === 'touch';
   if (Math.hypot(e.clientX - mouse.restX, e.clientY - mouse.restY) > 6){
@@ -8718,6 +8720,7 @@ const POKE_FROM = { lie:'lie', lieAwake:'lie', sit:'sit', sitWatch:'sit', stand:
 const pokeFrom = () => playing && !holding && !lick.active && curStep && !curStep.via && !curStep.chain && !curStep.gait
                        && !curStep.flight && POKE_FROM[curStep.to];
 addEventListener('pointerdown', e => {
+  if (PHONE) return;   // (no poke)
   const from = e.button <= 0 && !(e.target && e.target.closest && e.target.closest('.panel, #showBtn, #colEdge')) && pokeFrom();
   if (!from || !catAt(e.clientX, e.clientY)) return;
   // away from the click: clicked in front of its middle, it leaps the other way (if there is room on that side)
@@ -8752,6 +8755,7 @@ function withersOnScreen(){ const W = withersOf(lastShown), m = catBody.getScree
 const toStage = (x, y) => { const q = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
 const nearWithers = (x, y) => { const w = withersOnScreen(); return !!w && Math.hypot(x - w[0], y - w[1]) < SCRUFF.reach * w[2]; };
 addEventListener('pointerdown', e => {
+  if (PHONE) return;   // (no scruff)
   if (e.button > 0 || scruff || !scruffAllowed() || (e.target && e.target.closest && e.target.closest('.panel, #showBtn, #colEdge')) || !nearWithers(e.clientX, e.clientY)) return;
   e.stopImmediatePropagation(); e.preventDefault();   // (not a poke)
   const P = toStage(e.clientX, e.clientY);

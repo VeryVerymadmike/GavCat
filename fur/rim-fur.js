@@ -39,6 +39,7 @@ export const RIM_DEFAULTS = {
   lenOver: 0.6,     // the fur over the edge (see u_over): its hairs' length, × len, which is the length of those behind
   lenIn: 0.5,       // the fur inside: its hairs' length, × len (an edge's hair has its root tucked in, so at the same length those inside looked longer)
   fade: 1.45,       // how long the socks and the tail take from pale to dark (× the drawing's)
+  maxDpr: 2,        // the canvas's pixels per CSS pixel, at most (the screen's own if fewer): lower draws quicker and softer (the phone page: 1.5)
 };
 
 const MS = 256;      // samples round each part's outline
@@ -671,7 +672,7 @@ export function createRimFur(container, options = {}) {
        runs on round his chest; on his other side x is far − s; th: how far round he is, 0 … π), head (the head's own picture, whose fluff goes over what is behind it: { pic: a canvas, x, y, w, h, m: its units → the screen }), solid (the fur inside covers the drawing all over, not only by the outline), ramp: the markings' fade, [[#rrggbb, opacity], …] evenly from pale to dark, over a part's pale (a new array when it changes; none: no markings), unit (screen pixels per unit), floor (a y in units of body, or none), body (a DOMMatrix: units → screen, for the floor and the tile) } */
   function frame(parts, view) {
     const t0 = performance.now(); nFrame++;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, o.maxDpr);
     const R0 = container.getBoundingClientRect(), list = [];
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const P of parts) {
