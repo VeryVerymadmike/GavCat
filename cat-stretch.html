@@ -40,8 +40,9 @@ html.skel-noctl #skel .grab{display:none}
 html.wallpaper #skel,html.wallpaper #ghosts{display:none!important}
 /* ?phone: the wallpaper's cat on its own background, with a bar of moves at the bottom (see PHONE) */
 #phoneBar{display:none}
-html.phone #phoneBar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;gap:6px;padding:5px calc(6px + env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));overflow-x:auto;-webkit-overflow-scrolling:touch;background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-html.phone #phoneBar button{flex:0 0 auto;font:600 14px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:7px 12px;-webkit-tap-highlight-color:transparent}
+html.phone #phoneBar{display:flex;flex-wrap:wrap;justify-content:center;position:fixed;left:0;right:0;bottom:0;z-index:50;gap:6px;padding:8px calc(8px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+/* every move in sight (two rows across a phone held sideways), each big enough for a thumb */
+html.phone #phoneBar button{flex:0 0 auto;min-height:44px;min-width:64px;font:600 15px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:0 14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html.phone #phoneBar button.active{background:#fff;color:#111}
 .earSpine{display:none}
 html.skel-on:not(.wallpaper) .earSpine{display:inline}
@@ -3667,7 +3668,8 @@ function catScale(){
 function jumpRoom(reach = REACH.fly){ return (stageH * (1 - S.ground / 100) - REACH.pad) / catScale() - reach; }
 // spots (share of the screen width) where the whole cat is on screen
 function xRange(){
-  const s = catScale(), lo = (REACH.left * s + REACH.pad) / stageW, hi = 1 - (REACH.right * s + REACH.pad) / stageW;
+  // (the phone: room for On spine too, whose roll reaches 425 units left of his spot, measured 2026-12-24: it went off the screen's edge)
+  const s = catScale(), lo = ((PHONE ? Math.max(REACH.left, 430) : REACH.left) * s + REACH.pad) / stageW, hi = 1 - (REACH.right * s + REACH.pad) / stageW;
   return lo < hi ? [lo, hi] : [(lo + hi) / 2, (lo + hi) / 2];
 }
 const onScreen = x => { const [lo, hi] = xRange(); return clamp(x, lo, hi); };
