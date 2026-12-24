@@ -44,8 +44,8 @@ html.skel-noctl #skel .grab{display:none}
 html.wallpaper #skel,html.wallpaper #ghosts{display:none!important}
 /* ?phone: the wallpaper's cat on its own background, with a bar of moves at the bottom (see PHONE) */
 #phoneBar{display:none}
-html.phone #phoneBar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));overflow-x:auto;-webkit-overflow-scrolling:touch;background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-html.phone #phoneBar button{flex:0 0 auto;font:600 15px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:18px;padding:9px 14px;-webkit-tap-highlight-color:transparent}
+html.phone #phoneBar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;gap:6px;padding:5px calc(6px + env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));overflow-x:auto;-webkit-overflow-scrolling:touch;background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+html.phone #phoneBar button{flex:0 0 auto;font:600 14px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:7px 12px;-webkit-tap-highlight-color:transparent}
 html.phone #phoneBar button.active{background:#fff;color:#111}
 .earSpine{display:none}
 html.skel-on:not(.wallpaper) .earSpine{display:inline}
@@ -2838,7 +2838,9 @@ if (saved && saved.legFit !== 1){ fitLegs(saved); saved.legFit = 1; }
 if (saved && saved.spineSpot !== 1){ fitSpot(saved); saved.spineSpot = 1; }
 if (saved && saved.spineLegs !== 1){ fitSpineLegs(saved); saved.spineLegs = 1; }
 if (saved && saved.spineBow !== 1){ fitBow(saved); saved.spineBow = 1; }
+if (PHONE) saved = null;   // the phone always shows the cat as pushed, never what this browser kept
 eyeLineOld(saved); if (saved) Object.assign(S, saved);
+if (PHONE) S.ground = 5;   // (the bar of moves is the floor's edge: no floor left under him)
 // the run's moments: their paws' turns brought once within what the run shows (RUN_FIT.paw), so dragging point 5 moves the paw
 // from where it is seen (some were round the back, -250°, and dragging them showed nothing)
 // the walk's and the run's key moments fitted to the walk-run photos on Gav's skeleton (reference/walk-run, tools/jumpmap/fitwr.js;
@@ -2977,7 +2979,7 @@ function undo(){
   undoUse(UNDO.stack.pop()); toast(`Undone (${UNDO.stack.length} more step${UNDO.stack.length === 1 ? '' : 's'} back)`);
 }
 function save(keepTime, undoing){
-  if (FURPAGE) return;
+  if (FURPAGE || PHONE) return;
   // a value gone wild is never saved: everything goes back to how it was after the last good change
   if (!saneS()){
     const S0 = S; S = UNDO.base; const ok = UNDO.base && saneS(); S = S0;
@@ -3633,6 +3635,8 @@ let stageX = 0, stageY = 0, stageW = window.innerWidth, stageH = window.innerHei
 // the cat is never drawn bigger than fits: across the screen, and above the floor with room left for a small jump
 function catScale(){
   const above = stageH * (1 - S.ground / 100) - REACH.pad;
+  // the phone: as big as fits a short jump above him (its room, REACH.fly), and at most a third of the screen's width
+  if (PHONE) return Math.min(stageW / 3 / CAT_BOX.w, above / (REACH.fly + REACH.hop));
   return Math.min((S.size/100) * stageH / CAT_BOX.h, (stageW - 2 * REACH.pad) / (REACH.left + REACH.right), above / (REACH.jump + REACH.hop));
 }
 // how high a jump may fly (cat units): the room above the floor less the most the drawn cat reaches above its own lift in
