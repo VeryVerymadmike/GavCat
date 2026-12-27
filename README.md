@@ -1,6 +1,19 @@
 # Gav
 
-SVG + JS cat animation in one file.
+A small Siamese cat, drawn in SVG and animated in JavaScript. He stands, sits, stretches, walks, runs, jumps, licks his paw and naps.
+
+![Gav standing, sitting and facing you](docs/gav.png)
+
+**[Meet Gav live](https://veryverymadmike.github.io/GavCat/?phone)**: tap a move and he does it.
+
+- **Every move connects to every other.** He goes from any position straight into the next one.
+- **Fur in WebGL2.** Live hairs along his outline, written without libraries.
+- **An editing panel.** Poses, timing, eyes and tongue are [tuned by hand in the browser](https://veryverymadmike.github.io/GavCat/).
+- **One page, many places.** The web, an iPhone and iPad app, and a live Mac wallpaper where he reacts to the cursor.
+
+Designed by [Michael Livshiz](https://www.michael-livshiz.com/), built with Claude Code.
+
+## Files
 
 - `cat-stretch.html` — source. Open in Safari/any browser.
 - `index.html` — GitHub Pages copy. Rebuild: `./build.sh`
