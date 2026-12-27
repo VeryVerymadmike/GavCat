@@ -18,7 +18,7 @@ struct GavApp: App {
 // The page: the GitHub Pages site, so the wallpaper follows main (it checks for a new version every half hour and on
 // wake, see checkForUpdate); the copy bundled with the app when the site can't be reached. ?wallpaper: see-through
 // background, no controls.
-let siteURL = URL(string: "https://veryverymadmike.github.io/GavCat/?wallpaper")!
+let siteURL = URL(string: "https://veryverymadmike.github.io/Kitten-lives-on-wallpaper/?wallpaper")!
 
 /* The cat as the desktop wallpaper: a see-through window behind the desktop icons, on every Space, that clicks pass
    through (like Plash). Such a window gets no mouse events, so the cursor is read here instead and handed to the page
