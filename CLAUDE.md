@@ -1,4 +1,4 @@
-# Gav (GavCat)
+# Gav (Kitten-lives-on-wallpaper, before: GavCat)
 
 Gav is an animated cat drawn in SVG and moved by JavaScript, all in one page. It runs in a browser,
 as an iPhone / iPad app, and as the Mac desktop wallpaper. Its fur is drawn by a separate WebGL2
@@ -31,7 +31,7 @@ leave a line here only if every session needs it.
 | `tools/furcheck/` | Node checks that the fur follows Gav through every change of position. |
 | `tools/*.py` | Older Python Playwright scripts (smoke, gait, jump, frame strips). |
 | `GavApp/GavApp.swift`, `GavCat.xcodeproj` | The app: a WKWebView around index.html (Xcode 16+). |
-| `reference/` | Reference pictures, used by the page's "Picture behind" and the Eyes grid. |
+| `reference/` | Reference pictures (kept locally, git ignores them: they are other people's), used by the page's "Picture behind" and the Eyes grid. |
 | `reference/jump/`, `tools/jumpmap/` | The jumps' photo frames, the skeleton read off them (`map.json`) and the scripts that fit the jump poses to it. |
 
 ## Architecture in brief
@@ -98,7 +98,7 @@ script and its flags.
 - **The fur page's cat (`furpage`) never saves.**
 - **The fur loads only over http(s).** On `file://` `RIM_FUR.on` is false. The app bundles only
   index.html.
-- **The Mac wallpaper loads the GitHub Pages site,** `…/GavCat/?wallpaper`, so it follows `main`.
+- **The Mac wallpaper loads the GitHub Pages site,** `…/Kitten-lives-on-wallpaper/?wallpaper`, so it follows `main`.
   It checks for a new version every half hour and after wake. A push to `main` reaches the
   installed wallpaper.
 - **rim-fur.js:** tune the look with the settings (`fur/settings.json`, the fur page) rather than by
