@@ -9,3 +9,6 @@ reference/blender/cat.blend
 reference/blender/run/
 reference/blender/walk/
 reference/blender/*-sheet.png
+# the reference pictures (other people's drawings and photos): kept locally, not published
+reference/**/*.png
+reference/**/*.jpg
