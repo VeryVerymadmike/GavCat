@@ -1644,7 +1644,26 @@ function solveLegs(p){
     const fl = FLOOR_Y - (p.shape.catY || 0) + 0.3, lowNow = Math.max(...Q.map(q => q[1])), lowWas = Math.max(...was.map(q => q[1]));
     if (lowNow > fl && lowNow > lowWas + 0.1) p.legs[l] = was;
   }
+  openHocks(p);
   return shiftPose(p);
+}
+// walking and running (fx.circ, a mapped gait), a back leg in the air folded so far under that its hip → hock is shorter than the hips'
+// circle needs (its diameter + CIRCLE_RULE.gap, see circleRules) opens its knee till it is that long: thigh and shin keep their lengths,
+// the knee bends the way it did, the foot goes with the hock (the user, 2026-12-28: the run's frames with both hind legs folded under made
+// the hips' circle smaller than the chest's; "the body in those frames are too low"). A paw on the floor is left as it is
+function openHocks(p){
+  const w = clamp(p.fx && p.fx.circ || 0, 0, 1); if (!p.exactGait || w < 0.01 || typeof CIRCLE_RULE === 'undefined') return;
+  const need = (2 * CIRCLE_RULE.chest * CIRCLE_RULE.hip + CIRCLE_RULE.gap) * w, fl = FLOOR_Y - (p.shape.catY || 0) - 3;
+  for (const l of ['bn', 'bf']){
+    const Q = p.legs[l]; if (!Q || Q.length < 4) continue;
+    if (Math.max(...Q.slice(2).map(q => q[1])) >= fl) continue;   // (on the floor)
+    const [H, K, A] = Q, a = dist(H, K), b = dist(K, A), c0 = dist(H, A), c = Math.min(need, a + b - 0.5); if (!(c0 > 1) || c0 >= c) continue;
+    const u = [(A[0] - H[0]) / c0, (A[1] - H[1]) / c0], A1 = [H[0] + u[0] * c, H[1] + u[1] * c];
+    const x = (a * a - b * b + c * c) / (2 * c), y = Math.sqrt(Math.max(0, a * a - x * x)), side = Math.sign(u[0] * (K[1] - H[1]) - u[1] * (K[0] - H[0])) || 1;
+    const K1 = [H[0] + u[0] * x - u[1] * y * side, H[1] + u[1] * x + u[0] * y * side], dA = [A1[0] - A[0], A1[1] - A[1]];
+    const F = Q.slice(2).map(q => [q[0] + dA[0], q[1] + dA[1], ...q.slice(2)]); if (Math.max(...F.map(q => q[1])) > fl + 3) continue;   // (not into the floor)
+    p.legs[l] = [H, K1, ...F]; (p.opened ||= {})[l] = +(c - c0).toFixed(1);
+  }
 }
 // the spine's points and handles (p.skel.ctl), each moved by f
 const mapCtl = (C, f) => Object.fromEntries(Object.entries(C).map(([k, q]) => [k, f(q)]));
