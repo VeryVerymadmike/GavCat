@@ -7574,7 +7574,7 @@ function rimFur(p){
   const shownEl = e => !!e && e.isConnected && !e.closest('[display="none"]') && e.style.display !== 'none';
   // the layers, in the order the drawing paints them now: each one's place is its z (the soft merge's parts are all one)
   const tops = Object.fromEntries(['bf', 'bn', 'ff', 'fn'].map(k => [k, $('legTop-' + k)])), tailL = $('tailLayer'), hoe = $('headOverEars'), tip = $('tailTip');
-  const order = [tailL, els.silhouette, ...Object.values(els.low), els.earL, els.earR, hoe, ...Object.values(tops).filter(shownEl), tip].filter(Boolean)
+  const order = [tailL, els.silhouette, ...Object.values(els.legs).filter(e => e.parentNode !== els.silhouette), ...Object.values(els.low), els.earL, els.earR, hoe, ...Object.values(tops).filter(shownEl), tip].filter(Boolean)
     .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
   // the neck: the head's, just under it and its ears (it is drawn in the soft merge, but its fur has a layer of its own), and under the near
   // front leg (the user, 2026-12-24: a front leg reaching forward in the run went under the neck's fur)
@@ -7637,7 +7637,7 @@ function rimFur(p){
     // (in the leg's own colour as drawn: the far back leg's is darker (FAR_LEG_SHADE), and pale hairs made a light rim round it)
     const legC = els.low[k].getAttribute('fill') || pale, own = { pale: legC };
     // (and its own lower part, also where that is painted under it, as the far legs' side on: its round end grew a fringe across it at 3)
-    add('leg-' + k, els.legs[k], { ...own, z: shownEl(tops[k]) ? Z.get(tops[k]) : goo, ...melt, lo: Math.min(goo, Z.get(els.low[k]) ?? goo), frame: { at: L[0], to: L[1], along: true }, flow: down(unit2(L[0], L[1]), 0.3) });   // (over the head when its layer is: legsTop)
+    add('leg-' + k, els.legs[k], { ...own, z: shownEl(tops[k]) ? Z.get(tops[k]) : els.legs[k].parentNode !== els.silhouette ? Z.get(els.legs[k]) : goo, ...melt, lo: Math.min(goo, Z.get(els.low[k]) ?? goo), frame: { at: L[0], to: L[1], along: true }, flow: down(unit2(L[0], L[1]), 0.3) });   // (over the head when its layer is: legsTop)
     // the lower legs: each its own layer, melting into the soft merge's shape (no ring of hair where it leaves the leg above, none over the
     // body, which is the same colour); its sock from where the drawing's starts
     // (exactly the drawing's band, drawCoat's: it was half a fade lower, and without Back leg socks: pale hairs on the dark sock, 2026-12-15)
@@ -7870,7 +7870,11 @@ function draw(p, ht, dt, roll = 0){
   }
   const hBack = els.legs[hBackK || 'bf'], hFront = els.legs[hBackK === 'bn' ? 'bf' : 'bn'];
   // the back legs at home, then the belly just over the legs under it, then the ones over it (the closer front leg stays over the neck)
-  const overBelly = k => Z['z' + k] > zb, bellyKey = [hBackK, fore, lo, S.coat, zt > zb, zt > zh, ...LEGS_BACK.map(overBelly), ...LEGS_BACK.map(k => Z['z' + k] > zt)].join();
+  // walking and running the tail goes between the back legs (the user, 2026-12-28: "make sure tail is in between back leg near under and above
+  // back leg far in z index"): the far back leg's upper part comes out of the soft merge to under the tail, which stays under the body (and so
+  // the near leg); its fur too (rimFur). In every other position (and if the tail is raised over the body) as the layers have it
+  const gaitTail = !!(p.inGait && hBackK);
+  const overBelly = k => Z['z' + k] > zb, bellyKey = [gaitTail, hBackK, fore, lo, S.coat, zt > zb, zt > zh, ...LEGS_BACK.map(overBelly), ...LEGS_BACK.map(k => Z['z' + k] > zt)].join();
   if (bellyKey !== bellyLayerAt){
     bellyLayerAt = bellyKey;
     sil.prepend(hBack); $('vol').after(hFront);
@@ -7885,7 +7889,7 @@ function draw(p, ht, dt, roll = 0){
     if (zt < zb && (!next || els.body.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING)) next = els.body;
     // it isn't in the soft merge: under all of it or, raised, over it with the layers above it cut out of it
     const tl = $('tailLayer'), cut = $('tailCutParts');
-    if (next === sil.firstElementChild){ sil.before(tl); tl.removeAttribute('mask'); }
+    if (next === sil.firstElementChild){ sil.before(tl); tl.removeAttribute('mask'); if (gaitTail) tl.before(hBack); }
     else {
       sil.after(tl); cut.replaceChildren();
       for (let e = next; e; e = e.nextElementSibling) if (e.id) svgEl('use', { href:'#' + e.id }, cut);
@@ -9690,6 +9694,7 @@ function shapeStep(lived, step, T){
     const [dr, dp] = ex ? [0, 0] : gaitReach(shaped);                          // safety: lower chest / pelvis if a leg would still stretch (not exact: the mapping's legs reach)
     gaitDbg = [dr, dp];
     if (dr > 0.3 || dp > 0.3){ again.gaitBody[1] += dr; again.gaitBody[4] += dp; shaped = applyShape(again); gaitPaws(shaped, G, gt); }
+    shaped.inGait = true;   // (the tail over the far back leg: see draw)
     return shaped;
   }
   const q = applyShape(lived); q.soft = softAt(step, T); return q;
