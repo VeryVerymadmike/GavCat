@@ -5097,9 +5097,17 @@ function tripStop(P, T){
   if (!s || !s.gait || !P.src) return null;
   const G = s.gait, C = gaitCut(G, T - s.start) || G;
   if (C !== G){ C.need = gaitNeed(C); C.room = gaitRoom(C); }
-  const toX = s.x0 + (s.x1 - s.x0) * (G.D ? C.D / G.D : 1);
-  return [...P.src.slice(0, i), { ...P.src[i], gait: C, dur: C.T, toX }, { to:'stand', dur:0.4, ease:'inOutSine', label:'Standing', home:'stand' }];
+  const toX = s.x0 + (s.x1 - s.x0) * (G.D ? C.D / G.D : 1), out = [...P.src.slice(0, i), { ...P.src[i], gait: C, dur: C.T, toX }, { to:'stand', dur:0.4, ease:'inOutSine', label:'Standing', home:'stand' }];
+  // stopped running: from standing a short walk on and into standing again (the user, 2026-12-28: "in run transition to stand into walk and
+  // stop in stand again"). RUN_STOP.strides: the walk's length in the walk's strides (each paw two or three steps); 0 stops in Standing
+  if (G.mix && RUN_STOP.strides > 0){
+    const per = Math.sign(s.x1 - s.x0) * catScale() / stageW, W = GAITS.walk, want = W.V * W.Tc * RUN_STOP.strides;
+    const D = per ? Math.min(want, Math.abs(onScreen(toX + per * want) - toX) / Math.abs(per)) : 0;
+    if (D >= 30) out.push(...tripLegSteps([gaitPlan('walk', D)], toX, per).map(q => ({ home:'stand', ...q })));
+  }
+  return out;
 }
+const RUN_STOP = { strides:1 };
 function startMove(kind, interrupt, extra){   // extra: details for the move (see moveSteps)
   if (scruff) return;   // (held by the scruff or falling from it: nothing else starts, see scruffStep)
   if (kind === 'jump' || kind === 'jumpFar' || kind === 'hop') [kind, extra] = whichJump(kind, extra);
