@@ -3493,8 +3493,9 @@ function bodyRef(){
 // beside the hips' line (point 1 → 3: hips to hocks) on the body's side, never out behind the back legs. Sizes: the chest's CIRCLE_RULE.chest,
 // the back's hip × as big (the user: "always 15% bigger"); smaller only where a line is too short: the chest's diameter no more than the front
 // legs' 1 → 3 (withers to elbows), the back's handle + radius no more than the hips' 1 → 3 (both lines the two legs' mean). w: how much (0 … 1)
-// (chest 15.2: the back's 17.5 = (41 − gap) / 2, the run's most folded hind leg, so one pair of sizes for every frame)
-const CIRCLE_RULE = { chest:15.2, hip:1.15, gap:6, side:1, safe:2 };   // side: how much of the back's circle stays off the hips' line (1: all); safe: below the spine anywhere
+// (chest 26, the back's 30: Standing and the walk keep them; only the run's frames with both hind legs folded under (hips to hocks 41 to 57,
+// as in the video) make them smaller; the user 2026-12-28 chose these over 15.2 / 17.5, which fit every frame but made the body thin)
+const CIRCLE_RULE = { chest:26, hip:1.15, gap:6, side:1, safe:2 };   // side: how much of the back's circle stays off the hips' line (1: all); safe: below the spine anywhere
 function circleRules(p, Cc, rc, Cr, rr, M, k, w){
   const sk = p.skel, L_ = p.legs, mean = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dot = (a, b) => a[0] * b[0] + a[1] * b[1], unit = (a, b) => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   const none = { Cc, rc, Cr, rr };
