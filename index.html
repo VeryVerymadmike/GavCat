@@ -3497,7 +3497,9 @@ function bodyRef(){
 // would. The back's hangs from the spine (M) on a handle of standing's length, no longer than the hips' line less the circle's radius, and
 // lies beside that line on the body's side, never out behind the back legs: its handle turned only as far as that needs (the user: "try
 // not to change the length of the handle"). w: how much (0 none … 1 all)
-const CIRCLE_RULE = { side:1 };   // side: how much of the back's circle stays off the hips' line's outside (1: all of it)
+// Neither crosses the back: its top stays gap below the spine (the user: "have slight gap from where circle starts top curve to make sure it is
+// not exiting the spine line"), so the back's handle is at least its radius + gap long, and its radius at most (hips' line − gap) / 2
+const CIRCLE_RULE = { side:1, gap:3 };   // side: how much of the back's circle stays off the hips' line's outside (1: all of it); gap: below the spine
 function rearHandleRef(){
   if (rearHandleRef.at === shapesAt) return rearHandleRef.h;
   rearHandleRef.at = shapesAt; rearHandleRef.h = null;
@@ -3511,15 +3513,15 @@ function circleRule(p, which, C, r, R, w, k = 1, M = null){
   if (front && !W && !(BT.fn && BT.ff)) return [C, r];
   const A = front ? mean(BT.fn || W, BT.ff || W) : mean(L_.bn[0], L_.bf[0]), B = front ? mean(L_.fn[1], L_.ff[1]) : mean(L_.bn[2], L_.bf[2]);
   const L = dist(A, B); if (!(L > 4)) return [C, r];
-  const r1 = Math.min(R, L / 2); let C1 = C;
-  if (front){   // in front of the shoulders (the front legs' point 2) by no more than none
+  const g = CIRCLE_RULE.gap * k, r1 = Math.min(R, front ? L / 2 : (L - g) / 2); let C1 = C;
+  if (front){   // no further forward than the front legs' point 2 nearer the head (the user, walk frame 9: the other leg's held it back)
     const H = mean(J.waistR, J.waistL), S2 = mean(J.shoulderR, J.shoulderL), fl = dist(H, S2) || 1, f = [(S2[0] - H[0]) / fl, (S2[1] - H[1]) / fl];
-    const over = dot([C[0] - H[0], C[1] - H[1]], f) + r1 - dot([mean(L_.fn[0], L_.ff[0])[0] - H[0], mean(L_.fn[0], L_.ff[0])[1] - H[1]], f);
+    const lim = Math.max(...[L_.fn[0], L_.ff[0]].map(q => dot([q[0] - H[0], q[1] - H[1]], f))), over = dot([C[0] - H[0], C[1] - H[1]], f) + r1 - lim;
     if (over > 0) C1 = [C[0] - f[0] * over, C[1] - f[1] * over];
   } else if (M){
     const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], to = mean(J.shoulderR, J.shoulderL);
     let n = [-u[1], u[0]]; if (dot([to[0] - A[0], to[1] - A[1]], n) < 0) n = [-n[0], -n[1]];   // (inside: toward the shoulders)
-    const h0 = rearHandleRef() ?? dist(M, C) / (k || 1), h = Math.max(0, Math.min(h0, L - r1)) * k, cl = dist(M, C) || 1;
+    const h0 = rearHandleRef() ?? dist(M, C) / (k || 1), h = clamp(h0 * k, r1 + g, L - r1), cl = dist(M, C) || 1;
     let d = [(C[0] - M[0]) / cl, (C[1] - M[1]) / cl];
     const sM = dot([M[0] - A[0], M[1] - A[1]], n), need = r1 * CIRCLE_RULE.side;
     if (h > 0.5 && sM + h * dot(d, n) < need){   // turned toward the inside till it is off the line
@@ -3529,7 +3531,7 @@ function circleRule(p, which, C, r, R, w, k = 1, M = null){
     C1 = [M[0] + d[0] * h, M[1] + d[1] * h];
     const s1 = dot([C1[0] - A[0], C1[1] - A[1]], n); if (s1 < need) C1 = [C1[0] + n[0] * (need - s1), C1[1] + n[1] * (need - s1)];   // (too near the line to turn off it)
   }
-  return [[C[0] + (C1[0] - C[0]) * w, C[1] + (C1[1] - C[1]) * w], r + (r1 - r) * w];
+  return [[C[0] + (C1[0] - C[0]) * w, C[1] + (C1[1] - C[1]) * w], r + (r1 - r) * w, L];
 }
 function bellyShape(p, B, free = false){
   const J = p.skel.joints, sh = p.shape, mid = (a, b) => [(J[a][0] + J[b][0]) / 2, (J[a][1] + J[b][1]) / 2], H = mid('waistR', 'waistL'), C = mid('shoulderR', 'shoulderL');
@@ -3575,7 +3577,10 @@ function bellyShape(p, B, free = false){
     m.cr = below(Cr).d / k; m.cc = below(Cc).d / k;
     if (ref){ Cr = atLeast(Cr, BODY_MIN.c * ref.cr * k); Cc = atLeast(Cc, BODY_MIN.c * ref.cc * k); }
     const cw = clamp(p.fx.circ || 0, 0, 1), st = S.shapes.stand || {};   // (by the legs, standing's size: see circleRule)
-    if (cw > 0.01){ [Cc, rc] = circleRule(p, 'c', Cc, rc, BELLY_FRONT.r * clamp(st.bellyRc ?? 1, 0.2, 4) * k, cw); [Cr, rr] = circleRule(p, 'b', Cr, rr, BELLY_FRONT.r * clamp(st.bellyRb ?? 1, 0.2, 4) * k, cw, k, rl.base); }
+    if (cw > 0.01){ [Cc, rc] = circleRule(p, 'c', Cc, rc, BELLY_FRONT.r * clamp(st.bellyRc ?? 1, 0.2, 4) * k, cw); let Lb; [Cr, rr, Lb] = circleRule(p, 'b', Cr, rr, BELLY_FRONT.r * clamp(st.bellyRb ?? 1, 0.2, 4) * k, cw, k, rl.base);
+      const down = (q, r) => { const a = atLeast(q, r + CIRCLE_RULE.gap * k); return [q[0] + (a[0] - q[0]) * cw, q[1] + (a[1] - q[1]) * cw]; }; Cc = down(Cc, rc); Cr = down(Cr, rr);   // (each top under the spine)
+      [Cc] = circleRule(p, 'c', Cc, rc, rc, cw);   // (and the chest, so moved, again no further forward than point 2)
+      if (Lb) rr = Math.min(rr, Math.max(1, Lb - dist(rl.base, Cr))); }   // (the back's handle + radius, so moved, again no longer than the hips' line)
     const d = [Cc[0] - Cr[0], Cc[1] - Cr[1]], L = Math.hypot(d[0], d[1]); if (L <= Math.abs(rr - rc) + 1) return null;
     const e = [d[0] / L, d[1] / L], a = (rr - rc) / L, b = Math.sqrt(1 - a * a);
     let n = [a * e[0] - b * e[1], a * e[1] + b * e[0]]; if (n[0] * nx + n[1] * ny < 0) n = [a * e[0] + b * e[1], a * e[1] - b * e[0]];
