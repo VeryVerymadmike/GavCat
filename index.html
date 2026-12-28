@@ -1081,7 +1081,7 @@ const POSES = {
 // fx.round: the back bowed out, the cat curled up (units at the waist; toward its back whichever way up it lies)
 // fx.fore 0…1: the front legs drawn in front of the head (over 0.5; on its spine, paws curled up before its face)
 // fx.flat 0…1: sitting or lying, a back paw on the floor has its whole foot on it, hock to toes (see solveLegs)
-const EXTRAS = { head:{ ear:0 }, eye:{ lid:0, lx:0, ly:0, pr:3.8, cx:4, mood:1, hunt:0 }, mouth:{ tongue:0, tk:0, grip:0, slide:0, cx:38 }, fx:{ swish:0, lean:0, front:0, spin:0, axis:0, paw:0, curl:0, view:0, air:0, chest:0, arch:0, round:0, fore:0, flat:0 }, bend:{ bf:1, ff:1, bn:1, fn:1 }, fold:{ bf:0, ff:0, bn:0, fn:0 } };
+const EXTRAS = { head:{ ear:0 }, eye:{ lid:0, lx:0, ly:0, pr:3.8, cx:4, mood:1, hunt:0 }, mouth:{ tongue:0, tk:0, grip:0, slide:0, cx:38 }, fx:{ swish:0, lean:0, front:0, spin:0, axis:0, paw:0, curl:0, view:0, air:0, chest:0, arch:0, round:0, fore:0, flat:0, circ:0 }, bend:{ bf:1, ff:1, bn:1, fn:1 }, fold:{ bf:0, ff:0, bn:0, fn:0 } };
 function derive(base, ch){
   const o = structuredClone(base);
   for (const k in ch){
@@ -1092,6 +1092,8 @@ function derive(base, ch){
   return o;
 }
 for (const k in POSES) POSES[k] = derive(EXTRAS, POSES[k]);
+// standing, and so the walk and the run made from it, keeps its body circles by the legs (fx.circ: see circleRules); in between it fades
+POSES.stand.fx.circ = 1;
 for (const [k, a] of Object.entries({ stretch:8, reach:-4, lie:12, lieMid:6, jumpReady:-10, jumpPush:10, jumpFly:16, jumpReach:6, jumpAbsorb:3 })) POSES[k].head.ear = a;
 
 // eye looks pause while the cat focuses on a jump
@@ -1181,7 +1183,7 @@ const PHOTO_POSE = {
 function photoPoses(){ for (const [k, [base, deg, air]] of Object.entries(PHOTO_POSE)){
   const B = POSES[base]; if (!B || POSES[k]) continue;
   const tilt = Math.atan2(B.rib[1] - B.pel[1], B.rib[0] - B.pel[0]) * 180 / Math.PI;
-  POSES[k] = tiltPose(derive(B, { eye: k.startsWith('scare') ? SCARED.eye : { lid:0, lx:0.6, ly:deg > 15 ? 0.8 : 0.2, pr:5, mood:0 }, fx:{ air, swish:0 } }), deg - tilt, massMid(B), 0, -90 * air);   // (in the air: up off the floor, room for the paws)
+  POSES[k] = tiltPose(derive(B, { eye: k.startsWith('scare') ? SCARED.eye : { lid:0, lx:0.6, ly:deg > 15 ? 0.8 : 0.2, pr:5, mood:0 }, fx:{ air, swish:0, circ:0 } }), deg - tilt, massMid(B), 0, -90 * air);   // (in the air: up off the floor, room for the paws)
 } }
 photoPoses();
 
@@ -1255,7 +1257,7 @@ POSES.spineKickB = derive(POSES.spine, {
 POSES.scareUp = derive(POSES.stand, { ...SCARED, head:{ x:300, y:66, rot:-8, ear:22 },
   body:[[130,92],[196,78],[262,86],[306,120],[292,166],[210,168],[136,162],[112,122]],
   legs:{ bf:[[176,150],[170,198],[166,244]], ff:[[272,158],[278,204],[282,248]], bn:[[150,148],[146,198],[140,242]], fn:[[292,158],[300,204],[306,246]] },
-  tail:[[124,104],[116,72],[110,40],[110,8],[116,-22],[126,-48]], fx:{ air:1, arch:18 } });
+  tail:[[124,104],[116,72],[110,40],[110,8],[116,-22],[126,-48]], fx:{ air:1, arch:18, circ:0 } });
 photoPoses();
 
 /* ---------- front legs: two joints ----------
@@ -3488,6 +3490,36 @@ function bodyRef(){
   const r = bellyShape(p, B, true); bodyRef.m = r && r.m || null;
   return bodyRef.m;
 }
+// the body's two circles by the legs (the user, 2026-12-28: "stabilize the circle sizes and placement to not make body change shape so often
+// during run and walk"): standing, walking and running (fx.circ) each hangs from the spine on a handle as long as its radius + gap, so its top
+// stays gap below where the handle starts. The chest's handle runs from the front legs' point 1 (the withers) through the point 2 (shoulder)
+// nearer the head, so it moves with that leg, the circle on it. The back's hangs from the spine's middle (M), turned only as far as keeps it
+// beside the hips' line (point 1 → 3: hips to hocks) on the body's side, never out behind the back legs. Sizes: the chest's CIRCLE_RULE.chest,
+// the back's hip × as big (the user: "always 15% bigger"), the same in every frame ("shrinking circle is not good"): where the legs' lines
+// would be too short for them (the chest's diameter longer than the front legs' 1 → 3, withers to elbows, or the back's handle + radius
+// longer than the hips' 1 → 3, both lines the two legs' mean), the walk and the run lift the spine instead (gaitRoom). w: how much (0 … 1)
+// (chest 26, the back's 30: the user 2026-12-28 chose these over 15.2 / 17.5, which fit the run's folded frames but made the body thin)
+const CIRCLE_RULE = { chest:26, hip:1.15, gap:6, side:1, safe:2 };   // side: how much of the back's circle stays off the hips' line (1: all); safe: below the spine anywhere
+function circleRules(p, Cc, rc, Cr, rr, M, k, w){
+  const sk = p.skel, L_ = p.legs, mean = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dot = (a, b) => a[0] * b[0] + a[1] * b[1], unit = (a, b) => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const none = { Cc, rc, Cr, rr };
+  if (!sk || !L_ || !L_.fn || !L_.ff || !L_.bn || !L_.bf || !M || w < 0.01) return none;
+  const J = sk.joints, BT = sk.bladeTop || {}, W = sk.ctl && sk.ctl.W; if (!W && !(BT.fn && BT.ff)) return none;
+  const A = mean(BT.fn || W, BT.ff || W), Lf = dist(A, mean(L_.fn[1], L_.ff[1])), Ah = mean(L_.bn[0], L_.bf[0]), Bh = mean(L_.bn[2], L_.bf[2]), Lh = dist(Ah, Bh);
+  if (!(Lf > 4) || !(Lh > 4)) return none;
+  const g = CIRCLE_RULE.gap * k, K = CIRCLE_RULE.hip;
+  const r2 = CIRCLE_RULE.chest * k, r1 = r2 * K;   // (chest, back: the back always K × the chest, one size in every frame: gaitLift makes the room)
+  // the chest: on the line from point 1 through the point 2 nearer the head (along the body, hips → shoulders)
+  const H = mean(J.waistR, J.waistL), fw = unit(H, mean(J.shoulderR, J.shoulderL)), P2 = [L_.fn[0], L_.ff[0]].reduce((a, q) => dot([q[0] - H[0], q[1] - H[1]], fw) > dot([a[0] - H[0], a[1] - H[1]], fw) ? q : a);
+  const dc = unit(A, P2), C2 = [A[0] + dc[0] * (r2 + g), A[1] + dc[1] * (r2 + g)];
+  // the back: from M, its handle radius + gap long, turned toward the body till it is off the hips' line
+  const u = unit(Ah, Bh), to = mean(J.shoulderR, J.shoulderL); let n = [-u[1], u[0]]; if (dot([to[0] - Ah[0], to[1] - Ah[1]], n) < 0) n = [-n[0], -n[1]];
+  const h = r1 + g, need = r1 * CIRCLE_RULE.side, sM = dot([M[0] - Ah[0], M[1] - Ah[1]], n); let d = unit(M, Cr);
+  if (sM + h * dot(d, n) < need){ const c = (need - sM) / h; if (c >= 1) d = n; else { const su = dot(d, u) < 0 ? -1 : 1, q = Math.sqrt(1 - c * c); d = [n[0] * c + u[0] * q * su, n[1] * c + u[1] * q * su]; } }
+  let C1 = [M[0] + d[0] * h, M[1] + d[1] * h]; const s1 = dot([C1[0] - Ah[0], C1[1] - Ah[1]], n); if (s1 < need) C1 = [C1[0] + n[0] * (need - s1), C1[1] + n[1] * (need - s1)];
+  const mx = (a, b) => [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w];
+  return { Cc: mx(Cc, C2), rc: rc + (r2 - rc) * w, Cr: mx(Cr, C1), rr: rr + (r1 - rr) * w };
+}
 function bellyShape(p, B, free = false){
   const J = p.skel.joints, sh = p.shape, mid = (a, b) => [(J[a][0] + J[b][0]) / 2, (J[a][1] + J[b][1]) / 2], H = mid('waistR', 'waistL'), C = mid('shoulderR', 'shoulderL');
   const L = dist(H, C), k = (1 - clamp(p.fx.view || 0, 0, 1)) * smooth(clamp(L / 45, 0, 1));
@@ -3531,6 +3563,9 @@ function bellyShape(p, B, free = false){
     let Cc = [chest.base[0] + chest.dir[0] * chest.len * k, chest.base[1] + chest.dir[1] * chest.len * k], rc = chest.r * k;
     m.cr = below(Cr).d / k; m.cc = below(Cc).d / k;
     if (ref){ Cr = atLeast(Cr, BODY_MIN.c * ref.cr * k); Cc = atLeast(Cc, BODY_MIN.c * ref.cc * k); }
+    const cw = clamp(p.fx.circ || 0, 0, 1);   // (by the legs: see circleRules)
+    if (cw > 0.01){ ({ Cc, rc, Cr, rr } = circleRules(p, Cc, rc, Cr, rr, rl.base, k, cw));
+      const down = (q, r) => { const a = atLeast(q, r + CIRCLE_RULE.safe * k); return [q[0] + (a[0] - q[0]) * cw, q[1] + (a[1] - q[1]) * cw]; }; Cc = down(Cc, rc); Cr = down(Cr, rr); }   // (and anywhere under the spine)
     const d = [Cc[0] - Cr[0], Cc[1] - Cr[1]], L = Math.hypot(d[0], d[1]); if (L <= Math.abs(rr - rc) + 1) return null;
     const e = [d[0] / L, d[1] / L], a = (rr - rc) / L, b = Math.sqrt(1 - a * a);
     let n = [a * e[0] - b * e[1], a * e[1] + b * e[0]]; if (n[0] * nx + n[1] * ny < 0) n = [a * e[0] + b * e[1], a * e[1] - b * e[0]];
@@ -3538,11 +3573,11 @@ function bellyShape(p, B, free = false){
     let line = Array.from({ length: N + 1 }, (_, i) => [P1[0] + (P2[0] - P1[0]) * i / N, P1[1] + (P2[1] - P1[1]) * i / N]);
     m.line = Math.min(...line.slice(2, N - 1).map(q => below(q).d)) / k;
     if (ref) line = line.map(q => atLeast(q, BODY_MIN.line * ref.line * k));
-    return { Cr, rr, Cc, e, P1, P2, line: line.map(rest) }; })();
+    return { Cr, rr, Cc, rc, e, P1, P2, line: line.map(rest) }; })();
   if (ends) frontUnder = ends.line;
   if (chest && k > 0.01){   // round the chest's circle: along the underside to where it meets the circle, round its front, back to the spine (t forward, n down)
     // (until 2026-12-23 a dot alone: the front rounded up from it, at first forward to the front of the shoulders, a lobe whose fur was a shelf)
-    const Cp = ends ? ends.Cc : [chest.base[0] + chest.dir[0] * chest.len * k, chest.base[1] + chest.dir[1] * chest.len * k], r = chest.r * k, o = Fw.q;
+    const Cp = ends ? ends.Cc : [chest.base[0] + chest.dir[0] * chest.len * k, chest.base[1] + chest.dir[1] * chest.len * k], r = ends ? ends.rc : chest.r * k, o = Fw.q;
     // (a square frame: the back's direction at the withers and its normal toward the belly; Fw.n is the hips → chest line's, not square to it)
     const T = Fw.t, N = (() => { const m = [-T[1], T[0]]; return m[0] * Fw.n[0] + m[1] * Fw.n[1] < 0 ? [-m[0], -m[1]] : m; })();
     const tn = q => [(q[0] - o[0]) * T[0] + (q[1] - o[1]) * T[1], (q[0] - o[0]) * N[0] + (q[1] - o[1]) * N[1]], [tc, nc] = tn(Cp);
@@ -3885,7 +3920,7 @@ function moveSteps(kind, ctx){
     // ends walking). With no room for a run, it walks
     const D = Math.abs(target - x) * stageW / catScale(), G = tripGait(kind, D);
     const pose = G.mix ? 'walk' : G.kind, label = G.low ? 'Walking, crouched' : G.mix === 'walkrun' ? 'Walking, running' : GAITS[G.mix ? 'run' : G.kind].label;
-    G.need = gaitNeed(G);
+    G.need = gaitNeed(G); G.room = gaitRoom(G);
     a.push({ to: pose, dur: 0.35, ease:'inOutSine', label },
            { to: pose, dur: G.T, ease:'linear', label, toX: target, gait: G },
            { to: 'stand', dur: 0.4, ease:'inOutSine', label:'Standing' });
@@ -4546,6 +4581,49 @@ function gaitNeed(G){
     for (let pass = 0; pass < 2; pass++){ const src = d; d = src.map((_, i) => { let s2 = 0; for (let j = -H; j <= H; j++) s2 += at(src, i + j); return s2 / (2 * H + 1); }); }
     return d.map(v => v > 0.05 ? v + 0.6 : v);
   });
+}
+// a mapped walk or run (exact): how far the chest and the pelvis go up at each moment of the trip so the body's circles keep their size (the
+// user, 2026-12-28: "shrinking circle is not good", raise the spine instead): the hips' line from point 1 to point 3 (hips to hocks) at
+// least the hips' circle's diameter + gap, the front legs' (withers to elbows) the chest's diameter (see circleRules). The paws stay where
+// the frames put them, on the floor or in the air: the knees and elbows open (the legs' bones keep their lengths). Tried out in advance,
+// then widened and smoothed as gaitNeed's, so the back rises and comes down in soft waves. [chest, pelvis], each a curve
+const LIFT_HZ = 30, LIFT_MAX = 80;
+function circleLines(p){
+  const L_ = p.legs, sk = p.skel, W = sk && sk.ctl && sk.ctl.W, BT = sk && sk.bladeTop || {}, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  if (!L_ || !L_.bn || !L_.bf || !L_.fn || !L_.ff || !(W || BT.fn && BT.ff)) return null;
+  return { b: dist(m(L_.bn[0], L_.bf[0]), m(L_.bn[2], L_.bf[2])), f: dist(m(BT.fn || W, BT.ff || W), m(L_.fn[1], L_.ff[1])) };
+}
+function gaitRoom(G){
+  if (!gaitExact(G) || !(clamp(POSES[G.mix ? 'walk' : G.kind].fx.circ || 0, 0, 1) > 0.01)) return null;
+  // (the same trip, the same shapes: worked out once. The previews of the walk's and the run's moments each make one)
+  const key = [G.mix || G.kind, G.T, G.D, G.V, G.Ta, G.Tc, G.stop, shapesAt, JSON.stringify(CIRCLE_RULE)].join('|'), C = gaitRoom.cache ||= new Map();
+  if (C.has(key)) return C.get(key);
+  const out = gaitRoom1(G); if (C.size > 40) C.clear(); C.set(key, out); return out;
+}
+function gaitRoom1(G){
+  const n = Math.ceil(G.T * LIFT_HZ) + 2, raw = [new Float64Array(n), new Float64Array(n)], R2 = CIRCLE_RULE.chest, need = { f: 2 * R2, b: 2 * R2 * CIRCLE_RULE.hip + CIRCLE_RULE.gap };
+  const P0 = POSES[G.mix ? 'walk' : G.kind], at = (lf, lb, t) => {
+    const p = structuredClone(P0); p.shape = P0.shape; if (G.mix) mixPose(p, G, t); p.tail = tailPoints(p.tail); p.exactGait = true;
+    runKeys(p, G, t); gaitBody(p, G, t); p.gaitBody[1] -= lf; p.gaitBody[4] -= lb;
+    const q = applyShape(p); q.exactGait = true; gaitPaws(q, G, t); return circleLines(solveLegs(q));
+  };
+  for (let i = 0; i < n; i++){
+    const t = i / LIFT_HZ; let lf = 0, lb = 0;
+    for (let it = 0; it < 5; it++){   // (each unit up opens the line by about three quarters of one)
+      const L = at(lf, lb, t); if (!L) break;
+      const df = need.f - L.f, db = need.b - L.b; if (df <= 0.3 && db <= 0.3) break;
+      if (df > 0.3) lf = Math.min(LIFT_MAX, lf + df / 0.75); if (db > 0.3) lb = Math.min(LIFT_MAX, lb + db / 0.75);
+    }
+    raw[0][i] = lf; raw[1][i] = lb;
+  }
+  const at2 = (a, i) => a[clamp(i, 0, n - 1)], Rw = Math.round(LIFT_HZ * 0.08), H = Math.round(LIFT_HZ * 0.06);
+  const curves = raw.map(a => {
+    let d = Array.from(a, (_, i) => { let m = 0; for (let j = -Rw; j <= Rw; j++) m = Math.max(m, at2(a, i + j)); return m; });
+    for (let pass = 0; pass < 2; pass++){ const src = d; d = src.map((_, i) => { let s2 = 0; for (let j = -H; j <= H; j++) s2 += at2(src, i + j); return s2 / (2 * H + 1); }); }
+    const m = Math.ceil(G.T * NEED_HZ) + 2;   // (read by needAt, which counts NEED_HZ a second)
+    return Float64Array.from({ length: m }, (_, i) => { const x = i / NEED_HZ * LIFT_HZ, j = Math.floor(x), f = x - j; return at2(d, j) * (1 - f) + at2(d, j + 1) * f; });
+  });
+  return curves.some(c => c.some(v => v > 0.05)) ? curves : null;
 }
 // the extra crouch at time t of the trip (smooth)
 function needAt(curve, t){ const x = clamp(t * NEED_HZ, 0, curve.length - 1), i = Math.floor(x), f2 = x - i; return curve[i] * (1 - f2) + curve[Math.min(i + 1, curve.length - 1)] * f2; }
@@ -9605,6 +9683,7 @@ function shapeStep(lived, step, T){
     if (G.mix) mixPose(lived, G, gt);
     lived.exactGait = gaitExact(G);
     runKeys(lived, G, gt); gaitBody(lived, G, gt);
+    if (G.room){ lived.gaitBody[1] -= needAt(G.room[0], gt); lived.gaitBody[4] -= needAt(G.room[1], gt); }   // (room for the body's circles: see gaitRoom)
     const again = structuredClone(lived);
     let shaped = applyShape(lived); shaped.exactGait = lived.exactGait; gaitPaws(shaped, G, gt);
     const ex = gaitExact(G);
@@ -10277,7 +10356,7 @@ function runRef(name){
     G = gaitPlan(kind, G0.V * (G0.Ta + (n + 3) * G0.Tc));
     T = name === STOP_KEY[0] ? G.stop : (n + walkKeyPhases()[name]) * G.Tc;
   }
-  G.edit = true; G.need = gaitNeed(G);   // (edit: the moment shows all it changes, see runKeys)
+  G.edit = true; G.need = gaitNeed(G); G.room = gaitRoom(G);   // (edit: the moment shows all it changes, see runKeys)
   const x0 = worldX - f * gaitDist(G, T) * k, pose = G.mix ? 'walk' : kind;
   const P = compile([{ to:pose, dur:G.T, ease:'linear', label:`Editing ${kind === 'walk' ? 'Walk' : 'Run'}: ` + GAIT_KEY[name], toX: x0 + f * G.D * k, gait:G, home:'stand' }],
                     POSES[pose], 'runKey', 'stand', 0, x0);
@@ -10408,7 +10487,7 @@ const TRIP_PREV = { walk:600, run:1200, walkrun:2400 };
 // left the Walk and Run animations with no frames, no preview and a Play that did nothing, 2026-12-22)
 function tripSteps(id, inPlace){
   const D = TRIP_PREV[id], G = tripGait(id, D), pose = G.mix ? 'walk' : G.kind;
-  G.need = gaitNeed(G);
+  G.need = gaitNeed(G); G.room = gaitRoom(G);
   const label = G.mix === 'walkrun' ? 'Walking, running' : GAITS[G.mix ? 'run' : G.kind].label, to = worldX + (inPlace ? 0 : screenFacing(facing) * D * catScale() / stageW);
   return [{ to: pose, dur: 0.35, ease:'inOutSine', label }, { to: pose, dur: G.T, ease:'linear', label, toX: to, gait: G }, { to: 'stand', dur: 0.4, ease:'inOutSine', label:'Standing' }]
          .map(s => ({ home:'stand', ...trTag(s, id) }));
