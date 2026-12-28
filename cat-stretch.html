@@ -1077,7 +1077,7 @@ const POSES = {
 // fx.round: the back bowed out, the cat curled up (units at the waist; toward its back whichever way up it lies)
 // fx.fore 0…1: the front legs drawn in front of the head (over 0.5; on its spine, paws curled up before its face)
 // fx.flat 0…1: sitting or lying, a back paw on the floor has its whole foot on it, hock to toes (see solveLegs)
-const EXTRAS = { head:{ ear:0 }, eye:{ lid:0, lx:0, ly:0, pr:3.8, cx:4, mood:1, hunt:0 }, mouth:{ tongue:0, tk:0, grip:0, slide:0, cx:38 }, fx:{ swish:0, lean:0, front:0, spin:0, axis:0, paw:0, curl:0, view:0, air:0, chest:0, arch:0, round:0, fore:0, flat:0 }, bend:{ bf:1, ff:1, bn:1, fn:1 }, fold:{ bf:0, ff:0, bn:0, fn:0 } };
+const EXTRAS = { head:{ ear:0 }, eye:{ lid:0, lx:0, ly:0, pr:3.8, cx:4, mood:1, hunt:0 }, mouth:{ tongue:0, tk:0, grip:0, slide:0, cx:38 }, fx:{ swish:0, lean:0, front:0, spin:0, axis:0, paw:0, curl:0, view:0, air:0, chest:0, arch:0, round:0, fore:0, flat:0, circ:0 }, bend:{ bf:1, ff:1, bn:1, fn:1 }, fold:{ bf:0, ff:0, bn:0, fn:0 } };
 function derive(base, ch){
   const o = structuredClone(base);
   for (const k in ch){
@@ -1088,6 +1088,8 @@ function derive(base, ch){
   return o;
 }
 for (const k in POSES) POSES[k] = derive(EXTRAS, POSES[k]);
+// standing, and so the walk and the run made from it, keeps its body circles by the legs (fx.circ: see circleRule); in between it fades
+POSES.stand.fx.circ = 1;
 for (const [k, a] of Object.entries({ stretch:8, reach:-4, lie:12, lieMid:6, jumpReady:-10, jumpPush:10, jumpFly:16, jumpReach:6, jumpAbsorb:3 })) POSES[k].head.ear = a;
 
 // eye looks pause while the cat focuses on a jump
@@ -1177,7 +1179,7 @@ const PHOTO_POSE = {
 function photoPoses(){ for (const [k, [base, deg, air]] of Object.entries(PHOTO_POSE)){
   const B = POSES[base]; if (!B || POSES[k]) continue;
   const tilt = Math.atan2(B.rib[1] - B.pel[1], B.rib[0] - B.pel[0]) * 180 / Math.PI;
-  POSES[k] = tiltPose(derive(B, { eye: k.startsWith('scare') ? SCARED.eye : { lid:0, lx:0.6, ly:deg > 15 ? 0.8 : 0.2, pr:5, mood:0 }, fx:{ air, swish:0 } }), deg - tilt, massMid(B), 0, -90 * air);   // (in the air: up off the floor, room for the paws)
+  POSES[k] = tiltPose(derive(B, { eye: k.startsWith('scare') ? SCARED.eye : { lid:0, lx:0.6, ly:deg > 15 ? 0.8 : 0.2, pr:5, mood:0 }, fx:{ air, swish:0, circ:0 } }), deg - tilt, massMid(B), 0, -90 * air);   // (in the air: up off the floor, room for the paws)
 } }
 photoPoses();
 
@@ -1251,7 +1253,7 @@ POSES.spineKickB = derive(POSES.spine, {
 POSES.scareUp = derive(POSES.stand, { ...SCARED, head:{ x:300, y:66, rot:-8, ear:22 },
   body:[[130,92],[196,78],[262,86],[306,120],[292,166],[210,168],[136,162],[112,122]],
   legs:{ bf:[[176,150],[170,198],[166,244]], ff:[[272,158],[278,204],[282,248]], bn:[[150,148],[146,198],[140,242]], fn:[[292,158],[300,204],[306,246]] },
-  tail:[[124,104],[116,72],[110,40],[110,8],[116,-22],[126,-48]], fx:{ air:1, arch:18 } });
+  tail:[[124,104],[116,72],[110,40],[110,8],[116,-22],[126,-48]], fx:{ air:1, arch:18, circ:0 } });
 photoPoses();
 
 /* ---------- front legs: two joints ----------
@@ -3484,6 +3486,26 @@ function bodyRef(){
   const r = bellyShape(p, B, true); bodyRef.m = r && r.m || null;
   return bodyRef.m;
 }
+// the body's two circles by the legs (the user, 2026-12-28: "stabilize the circle sizes and placement to not make body change shape so often
+// during run and walk"): standing, walking and running (fx.circ) each circle is standing's size, never more than half its legs' line from
+// point 1 to point 3 (the front legs: the withers to the elbows, the back legs: the hips to the hocks, the two legs' lines' mean), and it
+// lies beside that line on the body's side, between its two ends: the chest's never out in front of the shoulders' line, the back's never
+// out behind the back legs'. Only where it is moved: the nearest place that keeps to that. w: how much (0 none … 1 all)
+const CIRCLE_RULE = { side:1, ends:1 };   // side: how much of the circle stays off the line's outside (1: all of it); ends: kept between 1 and 3
+function circleRule(p, which, C, r, R, w){
+  const sk = p.skel, L_ = p.legs, mean = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  if (!sk || !L_ || !L_.fn || !L_.ff || !L_.bn || !L_.bf || w < 0.01) return [C, r];
+  const J = sk.joints, BT = sk.bladeTop || {}, W = sk.ctl && sk.ctl.W, front = which === 'c';
+  if (front && !W && !(BT.fn && BT.ff)) return [C, r];
+  const A = front ? mean(BT.fn || W, BT.ff || W) : mean(L_.bn[0], L_.bf[0]), B = front ? mean(L_.fn[1], L_.ff[1]) : mean(L_.bn[2], L_.bf[2]);
+  const L = dist(A, B); if (!(L > 4)) return [C, r];
+  const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], to = front ? mean(J.waistR, J.waistL) : mean(J.shoulderR, J.shoulderL);   // (inside: toward the other end)
+  let n = [-u[1], u[0]]; if ((to[0] - A[0]) * n[0] + (to[1] - A[1]) * n[1] < 0) n = [-n[0], -n[1]];
+  const r1 = Math.min(R, L / 2), t0 = (C[0] - A[0]) * u[0] + (C[1] - A[1]) * u[1], s0 = (C[0] - A[0]) * n[0] + (C[1] - A[1]) * n[1];
+  const t1 = t0 + (clamp(t0, r1, L - r1) - t0) * CIRCLE_RULE.ends, s1 = Math.max(s0, r1 * CIRCLE_RULE.side);
+  const C1 = [A[0] + u[0] * t1 + n[0] * s1, A[1] + u[1] * t1 + n[1] * s1];
+  return [[C[0] + (C1[0] - C[0]) * w, C[1] + (C1[1] - C[1]) * w], r + (r1 - r) * w];
+}
 function bellyShape(p, B, free = false){
   const J = p.skel.joints, sh = p.shape, mid = (a, b) => [(J[a][0] + J[b][0]) / 2, (J[a][1] + J[b][1]) / 2], H = mid('waistR', 'waistL'), C = mid('shoulderR', 'shoulderL');
   const L = dist(H, C), k = (1 - clamp(p.fx.view || 0, 0, 1)) * smooth(clamp(L / 45, 0, 1));
@@ -3527,6 +3549,8 @@ function bellyShape(p, B, free = false){
     let Cc = [chest.base[0] + chest.dir[0] * chest.len * k, chest.base[1] + chest.dir[1] * chest.len * k], rc = chest.r * k;
     m.cr = below(Cr).d / k; m.cc = below(Cc).d / k;
     if (ref){ Cr = atLeast(Cr, BODY_MIN.c * ref.cr * k); Cc = atLeast(Cc, BODY_MIN.c * ref.cc * k); }
+    const cw = clamp(p.fx.circ || 0, 0, 1), st = S.shapes.stand || {};   // (by the legs, standing's size: see circleRule)
+    if (cw > 0.01){ [Cc, rc] = circleRule(p, 'c', Cc, rc, BELLY_FRONT.r * clamp(st.bellyRc ?? 1, 0.2, 4) * k, cw); [Cr, rr] = circleRule(p, 'b', Cr, rr, BELLY_FRONT.r * clamp(st.bellyRb ?? 1, 0.2, 4) * k, cw); }
     const d = [Cc[0] - Cr[0], Cc[1] - Cr[1]], L = Math.hypot(d[0], d[1]); if (L <= Math.abs(rr - rc) + 1) return null;
     const e = [d[0] / L, d[1] / L], a = (rr - rc) / L, b = Math.sqrt(1 - a * a);
     let n = [a * e[0] - b * e[1], a * e[1] + b * e[0]]; if (n[0] * nx + n[1] * ny < 0) n = [a * e[0] + b * e[1], a * e[1] - b * e[0]];
@@ -3534,11 +3558,11 @@ function bellyShape(p, B, free = false){
     let line = Array.from({ length: N + 1 }, (_, i) => [P1[0] + (P2[0] - P1[0]) * i / N, P1[1] + (P2[1] - P1[1]) * i / N]);
     m.line = Math.min(...line.slice(2, N - 1).map(q => below(q).d)) / k;
     if (ref) line = line.map(q => atLeast(q, BODY_MIN.line * ref.line * k));
-    return { Cr, rr, Cc, e, P1, P2, line: line.map(rest) }; })();
+    return { Cr, rr, Cc, rc, e, P1, P2, line: line.map(rest) }; })();
   if (ends) frontUnder = ends.line;
   if (chest && k > 0.01){   // round the chest's circle: along the underside to where it meets the circle, round its front, back to the spine (t forward, n down)
     // (until 2026-12-23 a dot alone: the front rounded up from it, at first forward to the front of the shoulders, a lobe whose fur was a shelf)
-    const Cp = ends ? ends.Cc : [chest.base[0] + chest.dir[0] * chest.len * k, chest.base[1] + chest.dir[1] * chest.len * k], r = chest.r * k, o = Fw.q;
+    const Cp = ends ? ends.Cc : [chest.base[0] + chest.dir[0] * chest.len * k, chest.base[1] + chest.dir[1] * chest.len * k], r = ends ? ends.rc : chest.r * k, o = Fw.q;
     // (a square frame: the back's direction at the withers and its normal toward the belly; Fw.n is the hips → chest line's, not square to it)
     const T = Fw.t, N = (() => { const m = [-T[1], T[0]]; return m[0] * Fw.n[0] + m[1] * Fw.n[1] < 0 ? [-m[0], -m[1]] : m; })();
     const tn = q => [(q[0] - o[0]) * T[0] + (q[1] - o[1]) * T[1], (q[0] - o[0]) * N[0] + (q[1] - o[1]) * N[1]], [tc, nc] = tn(Cp);
