@@ -77,6 +77,7 @@ cd tools/furcheck && npm install       # once after a clone (Playwright for the 
 python3 -m http.server 8765 --bind 127.0.0.1   # plain server for checks and test scripts
 cd tools/furcheck && node slide.js [name]      # also border.js, pixels.js, perf.js, sheet.js (see common.js)
 cd tools/furcheck && node poses.js             # every pose against the limits below: run before a push
+cd tools/furcheck && node stands.js            # walking and running set off from and stop in Stand cleanly, with Stand changed too
 ```
 
 The furcheck results go to `tools/furcheck/out/`, which git ignores. The transitions they run are

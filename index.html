@@ -4554,11 +4554,14 @@ function holdPaws(d, G, t){
   for (const l of ['fn', 'ff', 'bn', 'bf']){
     const ks = PAW_HOLD[l[0]].flatMap(i => [l + i + 'x', l + i + 'y']).filter(k => k in d); if (!ks.length) continue;
     const q = gaitLeg(G, l, t);
-    if (q.s < 0){ if (!Number.isFinite(q.sinceLand)) continue; const dl = gaitKeys(G, t - q.sinceLand, l); if (dl) for (const k of ks) d[k] = dl[k] ?? 0; continue; }
+    // (down since the trip set off, never landed: held as the moments have it at the start, where standing put it. Setting off running,
+    // the front paws slid 35 forward with the body before their first step)
+    const since = (r, T) => Number.isFinite(r.sinceLand) ? T - r.sinceLand : 0;
+    if (q.s < 0){ const dl = gaitKeys(G, since(q, t), l); if (dl) for (const k of ks) d[k] = dl[k] ?? 0; continue; }
     const w = 1 - smooth(clamp(q.s / HOLD_OFF, 0, 1)); if (w <= 0) continue;
     const sw = q.sw ?? (1 - dutyOf(G.duty, l)) * G.Tc, tl = t - q.s * sw, ql = gaitLeg(G, l, tl - 1e-4);
-    if (!(ql.s < 0) || !Number.isFinite(ql.sinceLand)) continue;
-    const dh = gaitKeys(G, tl - 1e-4 - ql.sinceLand, l), dt = gaitKeys(G, tl);
+    if (!(ql.s < 0)) continue;
+    const dh = gaitKeys(G, since(ql, tl - 1e-4), l), dt = gaitKeys(G, tl);
     if (dh && dt) for (const k of ks) d[k] += w * ((dh[k] ?? 0) - (dt[k] ?? 0));
   }
 }
@@ -9805,6 +9808,7 @@ function shapeStep(lived, step, T){
 }
 // the cat as last drawn (for a move cut into: what is drawn is more than the pose it carries on from: a walk's legs, a frame's own changes, the footing)
 let wasShown = null;
+const TAIL_EASE = 0.3;
 const CUT_T = 0.28;
 const keepShown = (p, r, lift) => { wasShown = (p.fx.spin || 0) > 0.0005 ? null : { f: r.facing, x: r.x, lift, ...structuredClone({ body: p.body, tail: p.tail, tailIn: p.tailIn, neck: p.neck, legs: p.legs, skel: p.skel, head: [p.head.x, p.head.y] }) }; };
 function cutEase(p, r, lift){
@@ -9839,7 +9843,10 @@ function frame(now){
   let shown = solveLegs(onFeet(shapeStep(hipDodge(leanUp(addLife(livePose, life, playing ? dt : 0))), curStep, planT), r));
   if (curStep && curStep.ground) shown = groundPose(shown);
   const liftNow = r.lift + (G ? gaitLift(G.gait, gt) : 0);
-  shown = cutEase(rollTail(softPose(shown, plan, planT, r), curStep, planT), r, liftNow); if (!shown.tailSwung && !gaitExact(curStep && curStep.gait)) shown.tail = tailPointsFit(shown.tail, tailRef() * tailK()); if (!plan.raw) elbows(shown, holding ? smooth(pawTest.hw) : 1); keepShown(shown, r, liftNow);
+  shown = cutEase(rollTail(softPose(shown, plan, planT, r), curStep, planT), r, liftNow); if (!shown.tailSwung){   // (a mapped walk or run's tail is its frames' own; it goes over to the set length over its first and last TAIL_EASE s, so it doesn't jump as he sets off or stops: up to 6 units)
+    const w = gaitExact(curStep && curStep.gait) ? 1 - smooth(clamp(Math.min(gt, G.dur - gt) / TAIL_EASE, 0, 1)) : 1;
+    if (w > 1e-3){ const F = tailPointsFit(shown.tail, tailRef() * tailK()); shown.tail = w >= 1 ? F : shown.tail.map((q, i) => [q[0] + (F[i][0] - q[0]) * w, q[1] + (F[i][1] - q[1]) * w]); }
+  } if (!plan.raw) elbows(shown, holding ? smooth(pawTest.hw) : 1); keepShown(shown, r, liftNow);
   // the skeleton's handles: on the same moment held still, so they don't breathe or sway with the cat
   skelPose = null;
   if (skelShown){ skelPose = solveLegs(onFeet(shapeStep(leanUp(addLife(livePose, life, 0, true)), curStep, planT), r)); if (curStep && curStep.ground) skelPose = groundPose(skelPose); skelPose = softPose(skelPose, plan, planT, r); if (!plan.raw) elbows(skelPose, holding ? smooth(pawTest.hw) : 1); }   // (its elbows held as the cat's are: sitting, the chest rising toward the cursor bent them forward)

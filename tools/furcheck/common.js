@@ -7,6 +7,7 @@
 //                                     one before far more than its neighbours do (out/pops/*.png: the frames round it)
 //   node perf.js [name] [--nofur]     every transition in real time at 1512×982 @2x: frame pacing, main-thread time, head fur rebuilds, the fur's GPU time
 //   node sheet.js <from> <move> <every> [at:move] [--nofur]   a contact sheet of one transition to look at (FROM= TO= COLS= in the environment)
+//   node stands.js [--quick]          walks and runs set off from Stand and stop in it with no paw slide, body or tail jump, Stand as built in and changed
 // Results go to tools/furcheck/out/. The transitions are SCENARIOS below; "a|b@.5" is move a cut into by b half way.
 const { chromium } = require('playwright-core'), fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
