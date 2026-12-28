@@ -10099,6 +10099,8 @@ async function refList(){
 $('refSrc').addEventListener('change', e => refChoose(e.target.value));
 $('refSrc').addEventListener('focus', refList);
 if (!WALL) refList();
+// a picture that isn't there (they are kept locally, not published): none, so the cat isn't left faded over nothing
+$('refPic').addEventListener('error', () => { if (!refState.src) return; refState.on = false; refChoose(''); $('refSrc').value = ''; toast('That picture is not in the reference folder'); });
 const refUp = () => { if (refDrag){ refDrag = null; refShow(); } };
 addEventListener('pointerup', refUp); addEventListener('pointercancel', refUp);
 refShow();
