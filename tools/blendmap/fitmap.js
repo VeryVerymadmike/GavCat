@@ -30,7 +30,8 @@ const bones = pr => require('../../reference/legs-lock.js').LEG_LOCK[pr].slice(0
 const BONES = { f: bones('f'), b: bones('b') };
 const bz = (P, t) => [0, 1].map(j => (1 - t) ** 3 * P[0][j] + 3 * (1 - t) ** 2 * t * P[1][j] + 3 * (1 - t) * t * t * P[2][j] + t ** 3 * P[3][j]);
 const tailLen = f => { const P = [f.tail[0], f.h.Tt, f.h.Et, f.tail[2]]; let l = 0; for (let i = 1; i <= 40; i++) l += d(bz(P, i / 40), bz(P, (i - 1) / 40)); return l * S; };
-const HIGH = { W: mean(WF.map(f => (PAW_Y - f.spine[0][1]) * S)), T: mean(WF.map(f => (PAW_Y - f.spine[2][1]) * S)) }, TAIL = med(WF.map(tailLen));
+const LOWER = +(process.env.LOWER || 0);   // stand: the withers and the tail point this much lower than the walk's average (legs more bent)
+const HIGH = { W: mean(WF.map(f => (PAW_Y - f.spine[0][1]) * S)) - LOWER, T: mean(WF.map(f => (PAW_Y - f.spine[2][1]) * S)) - LOWER }, TAIL = med(WF.map(tailLen));
 const MIDX = mean(FR.map(f => (f.spine[0][0] + f.spine[2][0]) / 2));
 (async () => {
   const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: 1, url: 'http://127.0.0.1:8765/cat-stretch.html' });
