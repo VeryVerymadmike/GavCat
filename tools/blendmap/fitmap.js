@@ -12,7 +12,7 @@
 // The frames are put on Gav at one size for both (his standing back, withers to tail point, as long as the walk mapping's median one), their
 // floor on his: a paw standing on the mapper's floor stands on his. Along it, each set's body (half way between the withers and the tail
 // point) on average where standing's is. Writes { out: { name: state } , report } for tools/jumpmap/putstates.py (default
-// reference/<set>/<gait>fit.json). Serve the project on 8765 first (never the edit server): cd tools/furcheck && node ../blendmap/fitmap.js walk
+// reference/<set>/<gait>fit.json). Walk and run go where their fitted frames are now (ANCHOR=stand: by Stand, as at first). Serve the project on 8765 first (never the edit server): cd tools/furcheck && node ../blendmap/fitmap.js walk
 const { open } = require('../furcheck/common'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..'), ARGS = process.argv.slice(2), GAIT = ARGS.find(a => ['stand', 'walk', 'run'].includes(a)) || 'walk';
 const SET = { stand: 'walk-video', walk: 'walk-video', run: 'run-video' }[GAIT], N = { stand: 18, walk: 18, run: 12 }[GAIT];
@@ -38,8 +38,11 @@ const MIDX = mean(FR.map(f => (f.spine[0][0] + f.spine[2][0]) / 2));
   // a frame's own leg layers, where they differ from its shape group's (zbf … zfn as in SHAPE_DEFAULT: 4 on top; zbelly 2.5, a leg under it goes
   // behind the body): each frame's number, from 1. Run 5 and 6: the near hind leg reaches forward under the near front leg (the user 2026-12-28)
   const LAYERS = { walk: {}, run: { 5: { zbn: 2.75 }, 6: { zbn: 2.75 } } }[GAIT] || {};
-  const res = await pg.evaluate(([GAIT, FR, SC, PAW_Y, BONES, HIGH, TAIL, MIDX, TL, LAYERS]) => {
+  const res = await pg.evaluate(([GAIT, FR, SC, PAW_Y, BONES, HIGH, TAIL, MIDX, TL, LAYERS, process_ANCHOR]) => {
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, k) => [a[0] * k, a[1] * k], len = a => Math.hypot(a[0], a[1]);
+    // (no room for the body's circles while fitting: gaitRoom lifts the spine over a frame's own values as the cat plays, worked out from all the
+    // frames, so fitted with it on the frames fought the lift as it changed under them, and a refit put the tail point 60 down, 2026-12-28)
+    window.gaitRoom = () => null;
     editGroup = 'stand'; stateEdit = null; refreshShapes();
     const St = freeLook().at, FLOOR = { f: St.fn3[1], b: St.bn4[1] };   // (a paw on the floor: its point's height, front and back)
     // a chain from its top (Q[0], held) to its end (Q[n], held), each bone as long as L, bent as it starts
@@ -79,8 +82,18 @@ const MIDX = mean(FR.map(f => (f.spine[0][0] + f.spine[2][0]) / 2));
       const shape = Object.fromEntries(Object.entries(S.shapes.stand).filter(([k, v]) => typeof v === 'number' && Math.abs(v - (before[k] ?? 0)) > 1e-4).map(([k, v]) => [k, +v.toFixed(3)]));
       return { shape, tailLength: +(TAIL / tailRef()).toFixed(3), report: { stand: residual(tg, L1) }, bones: legBones(), want: BONES };
     }
-    const NAME = GAIT === 'walk' ? 'walkK' : 'runK', GROUP = GAIT === 'walk' ? 'walk' : 'run', OX = (St.W[0] + St.T[0]) / 2 - MIDX * SC;
-    const g = (q, k) => [OX + q[0] * SC, FLOOR.b + (q[1] - PAW_Y) * SC + (k === undefined ? 0 : (FLOOR.f - FLOOR.b) * k / 3)];   // (k: a front leg's point, its paw on the front paws' floor)
+    const NAME = GAIT === 'walk' ? 'walkK' : 'runK', GROUP = GAIT === 'walk' ? 'walk' : 'run';
+    // where the frames go: by default where they are now, the set's spine (withers, tail point) on average where its fitted frames have it, so
+    // a refit after the mapping changes keeps the gait in its place (the walk and the run were placed by Stand's body when first fitted; Stand
+    // has changed since, and walk and run frames must not depend on it, the user 2026-12-28). ANCHOR=stand: by Stand's body, as at first
+    let OX = (St.W[0] + St.T[0]) / 2 - MIDX * SC, FB = FLOOR.b;
+    if (process_ANCHOR !== 'stand' && FR.every((f, i) => S.states[NAME + (i + 1)])){
+      const xs = [], ys = [];
+      FR.forEach((f, i) => { editGroup = GROUP; stateEdit = NAME + (i + 1); refreshShapes(); const at = freeLook().at;
+        xs.push((at.W[0] + at.T[0]) / 2 - (f.spine[0][0] + f.spine[2][0]) / 2 * SC); ys.push(at.W[1] - (f.spine[0][1] - PAW_Y) * SC, at.T[1] - (f.spine[2][1] - PAW_Y) * SC); });
+      const mn = v => v.reduce((a, b) => a + b, 0) / v.length; OX = mn(xs); FB = mn(ys);
+    }
+    const g = (q, k) => [OX + q[0] * SC, FB + (q[1] - PAW_Y) * SC + (k === undefined ? 0 : (FLOOR.f - FLOOR.b) * k / 3)];   // (k: a front leg's point, its paw on the front paws' floor)
     const deg = (a, b) => [Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI];
     const HANDLES = ['Hn', 'Wn', 'Wb', 'Mw', 'Mt', 'Tb', 'Tt', 'Et'];
     // the tail's tip and handles: the frame's tail, its shape, at Gav's length (it is one length in every position, TAIL_GIVE: the mapped
@@ -117,7 +130,7 @@ const MIDX = mean(FR.map(f => (f.spine[0][0] + f.spine[2][0]) / 2));
     });
     stateEdit = null; editGroup = 'stand';
     return { out, report };
-  }, [GAIT, FR, S, PAW_Y, BONES, HIGH, TAIL, MIDX, FR.map(tailLen), LAYERS]);
+  }, [GAIT, FR, S, PAW_Y, BONES, HIGH, TAIL, MIDX, FR.map(tailLen), LAYERS, process.env.ANCHOR || ""]);
   res.scale = S; res.bonesWanted = BONES; res.high = HIGH; res.tail = TAIL;
   fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
   console.log(GAIT, 'scale', S.toFixed(3), 'bones', JSON.stringify(BONES), 'tail', TAIL.toFixed(1), '→', OUT);
