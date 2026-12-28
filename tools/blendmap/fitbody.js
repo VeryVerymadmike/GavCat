@@ -36,7 +36,7 @@ const erode = (m, W, H, n) => { let A = m; for (let s = 0; s < n; s++){ const B 
 function setOf(gait, only){
   const set = gait === 'walk' ? 'walk-video' : 'run-video', n = gait === 'walk' ? 18 : 12, M = load(set), FR = Array.from({ length: n }, (_, i) => M[String(i + 1)]);
   const MIDX = mean(FR.map(f => (f.spine[0][0] + f.spine[2][0]) / 2));
-  return FR.map((f, i) => ({ i, k: i + 1, gait, set, name: (gait === 'walk' ? 'walkK' : 'runK') + (i + 1), group: gait === 'walk' ? 'stand' : 'run', MIDX })).filter(F => !only || only.includes(F.k))
+  return FR.map((f, i) => ({ i, k: i + 1, gait, set, name: (gait === 'walk' ? 'walkK' : 'runK') + (i + 1), group: gait === 'walk' ? 'walk' : 'run', MIDX })).filter(F => !only || only.includes(F.k))
     .map(F => { const r = mask(path.join(ROOT, 'reference', set, `${F.k}.png`)); return { ...F, V: { W: r.W, H: r.H, m: erode(r.m, r.W, r.H, BODY_THIN) } }; });
 }
 (async () => {
@@ -53,7 +53,7 @@ function setOf(gait, only){
   // one moment drawn, its own values o and the cat's widths w: where it lies on the screen, its head's box, and its picture there
   const shot = async (F, o, w) => {
     const r = await pg.evaluate(([name, o, GROUP, w]) => {
-      if (w) for (const g of ['stand', 'run']) Object.assign(S.shapes[g], w);
+      if (w) for (const g of ['walk', 'run']) Object.assign(S.shapes[g], w);
       editGroup = GROUP; stateEdit = name; Object.assign(S.states[name], o || {}); refreshShapes();
       const L = freeLook(); applyTransform(0.5, 0, null, L.p); draw(L.p, 0, 0);   // (in the middle of the stage)
       const C = $('skel').parentNode.getScreenCTM(), hb = $('head').getBoundingClientRect(), g = $('catBody').getBoundingClientRect();
@@ -96,7 +96,7 @@ function setOf(gait, only){
   const all = await pg.evaluate(() => JSON.parse(JSON.stringify(S.states)));
   if (WIDTHS){
     const FS = [...setOf('walk', SPREAD.walk), ...setOf('run', SPREAD.run)];
-    const was = await pg.evaluate(K => Object.fromEntries(K.map(k => [k, S.shapes.stand[k] ?? SHAPE_DEFAULT[k] ?? 1])), Object.keys(WIDTH_KEYS)), cur = { ...was };
+    const was = await pg.evaluate(K => Object.fromEntries(K.map(k => [k, S.shapes.walk[k] ?? SHAPE_DEFAULT[k] ?? 1])), Object.keys(WIDTH_KEYS)), cur = { ...was };
     const score = async w => { let t = 0; for (const F of FS) t += miss(await shot(F, null, w), F).n; return t; };
     const { first, best } = await descend(cur, WIDTH_KEYS, score, 5);
     for (const F of FS){ const pic = miss(await shot(F, null, cur), F, true).out; fs.writeFileSync(path.join(ROOT, 'tools', 'furcheck', 'out', `widths_${F.gait}${F.k}.png`), PNG.sync.write(pic)); }

@@ -40,7 +40,7 @@ const TAIL = ARGS.includes('--tail') || ARGS.includes('--headtail'), TAILBEND = 
 const OUT = ARGS.find(a => a.endsWith('.json') && !a.startsWith('--')) || path.join(ROOT, `reference/blender/${GAIT}fit.json`);
 // the model's walk (frames of 27) and run (14): when each paw lands and lifts (from the toe's speed against the floor and its height)
 const MODEL = {
-  walk: { step: { fn: [0.5, 18.5], ff: [14, 31], bn: [7, 21.5], bf: [21, 39.5] }, fnLand: 0.5, group: 'stand' },
+  walk: { step: { fn: [0.5, 18.5], ff: [14, 31], bn: [7, 21.5], bf: [21, 39.5] }, fnLand: 0.5, group: 'walk' },
   run:  { step: { fn: [2.6, 5.6], ff: [1.6, 4.7], bn: [11.5, 13.5], bf: [9.5, 13] }, fnLand: 2.6, group: 'run' } }[GAIT] || {};
 // stand: Stand itself (the stand group's shape, S.shapes.stand) as a source's one frame has it, all four paws down (see sheet2anim.py)
 if (A[GAIT] && A[GAIT].step) Object.assign(MODEL, { step: A[GAIT].step, fnLand: A[GAIT].fnLand, group: A[GAIT].group });

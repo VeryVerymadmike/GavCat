@@ -79,7 +79,7 @@ const MIDX = mean(FR.map(f => (f.spine[0][0] + f.spine[2][0]) / 2));
       const shape = Object.fromEntries(Object.entries(S.shapes.stand).filter(([k, v]) => typeof v === 'number' && Math.abs(v - (before[k] ?? 0)) > 1e-4).map(([k, v]) => [k, +v.toFixed(3)]));
       return { shape, tailLength: +(TAIL / tailRef()).toFixed(3), report: { stand: residual(tg, L1) }, bones: legBones(), want: BONES };
     }
-    const NAME = GAIT === 'walk' ? 'walkK' : 'runK', GROUP = GAIT === 'walk' ? 'stand' : 'run', OX = (St.W[0] + St.T[0]) / 2 - MIDX * SC;
+    const NAME = GAIT === 'walk' ? 'walkK' : 'runK', GROUP = GAIT === 'walk' ? 'walk' : 'run', OX = (St.W[0] + St.T[0]) / 2 - MIDX * SC;
     const g = (q, k) => [OX + q[0] * SC, FLOOR.b + (q[1] - PAW_Y) * SC + (k === undefined ? 0 : (FLOOR.f - FLOOR.b) * k / 3)];   // (k: a front leg's point, its paw on the front paws' floor)
     const deg = (a, b) => [Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI];
     const HANDLES = ['Hn', 'Wn', 'Wb', 'Mw', 'Mt', 'Tb', 'Tt', 'Et'];
