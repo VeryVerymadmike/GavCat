@@ -3491,23 +3491,44 @@ function bodyRef(){
   return bodyRef.m;
 }
 // the body's two circles by the legs (the user, 2026-12-28: "stabilize the circle sizes and placement to not make body change shape so often
-// during run and walk"): standing, walking and running (fx.circ) each circle is standing's size, never more than half its legs' line from
-// point 1 to point 3 (the front legs: the withers to the elbows, the back legs: the hips to the hocks, the two legs' lines' mean), and it
-// lies beside that line on the body's side, between its two ends: the chest's never out in front of the shoulders' line, the back's never
-// out behind the back legs'. Only where it is moved: the nearest place that keeps to that. w: how much (0 none … 1 all)
-const CIRCLE_RULE = { side:1, ends:1 };   // side: how much of the circle stays off the line's outside (1: all of it); ends: kept between 1 and 3
-function circleRule(p, which, C, r, R, w){
-  const sk = p.skel, L_ = p.legs, mean = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+// during run and walk"): standing, walking and running (fx.circ) each circle is standing's size, its diameter never more than its legs'
+// line from point 1 to point 3 (the front legs: the withers to the elbows, the back legs: the hips to the hocks, the two legs' lines' mean).
+// The chest's never reaches in front of the front legs' point 2 (the shoulders), along the body (hips → shoulders): only moved back if it
+// would. The back's hangs from the spine (M) on a handle of standing's length, no longer than the hips' line less the circle's radius, and
+// lies beside that line on the body's side, never out behind the back legs: its handle turned only as far as that needs (the user: "try
+// not to change the length of the handle"). w: how much (0 none … 1 all)
+const CIRCLE_RULE = { side:1 };   // side: how much of the back's circle stays off the hips' line's outside (1: all of it)
+function rearHandleRef(){
+  if (rearHandleRef.at === shapesAt) return rearHandleRef.h;
+  rearHandleRef.at = shapesAt; rearHandleRef.h = null;
+  const p = solveLegs(applyShape(addLife(POSES.stand, 0, 0, true))), rl = p.skel && p.skel.ctl && rearLine(p); if (rl) rearHandleRef.h = rl.len;
+  return rearHandleRef.h;
+}
+function circleRule(p, which, C, r, R, w, k = 1, M = null){
+  const sk = p.skel, L_ = p.legs, mean = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dot = (a, b) => a[0] * b[0] + a[1] * b[1];
   if (!sk || !L_ || !L_.fn || !L_.ff || !L_.bn || !L_.bf || w < 0.01) return [C, r];
   const J = sk.joints, BT = sk.bladeTop || {}, W = sk.ctl && sk.ctl.W, front = which === 'c';
   if (front && !W && !(BT.fn && BT.ff)) return [C, r];
   const A = front ? mean(BT.fn || W, BT.ff || W) : mean(L_.bn[0], L_.bf[0]), B = front ? mean(L_.fn[1], L_.ff[1]) : mean(L_.bn[2], L_.bf[2]);
   const L = dist(A, B); if (!(L > 4)) return [C, r];
-  const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], to = front ? mean(J.waistR, J.waistL) : mean(J.shoulderR, J.shoulderL);   // (inside: toward the other end)
-  let n = [-u[1], u[0]]; if ((to[0] - A[0]) * n[0] + (to[1] - A[1]) * n[1] < 0) n = [-n[0], -n[1]];
-  const r1 = Math.min(R, L / 2), t0 = (C[0] - A[0]) * u[0] + (C[1] - A[1]) * u[1], s0 = (C[0] - A[0]) * n[0] + (C[1] - A[1]) * n[1];
-  const t1 = t0 + (clamp(t0, r1, L - r1) - t0) * CIRCLE_RULE.ends, s1 = Math.max(s0, r1 * CIRCLE_RULE.side);
-  const C1 = [A[0] + u[0] * t1 + n[0] * s1, A[1] + u[1] * t1 + n[1] * s1];
+  const r1 = Math.min(R, L / 2); let C1 = C;
+  if (front){   // in front of the shoulders (the front legs' point 2) by no more than none
+    const H = mean(J.waistR, J.waistL), S2 = mean(J.shoulderR, J.shoulderL), fl = dist(H, S2) || 1, f = [(S2[0] - H[0]) / fl, (S2[1] - H[1]) / fl];
+    const over = dot([C[0] - H[0], C[1] - H[1]], f) + r1 - dot([mean(L_.fn[0], L_.ff[0])[0] - H[0], mean(L_.fn[0], L_.ff[0])[1] - H[1]], f);
+    if (over > 0) C1 = [C[0] - f[0] * over, C[1] - f[1] * over];
+  } else if (M){
+    const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], to = mean(J.shoulderR, J.shoulderL);
+    let n = [-u[1], u[0]]; if (dot([to[0] - A[0], to[1] - A[1]], n) < 0) n = [-n[0], -n[1]];   // (inside: toward the shoulders)
+    const h0 = rearHandleRef() ?? dist(M, C) / (k || 1), h = Math.max(0, Math.min(h0, L - r1)) * k, cl = dist(M, C) || 1;
+    let d = [(C[0] - M[0]) / cl, (C[1] - M[1]) / cl];
+    const sM = dot([M[0] - A[0], M[1] - A[1]], n), need = r1 * CIRCLE_RULE.side;
+    if (h > 0.5 && sM + h * dot(d, n) < need){   // turned toward the inside till it is off the line
+      const c = (need - sM) / h;
+      if (c >= 1) d = n; else { const su = dot(d, u) < 0 ? -1 : 1, q = Math.sqrt(1 - c * c); d = [n[0] * c + u[0] * q * su, n[1] * c + u[1] * q * su]; }
+    }
+    C1 = [M[0] + d[0] * h, M[1] + d[1] * h];
+    const s1 = dot([C1[0] - A[0], C1[1] - A[1]], n); if (s1 < need) C1 = [C1[0] + n[0] * (need - s1), C1[1] + n[1] * (need - s1)];   // (too near the line to turn off it)
+  }
   return [[C[0] + (C1[0] - C[0]) * w, C[1] + (C1[1] - C[1]) * w], r + (r1 - r) * w];
 }
 function bellyShape(p, B, free = false){
@@ -3554,7 +3575,7 @@ function bellyShape(p, B, free = false){
     m.cr = below(Cr).d / k; m.cc = below(Cc).d / k;
     if (ref){ Cr = atLeast(Cr, BODY_MIN.c * ref.cr * k); Cc = atLeast(Cc, BODY_MIN.c * ref.cc * k); }
     const cw = clamp(p.fx.circ || 0, 0, 1), st = S.shapes.stand || {};   // (by the legs, standing's size: see circleRule)
-    if (cw > 0.01){ [Cc, rc] = circleRule(p, 'c', Cc, rc, BELLY_FRONT.r * clamp(st.bellyRc ?? 1, 0.2, 4) * k, cw); [Cr, rr] = circleRule(p, 'b', Cr, rr, BELLY_FRONT.r * clamp(st.bellyRb ?? 1, 0.2, 4) * k, cw); }
+    if (cw > 0.01){ [Cc, rc] = circleRule(p, 'c', Cc, rc, BELLY_FRONT.r * clamp(st.bellyRc ?? 1, 0.2, 4) * k, cw); [Cr, rr] = circleRule(p, 'b', Cr, rr, BELLY_FRONT.r * clamp(st.bellyRb ?? 1, 0.2, 4) * k, cw, k, rl.base); }
     const d = [Cc[0] - Cr[0], Cc[1] - Cr[1]], L = Math.hypot(d[0], d[1]); if (L <= Math.abs(rr - rc) + 1) return null;
     const e = [d[0] / L, d[1] / L], a = (rr - rc) / L, b = Math.sqrt(1 - a * a);
     let n = [a * e[0] - b * e[1], a * e[1] + b * e[0]]; if (n[0] * nx + n[1] * ny < 0) n = [a * e[0] + b * e[1], a * e[1] - b * e[0]];
