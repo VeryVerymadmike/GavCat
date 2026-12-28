@@ -5,9 +5,12 @@
 // curve (its handles: the neck, the back, the loin), the back toe, and a paw stands when its lower edge is within 3 px of the floor
 const { open } = require('../furcheck/common'), fs = require('fs');
 const MAP = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), ONLY = process.argv[4] || 'all';
+// GAV_LEGS=1: each leg Gav's own bones, only their directions the photo's (the user's kitten legs, 2026-12-24: solveLegs holds every leg to
+// standing's bones, so a photo leg longer than his can't be reached, and the fit pushed the points ever further: a front leg 5 × its length)
+const GAV_LEGS = !!process.env.GAV_LEGS;
 (async () => {
   const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: 1 });
-  const res = await pg.evaluate(([MAP, ONLY]) => {
+  const res = await pg.evaluate(([MAP, ONLY, GAV_LEGS]) => {
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
     const len = a => Math.hypot(a[0], a[1]), unit = a => mul(a, 1 / (len(a) || 1)), dot = (a, b) => a[0] * b[0] + a[1] * b[1];
     // the spine's handles, as the skeleton drags them, for the fit to move (this page only)
@@ -56,7 +59,7 @@ const MAP = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), ONLY = process
       const s = Lwt / BACK[set], P = q => mul(sub(q, f.T), s);   // (photo → cat units: one size for the set, see BACK)   // photo → cat units, T at 0
       const W = P(f.W), T = [0, 0], M = P(f.M), u = unit(sub(W, T)), v = [-u[1], u[0]];
       const seg0 = (Q, i) => s * len(sub(Q[i + 1], Q[i])), ratio = {}, nb = l => l[0] === 'f' ? 2 : 3, mine = l => Array.from({ length: nb(l) }, (_, i) => bone(l, i)).reduce((a, v) => a + v, 0);
-      const grow = (Q, l) => Math.max(1, mine(l) / Array.from({ length: nb(l) }, (_, i) => seg0(Q, i)).reduce((a, v) => a + v, 0)), segL = (Q, l, i) => seg0(Q, i) * grow(Q, l);   // (a photo bone's length, to Gav's back; the paws, 4 → 5, stay Gav's)
+      const grow = (Q, l) => { const g = mine(l) / Array.from({ length: nb(l) }, (_, i) => seg0(Q, i)).reduce((a, v) => a + v, 0); return GAV_LEGS ? g : Math.max(1, g); }, segL = (Q, l, i) => seg0(Q, i) * grow(Q, l);   // (a photo bone's length, to Gav's back; the paws, 4 → 5, stay Gav's)
       const glob = (o, lq) => add(o, add(mul(u, lq[0]), mul(v, lq[1])));
       const tg = { W, T, M, head: P(f.H) };   // (the head where the photo has it, its point the middle of the skull: the mapping page shows Gav's head there. Till 2026-12-23 only its way from the withers, at Gav's neck's length)
       // the spine's handles: each as far and as much to the side of its point as in the photo (the head's from the head as Gav has it)
@@ -71,6 +74,7 @@ const MAP = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), ONLY = process
         ratio[l] = (seg0(ph, 0) + seg0(ph, 1)) / (bone(l, 0) + bone(l, 1));
         tg[l + '0'] = sh; tg[l + '1'] = el; tg[l + '2'] = wr; tg[l + 'a'] = [Math.atan2(ph[3][1] - ph[2][1], ph[3][0] - ph[2][0]) * 180 / Math.PI];
         toes[l] = add(wr, mul(unit(sub(ph[3], ph[2])), bone(l, 2)));
+        if (GAV_LEGS) tg[l + '3'] = toes[l];   // (the paw: a leg is worked out from its top to its paw, see solveLegs)
       }
       for (const l of ['bn', 'bf']){
         const ph = f[l], hip = glob(T, rootB[l]), kn = add(hip, mul(unit(sub(ph[1], ph[0])), segL(ph, l, 0))), hk = add(kn, mul(unit(sub(ph[2], ph[1])), segL(ph, l, 1)));
@@ -78,6 +82,7 @@ const MAP = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), ONLY = process
         ratio[l] = (seg0(ph, 0) + seg0(ph, 1) + seg0(ph, 2)) / (bone(l, 0) + bone(l, 1) + bone(l, 2));
         tg[l + '0'] = hip; tg[l + '1'] = kn; tg[l + '2'] = hk; tg[l + '3'] = ball; tg[l + 'a'] = [Math.atan2(ph[4][1] - ph[3][1], ph[4][0] - ph[3][0]) * 180 / Math.PI];
         toes[l] = add(ball, mul(unit(sub(ph[4], ph[3])), bone(l, 3)));
+        if (GAV_LEGS) tg[l + '4'] = toes[l];
       }
       // where it goes: on the floor, its lowest paw on it (as the photo has it); in the air, its middle where the pose has it
       // (a paw stands when its lower edge, points 4 and 5 and the paw's thickness as the mapping page draws it, is within 3 px of the floor)
@@ -89,7 +94,7 @@ const MAP = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), ONLY = process
       if (grounded) dy = floorY - lowT; else dy = Math.min(dy, floorY - 6 - lowT);
       const sh = [midC[0] - midT[0], dy];
       for (const k in tg) if (tg[k].length === 2) tg[k] = add(tg[k], sh);
-      lens(name, ratio); stateEdit = name; freeSettle(tg, 'W');
+      if (!GAV_LEGS) lens(name, ratio); stateEdit = name; freeSettle(tg, 'W');
       // the tail: its curve (tail point → tip, the spine's last) through the photo's middle of the tail
       // (the photo's middle of the tail only says which way it curves, the user 2026-12-23: pulled through it, the curve bent sharply there.
       // Each end's handle a little past half way toward it, so the tail is one soft curve)
@@ -107,7 +112,7 @@ const MAP = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), ONLY = process
       report[name].targets = Object.fromEntries(Object.entries(tg).map(([k, q]) => [k, q.map(x => +x.toFixed(1))]));
     }
     return { out, report };
-  }, [MAP, ONLY]);
+  }, [MAP, ONLY, GAV_LEGS]);
   fs.writeFileSync(process.argv[3], JSON.stringify(res, null, 1));
   for (const [k, r] of Object.entries(res.report)) console.log(k, r.grounded ? 'floor' : 'air', 'mean', r.mean, 'worst', r.worst, Object.entries(r.per).filter(([, e]) => e > 6).map(([a, e]) => a + ':' + e).join(' '));
   console.log(errs.filter(e => !/GPU stall/.test(e)).slice(0, 5));

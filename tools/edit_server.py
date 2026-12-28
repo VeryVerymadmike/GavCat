@@ -28,6 +28,15 @@ class Handler(SimpleHTTPRequestHandler):
         if path == '/fur/__save': return self.save_fur()
         if path == '/reference/walk-run/__save': return self.save_walkrun()
         if path == '/reference/jump/__save': return self.save_jump()
+        if path == '/reference/walk-run2/__save': return self.save_walkrun2()
+        if path == '/reference/walk-gav/__save': return self.save_walkgav()
+        if path == '/reference/walk-sheet/__save': return self.save_walksheet()
+        if path == '/reference/walk-cycle/__save': return self.save_walkcycle()
+        if path == '/reference/walk-video/__save': return self.save_walkvideo()
+        if path == '/reference/run-video/__save': return self.save_runvideo()
+        # the cat page's panel (cat-stretch.html / index.html at the top) and only it: a save meant for a page this server doesn't know
+        # never lands in the source as settings (a mapper set's save to an older server wrote its map into DEFAULTS)
+        if path != '/__save': return self.reply(404, {'error': 'no save here for ' + path})
         try:
             J = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
             assert isinstance(J, dict), 'settings must be an object'
@@ -55,7 +64,7 @@ class Handler(SimpleHTTPRequestHandler):
             print('fur save failed:', e); return self.reply(400, {'error': str(e)})
         self.reply(200, {'ok': True})
     # the photos' mapping page (reference/mapper.html): a whole map into reference/walk-run/map.json or reference/jump/map-gav.json
-    def save_map(self, out, parts):
+    def save_map(self, out, parts, npts=5, keep=(), loop=None):   # keep: frames saved as the file has them (locked in the page); loop: (a, b), b saved as a again
         try:
             J = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
             assert isinstance(J, dict), 'the map must be an object'
@@ -71,7 +80,10 @@ class Handler(SimpleHTTPRequestHandler):
                 for k in keys:
                     m = frames.get(k); assert isinstance(m, dict), f'photo {k} is missing'
                     for l in ('fn', 'ff', 'bn', 'bf'):
-                        P = m.get(l); assert isinstance(P, list) and len(P) == 5 and all(isinstance(q, list) and len(q) == 2 and all(isinstance(v, (int, float)) for v in q) for q in P), f'photo {k}: {l} needs 5 points'
+                        P = m.get(l); assert isinstance(P, list) and len(P) == npts and all(isinstance(q, list) and len(q) == 2 and all(isinstance(v, (int, float)) for v in q) for q in P), f'photo {k}: {l} needs {npts} points'
+            for k in keep:
+                if k in old: J[k] = old[k]
+            if loop and loop[0] in J: J[loop[1]] = { **J[loop[0]], 'locked': True }
             with LOCK:
                 with open(out + '.tmp', 'w') as f: json.dump(J, f, indent=1)
                 os.replace(out + '.tmp', out)
@@ -80,6 +92,18 @@ class Handler(SimpleHTTPRequestHandler):
         self.reply(200, {'ok': True})
     def save_walkrun(self):
         return self.save_map(os.path.join(ROOT, 'reference', 'walk-run', 'map.json'), [(None, [str(k) for k in range(1, 25)])])
+    def save_walkrun2(self):   # the walk into a run drawn in 30 frames (reference/walk-run2/sheet.png): legs of 6 points
+        return self.save_map(os.path.join(ROOT, 'reference', 'walk-run2', 'map.json'), [(None, [str(k) for k in range(1, 31)])], 6)
+    def save_walksheet(self):  # a walking stride made from the drawn sheet (tools/blendmap/closewalk.py): 9 is 1 again
+        return self.save_map(os.path.join(ROOT, 'reference', 'walk-sheet', 'map.json'), [(None, [str(k) for k in range(1, 10)])], 6, loop=('1', '9'))
+    def save_walkcycle(self):  # the walk cycle drawn in 5 frames (tools/blendmap/cycle2map.js): 1, the run's last, never changed; 9 is 2 (standing) again
+        return self.save_map(os.path.join(ROOT, 'reference', 'walk-cycle', 'map.json'), [(None, [str(k) for k in range(1, 10)])], 6, keep=('1',), loop=('2', '9'))
+    def save_walkvideo(self):  # the 3D cat's walk from the video, 18 frames at 12 a second (tools/blendmap/video2map.js): 19 is 1 again
+        return self.save_map(os.path.join(ROOT, 'reference', 'walk-video', 'map.json'), [(None, [str(k) for k in range(1, 20)])], 6, loop=('1', '19'))
+    def save_runvideo(self):   # the same cat's run from a video, 12 frames at 12 a second (tools/blendmap/video2map.js): 13 is 1 again
+        return self.save_map(os.path.join(ROOT, 'reference', 'run-video', 'map.json'), [(None, [str(k) for k in range(1, 14)])], 6, loop=('1', '13'))
+    def save_walkgav(self):    # Gav's own walk, a stride in 8 frames and 9 = 1 again (tools/blendmap/gav2map.js): 1, the run's last, and 9 are never changed
+        return self.save_map(os.path.join(ROOT, 'reference', 'walk-gav', 'map.json'), [(None, [str(k) for k in range(1, 10)])], 6, keep=('1', '9'))
     def save_jump(self):
         return self.save_map(os.path.join(ROOT, 'reference', 'jump', 'map-gav.json'), [('close', [f'{k:02d}' for k in range(2, 17)]), ('far', [str(k) for k in range(1, 8)]), ('scare', [str(k) for k in range(1, 8)])])
 

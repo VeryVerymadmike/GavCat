@@ -7,7 +7,9 @@
      Drag any point, click a leg to say whether it is the near or the far one. Open it from the edit server
      (python3 tools/edit_server.py → http://127.0.0.1:8766/reference/mapper.html): every change is saved there. Gav's moves are then
      fitted to it (tools/jumpmap/README.md). -->
+<script>if (parent !== window) document.documentElement.classList.add('in');   // (inside the cat page's Map: its Cat | Fur | Map | Animation is top right)</script>
 <style>
+  html.in #head{padding-right:350px}
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: flex; font: 14px/1.4 system-ui, sans-serif; background: #1b1d22; color: #e6e6e6; }
@@ -53,7 +55,7 @@
   <div>
     <h2>Photo</h2>
     <div id="frames"></div>
-    <div class="muted" style="margin-top:6px" id="note"></div>
+    <div class="muted" style="display:none" id="note"></div>
   </div>
   <div>
     <label><input type="checkbox" id="done"> This photo's mapping is right</label>
@@ -64,30 +66,21 @@
     <div><span class="sw" style="background:#dd5e5e"></span>Front leg, far</div>
     <div><span class="sw" style="background:#3a7dff"></span>Back leg, near</div>
     <div><span class="sw" style="background:#5c88dd"></span>Back leg, far</div>
-    <div><span class="sw" style="background:#18c418"></span>Spine: 1 head (the middle of the skull: the dashed yellow outline is Gav's head there, as big to the set's photo cat as his to him, H to hide it) · 2 withers · 3 middle · 4 tail root. ◆ handles bend it, as on Gav's skeleton: between 1 and 2 the neck</div>
-    <div><span class="sw" style="background:#c85aff"></span>Tail: root · middle · tip</div>
+    <div><span class="sw" style="background:#18c418"></span>Spine: head · withers · middle · tail root</div>
+    <div><span class="sw" style="background:#c85aff"></span>Tail: root · tip</div>
     <div><span class="sw" style="background:#fff;height:2px"></span>Floor</div>
   </div>
-  <div>
-    <h2>Points</h2>
-    <div class="muted">Front legs: 1 top of the shoulder blade · 2 shoulder · 3 elbow · 4 wrist · 5 paw tip.<br>
-      Back legs: 1 hip · 2 knee · 3 hock (heel) · 4 ball of the foot · 5 toe tip.</div>
-  </div>
-  <div>
-    <h2>How</h2>
-    <div class="muted">Drag a point to move it. Drag a leg's line to move the whole leg. Click a leg to say whether it is
-      the near or the far one: the two legs of the pair swap if you change it. Drag the floor line by its handle on the right. The band round points 4 and 5 is the paw's size: a paw standing on
-      the floor touches the line with its lower edge (a white rim round it when it goes under; click the leg and "Paw on the floor" sets it down). Its length is Gav's paw's: point 5 turns round 4, it doesn't stretch.<br>
-      <kbd>←</kbd> <kbd>→</kbd> photo · <kbd>⌘Z</kbd> undo · <kbd>G</kbd> grid · <kbd>+</kbd> <kbd>−</kbd> zoom</div>
-  </div>
+  <div class="muted"><kbd>←</kbd> <kbd>→</kbd> frame · <kbd>⌘Z</kbd> undo · <kbd>G</kbd> grid · <kbd>O</kbd> guides · <kbd>+</kbd> <kbd>−</kbd> zoom</div>
   <div class="row">
-    <button class="btn" id="swapF" type="button">Swap front legs</button>
-    <button class="btn" id="swapB" type="button">Swap back legs</button>
+    <button class="btn" id="swapF" type="button" style="display:none">Swap front legs</button>
+    <button class="btn" id="swapB" type="button" style="display:none">Swap back legs</button>
     <button class="btn" id="floorUp" type="button" title="The floor to the lower edge of the lowest paw">Floor under the paws</button>
   </div>
   <div class="row">
     <button class="btn" id="undo" type="button">Undo</button>
     <button class="btn" id="grid" type="button">Grid</button>
+    <button class="btn" id="prevBtn" type="button" title="The frame before's lines, faded grey behind this frame's; with Walk (Gav) also the frame after, dashed blue, and orange halfway between (P)">Previous frame</button>
+    <button class="btn" id="guideBtn" type="button" title="The frame after, dashed blue, and orange halfway between the frames before and after: where this frame's points go for the move to run on evenly (O)">Guides</button>
     <button class="btn" id="headBtn" type="button" title="Gav's head where it will be: his head as he stands, round the head point, as big as his head is to his back, the set's (H)">Gav's head</button>
     <button class="btn" id="zout" type="button">−</button>
     <button class="btn" id="zfit" type="button">Fit</button>
@@ -103,30 +96,37 @@
   <div id="stage"><svg id="svg"></svg></div>
   <div id="pop"><div class="t" id="popT"></div><div class="row"><button class="btn" id="popN" type="button">Near</button><button class="btn" id="popF" type="button">Far</button><button class="btn" id="popFloor" type="button">Paw on the floor</button></div></div>
 </div>
+<script src="legs-lock.js"></script>
 <script>
-// where each photo is in photos.jpg (as tools/jumpmap/view-walkrun.js has it)
-const ROWS = [108, 353, 594, 850], RH = [219, 215, 224, 213], X0 = 303, CW = 324.7;
-const wrBox = n => { const i = n - 1, c = i % 6, r = Math.floor(i / 6); return { href: 'walk-run/photos.jpg', x: X0 + c * CW, y: ROWS[r], w: CW, h: RH[r], iw: 2532, ih: 1170 }; };
+// an error shows at the top of the page (the page stopped with nothing on it: say what it met)
+addEventListener('error', e => { const h = document.getElementById('sub'); if (h){ h.textContent = 'Error: ' + e.message + ' (line ' + e.lineno + ')'; h.style.color = '#ff8a7a'; } });
+addEventListener('unhandledrejection', e => { const h = document.getElementById('sub'); if (h){ h.textContent = 'Error: ' + (e.reason && e.reason.message || e.reason); h.style.color = '#ff8a7a'; } });
 // the jumps: a picture a frame (its size read as it loads)
 const SIZE = {};
 const jumpBox = href => ({ href, x: 0, y: 0, w: SIZE[href][0], h: SIZE[href][1], iw: SIZE[href][0], ih: SIZE[href][1] });
-const WR_KEY = { 1: 'Walk: a back paw lands', 4: 'Walk: a front paw lands', 9: 'Run: Setting off', 24: 'Run: Front paws land', 18: 'Run: Back paws land',
-  21: 'Run: Push off', 22: 'Run: In the air', 15: 'Run: Landing', 2: 'Run: Stopping' };
 const SETS = {
-  'walk-run': { name: 'Walk, run', map: 'walk-run/map.json', save: 'walk-run/__save', part: D => D, frames: Array.from({ length: 24 }, (_, i) => String(i + 1)),
-    img: n => wrBox(+n), key: WR_KEY, what: n => (+n <= 6 ? 'walking' : +n <= 12 ? 'speeding up' : 'running'),
-    note: '1–6 walking · 7–12 speeding up · 13–24 running. <u><b>Underlined</b></u>: Gav has a key frame made from it. ✓: you marked it right.' },
-  'jump-close': { name: 'Close jump', map: 'jump/map-gav.json', save: 'jump/__save', part: D => D.close, frames: Array.from({ length: 15 }, (_, i) => String(i + 2).padStart(2, '0')),
-    img: n => jumpBox(`jump/close-${n}.png`), key: {}, what: () => 'close jump: a cat leaping a wall',
-    note: 'A cat leaping a wall, frames 02–16. Each is a position of Gav’s close jump. ✓: you marked it right.' },
-  'jump-far': { name: 'Far jump', map: 'jump/map-gav.json', save: 'jump/__save', part: D => D.far, frames: Array.from({ length: 7 }, (_, i) => String(i + 1)),
-    img: n => jumpBox(`jump/far-${n}.png`), key: {}, what: () => 'far jump: a cat’s long leap',
-    note: 'A cat’s long leap, frames 1–7. Each is a position of Gav’s far jump. In 2–5 the cat is in the air: no floor there, the jump’s arc sets its height (“Floor under the paws” puts one back). ✓: you marked it right.' },
-  'jump-scare': { name: 'Scared jump', map: 'jump/map-gav.json', save: 'jump/__save', part: D => D.scare, frames: Array.from({ length: 7 }, (_, i) => String(i + 1)),
-    img: n => jumpBox(`jump/scare-${n}.png`), key: {}, flip: ['1', '2'], what: n => 'scared jump: ' + ['on its back, the top', 'on its back, turning', 'on its back, head round', 'turning over', 'head and front paws down', 'dropping, legs down', 'landed, arched'][n - 1],
-    note: 'A cat turning over in the air, frames 1–7 (the top of the picture first). The jump goes up through them from 7 to 1 and comes down from 1 to 7. My first guess on each: put the points right. In 1–6 the cat is in the air: no floor there. ✓: you marked it right.' },
+  // (2026-12-28, the user: the old walk and run sets went: Walk, run (drawn), Walk, Walk (drawn cycle). Their maps stay in walk-run2/,
+  // walk-sheet/, walk-cycle/, and the sets themselves in git before this change)
+  // the 3D cat's walk from a video (walk-video/, tools/blendmap/video2map.js, the user 2026-12-27: "a full walk cycle of this cat with 12
+  // frames per second ready to be mapped"): the walk's own frames out of the recording, every other one (12 a second), 1 the near front paw
+  // coming down. 19 is 1 again (it follows 18: loopLast). Each picture mirrored to face right, its back as high over the floor as standing's
+  'walk-video': { name: 'Walk (video, 12/s)', map: 'walk-video/map.json', save: 'walk-video/__save', part: D => D, frames: Array.from({ length: 19 }, (_, i) => String(i + 1)), pts: 6, tailCurve: true,
+    ground: true, guides: true, loopLast: true, lock: true,   // lock: the legs' 1–2, 4–5, 5–6 as long as legs-lock.js has them (the user 2026-12-28)
+    img: n => { const b = M[n].box; return { href: `walk-video/${+n === 19 ? 1 : n}.png`, x: 0, y: 0, w: b[2], h: b[3], iw: b[2], ih: b[3] }; },
+    key: { 1: 'the near front paw coming down', 19: 'frame 1 again: the stride come round (it follows 18)' },
+    what: n => (+n === 19 ? 'the walk come round: frame 18 in grey goes into it' : `walking, ${((+n - 1) / 12).toFixed(2)} s into the stride (video frame ${M[n].video})`),
+    note: 'A 3D cat walking, from the video: one whole stride, 18 frames at 12 a second (1.5 s), each a frame of the walk itself (the recording shows some twice and skips others: those are left out). 1 is the near front paw coming down; 18 goes into 1 as each frame goes into the next. 19 is 1 again and follows it. Each frame is mirrored to face right, its back as high over the floor as standing’s, its paws on that floor. The points start as standing set on each frame’s back: map them on the cat. Guides (O): dashed blue the frame after, orange halfway between the frames before and after. ✓: you marked it right.' },
+  // the same cat running, from a second video (run-video/, tools/blendmap/video2map.js, the user 2026-12-27: "i also found the running of
+  // same cat"; the walk and the run are to replace Gav's own and go into each other): its stride of 1 s, 12 frames at 12 a second, 1 the
+  // near front paw coming down as the walk's 1, so the two can hand over there. 13 is 1 again (loopLast). The same size as the walk's cat
+  'run-video': { name: 'Run (video, 12/s)', map: 'run-video/map.json', save: 'run-video/__save', part: D => D, frames: Array.from({ length: 13 }, (_, i) => String(i + 1)), pts: 6, tailCurve: true,
+    ground: true, guides: true, loopLast: true, lock: true, solve3: true,   // solve3: 2–3 and 3–4 the walk's too, point 3 found from 2 and 4 (only its side is dragged)
+    img: n => { const b = M[n].box; return { href: `run-video/${+n === 13 ? 1 : n}.png`, x: 0, y: 0, w: b[2], h: b[3], iw: b[2], ih: b[3] }; },
+    key: { 1: 'the near front paw coming down (as the walk’s 1)', 13: 'frame 1 again: the stride come round (it follows 12)' },
+    what: n => (+n === 13 ? 'the run come round: frame 12 in grey goes into it' : `running, ${((+n - 1) / 12).toFixed(2)} s into the stride (video frame ${M[n].video})`),
+    note: 'The same cat running, from the video: one whole stride, 12 frames at 12 a second (1 s), each a frame of the run itself. 1 is the near front paw coming down, the same moment as the walk’s 1, so a walk and a run can hand over there; 12 goes into 1 as each frame goes into the next. 13 is 1 again and follows it. Mirrored to face right, the cat as big as in the walk, its paws on the floor. The points start as the walk’s frame 1, moved onto each frame’s tail root: map them on the cat. Guides (O): dashed blue the frame after, orange halfway between the frames before and after. ✓: you marked it right.' },
 };
-const q0 = new URLSearchParams(location.search), SETK = SETS[q0.get('set')] ? q0.get('set') : localStorage.getItem('mapper-set') || 'walk-run', SET = SETS[SETK];
+const q0 = new URLSearchParams(location.search), SETK = SETS[q0.get('set')] ? q0.get('set') : SETS[localStorage.getItem('mapper-set')] ? localStorage.getItem('mapper-set') : 'walk-video', SET = SETS[SETK];
 const KEY = SET.key, FR = SET.frames, box = n => { const b = SET.img(n); return [b.x, b.y, b.w, b.h]; };
 const LEGS = {
   fn: { name: 'Front leg', col: '#ff3c3c', pair: 'ff', near: true },
@@ -135,7 +135,7 @@ const LEGS = {
   bf: { name: 'Back leg', col: '#5c88dd', pair: 'bn', near: false },
 };
 const $ = id => document.getElementById(id), svg = $('svg');
-let D = null, M = null, n = q0.get('photo') || localStorage.getItem('mapper-photo-' + SETK) || (SETK === 'walk-run' && localStorage.getItem('walkrun-mapper-photo')) || FR[0];
+let D = null, M = null, n = q0.get('photo') || localStorage.getItem('mapper-photo-' + SETK) || FR[0];
 if (!FR.includes(n)) n = FR.find(k => +k === +n) || FR[0];
 let GAV_HEAD = null, headOn = localStorage.getItem('mapper-head') !== '0';
 // Gav's head size (his Head size, standing's): read from the cat's own saved settings; set here, it goes to the cat (see setHeadSize)
@@ -150,12 +150,13 @@ function setHeadSize(v){
   headSize = v; $('headSizeOut').textContent = v.toFixed(2); render();
   clearTimeout(headT); headT = setTimeout(() => { const m = { v, at: Date.now() }; localStorage.setItem('gav-head-size', JSON.stringify(m)); if (headChan) headChan.postMessage(m); }, 150);
 }   // Gav's head outline (gav-head.json), shown round the head point
-let zoom = 0, grid = true, sel = null, drag = null, hist = [], saveT = 0;
+let prevOn = localStorage.getItem('mapper-prev') !== '0', guideOn = localStorage.getItem('mapper-guides') !== '0', zoom = 0, grid = true, sel = null, drag = null, hist = [], saveT = 0;
 
 // a chain's points: get / set. The spine is Gav's: 1 head, 2 withers, 3 middle, 4 tail root (m.head, m.spine), a curve between each
 // two bent by their handles (m.h, as on Gav's skeleton: Hn the head's and Wn the withers' bend the neck, Wb / Mw the back, Mt / Tb
 // the loin). The tail's root is the spine's last point
 const chainPts = (m, k) => k === 'spine' ? [m.head, ...m.spine] : m[k];
+const TAIL_HANDLES = [['Tt', 0], ['Et', 2]];   // the tail's (SET.tailCurve): from its root, into its tip
 const HANDLES = [['Hn', 0, 1], ['Wn', 1, 0], ['Wb', 1, 2], ['Mw', 2, 1], ['Mt', 2, 3], ['Tb', 3, 2]];   // handle, its point, toward which
 const r1 = q => q.map(v => Math.round(v * 10) / 10);
 function setPt(m, k, i, q){
@@ -184,18 +185,50 @@ function addHandles(m){
 const backOf = m => Math.hypot(m.spine[0][0] - m.spine[2][0], m.spine[0][1] - m.spine[2][1]);
 const setBack = () => { const v = FR.map(k => M[k] && M[k].spine ? backOf(M[k]) : 0).filter(x => x > 0).sort((a, b) => a - b), h = v.length >> 1; return v.length ? (v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2) : 100; };
 const pawR = m => 0.04 * setBack();
-const pawLow = (m, k) => Math.max(m[k][3][1], m[k][4][1]) + pawR(m);
+const PI = m => (SET.pts || 5) - 2;   // (the paw's first point: 4 of 5, 5 of 6)
+// a frame d on from frame k (SET.cycle: round its frames)
+function cycStep(k, d){ const C = SET.cycle, i = FR.indexOf(k);
+  if (C){ const a = FR.indexOf(C[0]), b = FR.indexOf(C[1]); if (i >= a && i <= b) return FR[a + (((i - a + d) % (b - a + 1)) + (b - a + 1)) % (b - a + 1)]; }
+  return FR[i + d]; }
+// the walk's pace in a cycle (SET.cycle): how far a paw on the floor goes back against its leg's top from one frame to the next, the middle
+// of every such step of the mapping (a paw down in both frames, going back)
+function footPace(){ const C = SET.cycle, a = FR.indexOf(C[0]), b = FR.indexOf(C[1]), v = [];
+  for (let i = a; i <= b; i++){ const A = M[FR[i]], B = M[cycStep(FR[i], 1)], j = PI(A);
+    for (const k of Object.keys(LEGS)) if (pawLow(A, k) > A.floor - 3 && pawLow(B, k) > B.floor - 3){ const d = (A[k][j][0] - A[k][0][0]) - (B[k][j][0] - B[k][0][0]); if (d > 0) v.push(d); } }
+  v.sort((x, y) => x - y); return v.length ? v[v.length >> 1] : 0; }
+const pawLow = (m, k) => Math.max(m[k][PI(m)][1], m[k][PI(m) + 1][1]) + pawR(m);
 // a paw's length (point 4 to 5) is Gav's: 10.92 of his 95.53 from withers to tail root, on every leg (2026-12-23), so on a photo
 // that share of its own withers to tail root. Points 4 and 5 turn round each other but never stretch
 const PAW_LEN = 10.92 / 95.53;
-const pawLen = m => PAW_LEN * setBack();
+const pawLen = m => SET.lock ? LegsLock.LEG_LOCK.f[4] : (SET.pts === 6 ? 7.8 / 95.53 : PAW_LEN) * setBack();   // (locked: 5 → 6 the walk's, legs-lock.js)  (6 points: Gav's paw to toe, 5 → 6)
+const lockAll = m => { if (SET.lock && !m.floorGuess) LegsLock.lockLegs(m, m.floor - pawR(m), !!SET.solve3); };   // (each frame's legs to legs-lock.js's lengths, SET.lock)
 function fixPaws(m){
   for (const k in LEGS){
-    const a = m[k][3], b = m[k][4], d = Math.hypot(b[0] - a[0], b[1] - a[1]), L = pawLen(m), u = d > 1e-6 ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : [1, 0];
-    m[k][4] = r1([a[0] + u[0] * L, a[1] + u[1] * L]);
+    const i = PI(m), a = m[k][i], b = m[k][i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), L = pawLen(m), u = d > 1e-6 ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : [1, 0];
+    m[k][i + 1] = r1([a[0] + u[0] * L, a[1] + u[1] * L]);
   }
 }
-function pawOnFloor(m, k){ const dy = m.floor - pawLow(m, k); for (const i of [3, 4]) m[k][i] = r1([m[k][i][0], m[k][i][1] + dy]); }
+// a paw never under the floor (dragging): 5 no lower than standing on it, and 6 turned round 5 till it is no lower either, so a paw put
+// down lies on the floor's own level, the same in every leg and frame (the user, 2026-12-27)
+function pawAbove(m, k){
+  if (m.floorGuess || !LEGS[k]) return;
+  const i = PI(m), lim = m.floor - pawR(m), L = pawLen(m), a = m[k][i];
+  if (a[1] > lim) m[k][i] = r1([a[0], lim]);
+  const A = m[k][i], b = m[k][i + 1];
+  if (b[1] > lim){ const dy = lim - A[1], dx = Math.sqrt(Math.max(0, L * L - dy * dy)); m[k][i + 1] = r1([A[0] + (b[0] >= A[0] ? dx : -dx), lim]); }
+}
+function pawOnFloor(m, k){ const dy = m.floor - pawLow(m, k); for (const i of [PI(m), PI(m) + 1]) m[k][i] = r1([m[k][i][0], m[k][i][1] + dy]); }
+// the tail as Gav's: one curve from its root to its tip, bent by two handles (m.h.Tt from the root, m.h.Et into the tip), with SET.tailCurve
+// (the user, 2026-12-27). Made from the tail's middle point where a frame has none yet (the curve through it); its middle point is then
+// kept where the curve's middle is, for what reads it
+const bez3 = (a, b, c, d, t) => [0, 1].map(j => (1 - t) ** 3 * a[j] + 3 * (1 - t) ** 2 * t * b[j] + 3 * (1 - t) * t * t * c[j] + t ** 3 * d[j]);
+function tailHandles(m){
+  if (!SET.tailCurve || !m.tail) return;
+  const [T, Mi, E] = m.tail;
+  if (!m.h.Tt || !m.h.Et){ const Q = [2 * Mi[0] - (T[0] + E[0]) / 2, 2 * Mi[1] - (T[1] + E[1]) / 2];
+    m.h.Tt = r1([T[0] + (Q[0] - T[0]) * 2 / 3, T[1] + (Q[1] - T[1]) * 2 / 3]); m.h.Et = r1([E[0] + (Q[0] - E[0]) * 2 / 3, E[1] + (Q[1] - E[1]) * 2 / 3]); }
+  m.tail[1] = r1(bez3(T, m.h.Tt, m.h.Et, E, 0.5));
+}
 const spinePath = m => { const P = chainPts(m, 'spine'), H = m.h, f = q => q.join(',');
   return `M${f(P[0])} C${f(H.Hn)} ${f(H.Wn)} ${f(P[1])} C${f(H.Wb)} ${f(H.Mw)} ${f(P[2])} C${f(H.Mt)} ${f(H.Tb)} ${f(P[3])}`; };
 // a smooth line through points (Catmull-Rom as Béziers): the tail
@@ -225,7 +258,7 @@ $('note').innerHTML = SET.note;
 function scale(){
   const [, , w, h] = box(n), main = $('main');
   const fit = Math.min((main.clientWidth - 28) / w, (main.clientHeight - 80) / h);
-  return Math.max(1, fit * (zoom ? Math.pow(1.25, zoom) : 1));
+  return Math.max(0.25, fit * (zoom ? Math.pow(1.25, zoom) : 1));   // (smaller than its pixels too: a tall picture whole in the window)
 }
 
 function render(){
@@ -246,27 +279,61 @@ function render(){
       ['earL', 'earR', 'skull'].map(k => `<path d="${path(GAV_HEAD[k])}"/>`).join('') + '</g>';
   }
   // the floor, with its handle on the right
-  if (!m.floorGuess) g += `<line x1="0" y1="${m.floor}" x2="${w}" y2="${m.floor}" stroke="#fff" stroke-width="${1.5 * u}" stroke-dasharray="${6 * u} ${4 * u}"/>
+  // (a set drawn on one sheet: each row's ground is the sheet's own line, the same for every frame in it, not moved by hand: the user
+  // 2026-12-26, so the cat changes height only where the drawing does)
+  if (SET.ground) g += `<line x1="0" y1="${m.floor}" x2="${w}" y2="${m.floor}" stroke="#ff3cc8" stroke-width="${2 * u}"/><text x="${6 * u}" y="${m.floor - 5 * u}" font-size="${12 * u}" fill="#ff3cc8">ground</text>`;
+  else if (!m.floorGuess) g += `<line x1="0" y1="${m.floor}" x2="${w}" y2="${m.floor}" stroke="#fff" stroke-width="${1.5 * u}" stroke-dasharray="${6 * u} ${4 * u}"/>
     <rect class="pt" data-k="floor" x="${w - 14 * u}" y="${m.floor - 5 * u}" width="${12 * u}" height="${10 * u}" rx="${2 * u}" fill="#fff"/>`;
   const chain = (k, P, col, thick) => {
-    const pts = P.map(q => q.join(',')).join(' '), d = k === 'spine' ? spinePath(m) : k === 'tail' ? smooth(P) : 'M' + pts;
+    const tc = k === 'tail' && SET.tailCurve && m.h.Tt, pts = P.map(q => q.join(',')).join(' '), d = k === 'spine' ? spinePath(m) : tc ? `M${P[0]} C${m.h.Tt} ${m.h.Et} ${P[2]}` : k === 'tail' ? smooth(P) : 'M' + pts;
     let o = `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="${(thick ? 6 : 4) * u}" stroke-linejoin="round"/>
       <path d="${d}" fill="none" stroke="${col}" stroke-width="${(thick ? 3.5 : 2) * u}" stroke-linejoin="round"/>`;
     if (LEGS[k]){   // the paw: its size, red round it when it goes under the floor
-      const r = pawR(m), a = P[3], b = P[4], under = !m.floorGuess && pawLow(m, k) > m.floor + 0.5;
+      const r = pawR(m), a = P[PI(m)], b = P[PI(m) + 1], under = !m.floorGuess && pawLow(m, k) > m.floor + 0.5;
       const seg = (w, c, op) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round" pointer-events="none"/>`;
       o = (under ? seg(2 * r + 4 * u, '#ffffff', 1) : '') + seg(2 * r, col, 0.4) + o;
       o += `<polyline class="hit" data-k="${k}" points="${pts}" stroke-width="${12 * u}"/>`;
     }
-    if (k === 'spine') for (const [h, i] of HANDLES){   // the handles: diamonds on a thin line from their point
+    if (k === 'spine' || tc) for (const [h, i] of k === 'spine' ? HANDLES : TAIL_HANDLES){   // the handles: diamonds on a thin line from their point
       const q = m.h[h], r = 6 * u;
       o += `<line x1="${P[i][0]}" y1="${P[i][1]}" x2="${q[0]}" y2="${q[1]}" stroke="${col}" stroke-opacity=".8" stroke-width="${u}" stroke-dasharray="${3 * u} ${2 * u}"/>
         <path class="pt" data-k="h" data-h="${h}" d="M${q[0]},${q[1] - r} L${q[0] + r},${q[1]} L${q[0]},${q[1] + r} L${q[0] - r},${q[1]}Z" fill="#fff" stroke="${col}" stroke-width="${1.5 * u}"/>`;
     }
-    P.forEach((q, i) => { o += `<circle class="pt" data-k="${k}" data-i="${i}" cx="${q[0]}" cy="${q[1]}" r="${(thick ? 6 : 5) * u}" fill="${col}" stroke="#000" stroke-width="${1.2 * u}"/>
+    P.forEach((q, i) => { if (tc && i === 1) return; o += `<circle class="pt" data-k="${k}" data-i="${i}" cx="${q[0]}" cy="${q[1]}" r="${(thick ? 6 : 5) * u}" fill="${col}" stroke="#000" stroke-width="${1.2 * u}"/>
       <text x="${q[0] + 7 * u}" y="${q[1] - 6 * u}" font-size="${12 * u}" fill="${col}" stroke-width="${3 * u}">${i + 1}</text>`; });
     return o;
   };
+  // the frame before's lines, faded grey under this frame's (the boxes stand on the same floor, so they line up). With SET.guides, also the
+  // frame after's, dashed, and in orange the halfway between the two: where this frame's points go for the move to run on evenly from
+  // one into the next (the user, 2026-12-27: guide lines for frames 2 and 8, between the locked 1 and 9)
+  // (SET.cycle [a, b]: frames a … b go round, a's frame before is b and b's after is a)
+  const at = d => M[cycStep(n, d)], pm = prevOn && at(-1), gp = guideOn && SET.guides && at(-1), nm = guideOn && SET.guides && at(1);
+  const ghost = (q, col, op, dash) => {
+    const line = d => `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${2.5 * u}" stroke-linejoin="round"${dash ? ` stroke-dasharray="${7 * u} ${5 * u}"` : ''}/>`;
+    let o = '<g pointer-events="none">' + line(spinePath(q)) + line(SET.tailCurve && q.h && q.h.Tt ? `M${q.tail[0]} C${q.h.Tt} ${q.h.Et} ${q.tail[2]}` : smooth(q.tail));
+    for (const k of Object.keys(LEGS)) o += line('M' + q[k].map(p => p.join(',')).join(' ')) + q[k].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${3 * u}" fill="${col}" fill-opacity="${op}"/>`).join('');
+    if (q.head) o += `<circle cx="${q.head[0]}" cy="${q.head[1]}" r="${3.5 * u}" fill="${col}" fill-opacity="${op}"/>`;
+    if (q.tail) o += `<circle cx="${q.tail[2][0]}" cy="${q.tail[2][1]}" r="${3 * u}" fill="${col}" fill-opacity="${op}"/>`;
+    return o + '</g>';
+  };
+  // halfway between two frames: every point, handle and the tail's, their average
+  const half = (a, b) => { const mid = (x, y) => Array.isArray(x) ? (typeof x[0] === 'number' ? [(x[0] + y[0]) / 2, (x[1] + y[1]) / 2] : x.map((v, i) => mid(v, y[i]))) : x;
+    const o = { head: mid(a.head, b.head), spine: mid(a.spine, b.spine), tail: mid(a.tail, b.tail), h: {} };
+    for (const k in a.h || {}) if (b.h && b.h[k]) o.h[k] = mid(a.h[k], b.h[k]);
+    for (const k of Object.keys(LEGS)) o[k] = mid(a[k], b[k]); return o; };
+  if (pm && pm.spine) g += ghost(pm, '#5a5a5a', 0.5);
+  if (nm && nm.spine) g += ghost(nm, '#3a8fb0', 0.55, true);
+  if (gp && gp.spine && nm && nm.spine) g += ghost(half(gp, nm), '#ff8c00', 0.9);
+  // a paw on the floor here and in the frame before: where it must be, a dashed ring in its leg's colour. It stays on its spot while the
+  // body walks on, so against its leg's top it goes back by the walk's pace (footPace: the mapping's own) each frame (the user, 2026-12-27)
+  const inCyc = SET.cycle && FR.indexOf(n) >= FR.indexOf(SET.cycle[0]) && FR.indexOf(n) <= FR.indexOf(SET.cycle[1]);
+  if (guideOn && inCyc && gp && gp.spine){
+    const v = footPace(), r = pawR(m), j = PI(m);
+    for (const k of Object.keys(LEGS)) if (pawLow(gp, k) > gp.floor - 3 && pawLow(m, k) > m.floor - 3){
+      const x = m[k][0][0] + (gp[k][j][0] - gp[k][0][0]) - v, y = m.floor - r;
+      g += `<circle cx="${x}" cy="${y}" r="${r * 1.3}" fill="none" stroke="${LEGS[k].col}" stroke-width="${2 * u}" stroke-dasharray="${4 * u} ${3 * u}" pointer-events="none"/>`;
+    }
+  }
   // far legs behind, then the spine and tail, then the near legs
   for (const k of ['ff', 'bf']) g += chain(k, m[k], LEGS[k].col, sel === k);
   g += chain('tail', m.tail, '#c85aff') + chain('spine', chainPts(m, 'spine'), '#18c418');
@@ -288,7 +355,12 @@ function go(k){
 
 // changes: kept for undo, then saved
 const remember = () => { hist.push({ n, s: JSON.stringify(M[n]) }); if (hist.length > 300) hist.shift(); };
-function changed(){ frameButtons(); render(); clearTimeout(saveT); saveT = setTimeout(save, 500); status('Not saved yet…'); }
+// a locked frame (m.locked: walk-gav's 1, the run's last) stays as it was loaded, whatever is done to it
+const LOCKED = {}, isLocked = () => !!LOCKED[n], lockedMsg = () => status('Frame ' + n + ' is locked: ' + (KEY[n] || 'it stays as it is'), 'bad');
+function changed(){ if (LOCKED[n]){ M[n] = JSON.parse(LOCKED[n]); hist = hist.filter(h => h.n !== n); render(); lockedMsg(); return; }
+  const LP = SET.loop || (SET.loopLast ? [FR[0], FR[FR.length - 1]] : null);
+  if (LP && n === LP[0]){ const L = LP[1]; M[L] = { ...JSON.parse(JSON.stringify(M[n])), locked: true, checked: undefined }; LOCKED[L] = JSON.stringify(M[L]); }   // (the last frame is the first again; SET.loop: [a, b], b is a again)
+  frameButtons(); render(); clearTimeout(saveT); saveT = setTimeout(save, 500); status('Not saved yet…'); }
 const step = d => go(FR[Math.min(FR.length - 1, Math.max(0, FR.indexOf(n) + d))]);
 function undo(){
   const h = hist.pop(); if (!h) return;
@@ -306,9 +378,27 @@ async function save(){
 }
 
 // dragging points, legs and the floor; a click on a leg asks near or far
+// the shoulder and the hips are one point with the spine where they lie on it (the user, 2026-12-27: "i want the hip and shoulder points
+// to move together with spine and tail where they overlap"): the front legs' tops on the withers, the back legs' on the tail root (which
+// is the tail's root too). Dragging any of them moves the spine's point, its handles (so the spine bends as before) and the legs' tops
+// that were on it. A leg's top away from the spine moves alone; the spine's middle has no leg and only bends the spine.
+function joint(W, k, i){
+  const s = k === 'spine' && (i === 1 || i === 3) ? i : k === 'tail' && i === 0 ? 3 : (k === 'fn' || k === 'ff') && i === 0 ? 1 : (k === 'bn' || k === 'bf') && i === 0 ? 3 : null;
+  if (s === null) return null;
+  const at = chainPts(W, k)[i], near = p => p && Math.hypot(p[0] - at[0], p[1] - at[1]) < 0.04 * setBack();
+  if (LEGS[k] && !near(chainPts(W, 'spine')[s])) return null;
+  return { s, legs: (s === 1 ? ['fn', 'ff'] : ['bn', 'bf']).filter(l => W[l] && near(W[l][0])) };
+}
+// a spine point moved, its handles with it (the tail root: the tail's first handle too)
+function moveSpinePt(m, W, i, add){
+  setPt(m, 'spine', i, add(chainPts(W, 'spine')[i]));
+  for (const [h, j] of HANDLES) if (j === i && W.h[h]) m.h[h] = r1(add(W.h[h]));
+  if (i === 3 && SET.tailCurve && W.h.Tt) m.h.Tt = r1(add(W.h.Tt));
+}
 const toPhoto = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
 svg.addEventListener('pointerdown', e => {
   const t = e.target, k = t.dataset && t.dataset.k; if (!k) { sel = null; hidePop(); render(); return; }
+  if (isLocked()){ lockedMsg(); return; }
   e.preventDefault(); svg.setPointerCapture(e.pointerId);
   drag = { k, i: t.dataset.i !== undefined ? +t.dataset.i : null, h: t.dataset.h, at: toPhoto(e), moved: false, x: e.clientX, y: e.clientY,
     was: JSON.parse(JSON.stringify(M[n])) };
@@ -322,11 +412,19 @@ svg.addEventListener('pointermove', e => {
   if (drag.k === 'floor'){ m.floor = Math.round((W.floor + d[1]) * 10) / 10; delete m.floorGuess; }
   else if (drag.k === 'h') m.h[drag.h] = r1(add(W.h[drag.h]));
   else if (drag.i !== null){
-    setPt(m, drag.k, drag.i, add(chainPts(W, drag.k)[drag.i]));
-    if (LEGS[drag.k] && drag.i === 3) setPt(m, drag.k, 4, add(W[drag.k][4]));   // point 4 takes the paw tip along
-    if (drag.k === 'spine') for (const [h, i] of HANDLES) if (i === drag.i) m.h[h] = r1(add(W.h[h]));   // a spine point takes its handles along
+    const J = joint(W, drag.k, drag.i);
+    if (J){ moveSpinePt(m, W, J.s, add); const P = chainPts(m, 'spine')[J.s]; for (const l of J.legs) setPt(m, l, 0, P); }   // (the legs' tops on the spine's point)
+    else setPt(m, drag.k, drag.i, add(chainPts(W, drag.k)[drag.i]));
+    if (LEGS[drag.k] && drag.i === PI(m)) setPt(m, drag.k, PI(m) + 1, add(W[drag.k][PI(m) + 1]));   // point 4 takes the paw tip along
+    if (SET.lock && LEGS[drag.k] && drag.i === PI(m) - 1) for (const j of [PI(m), PI(m) + 1]) setPt(m, drag.k, j, add(W[drag.k][j]));   // (locked: 4 takes the paw, 5 and 6, along)
+    if (LEGS[drag.k] && drag.i === PI(m) + 1 && e.shiftKey){   // the paw's tip with Shift: level with the point before it, or straight above or below it
+      const a = m[drag.k][PI(m)], b = m[drag.k][drag.i];
+      setPt(m, drag.k, drag.i, Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? [b[0], a[1]] : [a[0], b[1]]);
+    }
+    if (!J && drag.k === 'spine') for (const [h, i] of HANDLES) if (i === drag.i) m.h[h] = r1(add(W.h[h]));   // a spine point takes its handles along
+    if (SET.tailCurve && W.h.Et && drag.k === 'tail' && drag.i === 2) m.h.Et = r1(add(W.h.Et));
   } else chainPts(W, drag.k).forEach((p, i) => setPt(m, drag.k, i, add(p)));   // a leg's line: the whole leg
-  fixPaws(m); render(); status('Not saved yet…');
+  fixPaws(m); lockAll(m); pawAbove(m, drag.k); tailHandles(m); render(); status('Not saved yet…');
 });
 svg.addEventListener('pointerup', e => {
   if (!drag) return;
@@ -356,10 +454,12 @@ $('popF').onclick = () => setNear(false);
 $('swapF').onclick = () => { swap('fn'); sel = null; changed(); };
 $('swapB').onclick = () => { swap('bn'); sel = null; changed(); };
 // the floor where the cat stands: under the lowest paw's lower edge
-$('floorUp').onclick = () => { const m = M[n]; remember(); m.floor = Math.round(Math.max(...Object.keys(LEGS).map(k => pawLow(m, k))) * 10) / 10; delete m.floorGuess; changed(); };
+$('floorUp').onclick = () => { if (SET.ground) return; const m = M[n]; remember(); m.floor = Math.round(Math.max(...Object.keys(LEGS).map(k => pawLow(m, k))) * 10) / 10; delete m.floorGuess; changed(); };
 $('done').onchange = () => { remember(); M[n].checked = $('done').checked || undefined; changed(); };
 $('undo').onclick = undo;
 $('grid').onclick = () => { grid = !grid; $('grid').classList.toggle('on', grid); render(); };
+$('guideBtn').onclick = () => { guideOn = !guideOn; localStorage.setItem('mapper-guides', guideOn ? '1' : '0'); $('guideBtn').classList.toggle('on', guideOn); render(); };
+$('prevBtn').onclick = () => { prevOn = !prevOn; localStorage.setItem('mapper-prev', prevOn ? '1' : '0'); $('prevBtn').classList.toggle('on', prevOn); render(); };
 $('zin').onclick = () => { zoom++; render(); };
 $('zout').onclick = () => { zoom--; render(); };
 $('zfit').onclick = () => { zoom = 0; render(); };
@@ -371,6 +471,8 @@ addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') step(1);
   else if (e.key === 'g' || e.key === 'G') $('grid').click();
   else if (e.key === 'h' || e.key === 'H') $('headBtn').click();
+  else if (e.key === 'p' || e.key === 'P') $('prevBtn').click();
+  else if (e.key === 'o' || e.key === 'O') $('guideBtn').click();
   else if (e.key === '+' || e.key === '=') $('zin').click();
   else if (e.key === '-') $('zout').click();
   else if (e.key === 'Escape'){ sel = null; hidePop(); render(); }
@@ -380,10 +482,11 @@ addEventListener('keydown', e => {
   try { D = await (await fetch(SET.map, { cache: 'no-store' })).json(); M = SET.part(D); }
   catch (e){ status('Could not load ' + SET.map + ': ' + e.message, 'bad'); return; }
   // the jumps' pictures: their sizes before anything is drawn
-  await Promise.all(FR.map(k => SETK === 'walk-run' ? null : new Promise(ok => { const href = `jump/${SETK.slice(5)}-${k}.png`, im = new Image();
+  await Promise.all(FR.map(k => !SETK.startsWith('jump-') ? null : new Promise(ok => { const href = `jump/${SETK.slice(5)}-${k}.png`, im = new Image();
     im.onload = () => { SIZE[href] = [im.naturalWidth, im.naturalHeight]; ok(); }; im.onerror = () => { SIZE[href] = [300, 220]; ok(); }; im.src = href; })));
-  for (const k of FR){ addHandles(M[k]); fixPaws(M[k]); }
-  $('grid').classList.toggle('on', grid);
+  for (const k of FR){ addHandles(M[k]); tailHandles(M[k]); fixPaws(M[k]); lockAll(M[k]); if (M[k].locked) LOCKED[k] = JSON.stringify(M[k]); }
+  $('grid').classList.toggle('on', grid); $('prevBtn').classList.toggle('on', prevOn); $('guideBtn').classList.toggle('on', guideOn); if (!SET.guides) $('guideBtn').style.display = 'none';
+  if (SET.ground) $('floorUp').style.display = 'none';   // (its ground is the sheet's)
   GAV_HEAD = await fetch('gav-head.json', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
   $('headBtn').classList.toggle('on', headOn);
   $('headSize').value = headSize; $('headSizeOut').textContent = headSize.toFixed(2); $('headSize').oninput = e => setHeadSize(+e.target.value);

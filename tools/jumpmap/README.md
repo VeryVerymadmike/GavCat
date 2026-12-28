@@ -59,7 +59,7 @@ the earlier four-point map (each leg's 1 too low, no paw and toe) into this one.
 cut from `scarejump.png` and turned to face right; photo 1 is the top of the picture, the cat on its back). With the plain server on 8765:
 
 ```sh
-CAT_URL='http://127.0.0.1:8765/cat-stretch.html?wallpaper' node fitjump.js ../../reference/jump/map-gav.json /tmp/fit.json [close|far|scare|all]
+GAV_LEGS=1 CAT_URL='http://127.0.0.1:8765/cat-stretch.html?wallpaper' node fitjump.js ../../reference/jump/map-gav.json /tmp/fit.json [close|far|scare|all]
 python3 putstates.py ../../cat-stretch.html /tmp/fit.json      # then JUMP_FIT in cat-stretch.html (a saved browser takes it once), ./build.sh
 node sheet-jump.js ../../reference/jump/map-gav.json close|far|scare out.png   # each photo beside Gav's frame (reference/jump/compare-*.jpg)
 ```
@@ -68,3 +68,7 @@ The fits (this one and fitwr.js) give each leg the photo's bone proportions and 
 (fnLen …, never shorter than standing or the pose's own), keep Gav's paws, and fit the spine's handles; the jump fit lets the
 photo's middle of the tail only lean a soft curve. Scared frames on the back (flip in PHOTO_POSE) are fitted upside down; the jump
 turns the whole drawing half round there (SCARE.roll).
+
+GAV_LEGS=1 (2026-12-27) keeps Gav's own bones, only their directions the photo's, and moves each paw too: every leg is now held to
+standing's bones and worked out from its top to its paw (solveLegs), so without it the fit can't reach and pushes the points ever further.
+The scared jump's frames are now the silhouettes in `scarejump-silhouettes.png` (points read off by eye); `scarejump.png` was the earlier series.

@@ -1,0 +1,24 @@
+{
+ "widths": {
+  "legThick": 1.871,
+  "thighW": 1.018,
+  "foldR": 1.09,
+  "hipSize": 0.4,
+  "bodyW": 1.25,
+  "tailThick": 1.211,
+  "neckW": 1.307
+ },
+ "was": {
+  "legThick": 1.78,
+  "thighW": 1.04,
+  "foldR": 1.09,
+  "hipSize": 0.4,
+  "bodyW": 1.25,
+  "tailThick": 0.98,
+  "neckW": 1.16
+ },
+ "apart": {
+  "before": 13996,
+  "after": 13186
+ }
+}
