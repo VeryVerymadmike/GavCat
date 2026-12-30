@@ -65,6 +65,7 @@ const ROOT = path.join(__dirname, '..', '..'), ARGS = process.argv.slice(2), AS 
       for (const k of ids){ if (!L[k]) continue; const e = len(sub(tg[k], L[k])); if (e > worst){ worst = e; w = k; } }
       return { worst: +worst.toFixed(1), at: w };
     };
+    S.shapes[GROUP].tailBack = 0;   // (see tailBack in the page)
     window.__gc = { KEYS, GROUP, GK, targets, pin };
     return { keys: KEYS };
   }, AS);
