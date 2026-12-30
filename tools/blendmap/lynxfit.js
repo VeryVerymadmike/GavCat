@@ -25,18 +25,23 @@ const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const BODY = { ribW: 0.06, ribH: 0.06, pelW: 0.06, pelH: 0.06, waistLen: 0.05, waistH: 0.05, bodyH: 0.06, bellyDc: 6, bellyRc: 0.12, bellyTc: 8, bellyDb: 6, bellyRb: 0.12, bellyTb: 8,
   bellyDr: 3, bellyDm: 3, bellyDf: 3, bellyHf: 0.1, bellyHr: 0.1, bellyX: 3, bellyY: 3, neckCurve: 3, spTtx: 6, spTty: 6, spEtx: 6, spEty: 6, spTbx: 4, spTby: 4,
   spineCurve: 2, spWbx: 4, spWby: 4, spMwx: 4, spMwy: 4, spMtx: 4, spMty: 4, spWnx: 4, spWny: 4, spHnx: 4, spHny: 4 };   // (the back's line between its points: its handles)
-const WIDTHS = { bodyW: 0.08, legThick: 0.12, thighW: 0.1, foldR: 0.1, hipSize: 0.1, hipW: 0.1, hipLen: 0.1, rumpR: 0.1, chestR: 0.1, bladeSize: 0.3, neckW: 0.1, tailThick: 0.1,
-  rf2: 0.1, rf3: 0.1, rf4: 0.15, rb2: 0.1, rb3: 0.1, rb4: 0.1, rb5: 0.15, pawW: 0.06, pawH: 0.06, pawFront: 0.1, toeR: 0.1, legWrap: 0.1, hipSquare: 0.08, shoulderSquare: 0.08 };
+const WIDTHS = { bodyW: 0.08, legThick: 0.12, thighW: 0.1, foldR: 0.1, hipSize: 0.1, hipW: 0.1, hipLen: 0.1, rumpR: 0.1, chestR: 0.1, bladeSize: 0.3, tailThick: 0.1,   /* (no neckW: the user's, 1.08, 2026-12-30) */
+  rf2: 0.1, rf3: 0.1, rf4: 0.15, rb2: 0.1, rb3: 0.1, rb4: 0.1, rb5: 0.15, pawW: 0.06, pawH: 0.06, pawFront: 0.1, toeR: 0.1, legWrap: 0.1, hipSquare: 0.08, shoulderSquare: 0.08,
+  hipX: 2, hipY: 2, shoulderX: 2, shoulderY: 2, hipSpread: 0.1, shoulderSpread: 0.1, bMidX: 2, bMidY: 2, fMidX: 2, fMidY: 2 };   // (the haunch's and the blade's place, the legs' middles)
+// Some move the joints too (waistLen a front paw by 12 at three steps, hipLen a far knee by 17, spineCurve the back's middle by 6; legThick,
+// thighW, foldR, rf2 a few): a step that takes any joint (all but the tail's tip) more than DRIFT from the lynx's is not taken. Without
+// that the far front elbow, hidden from the silhouette, folded forward 31
+const PROP = !ARGS.includes('--lynx-legs');   // (the legs in Gav's proportions, see PROP below; --lynx-legs: the lynx's own)
+const DRIFT = 2, MOVES_POINTS = ['legThick', 'thighW', 'foldR', 'rf2'];
 const DPR = 2;
 (async () => {
   const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: DPR, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper', settings: { coat: '3d' } });
   await pg.evaluate('__T.manual()'); await pg.waitForTimeout(300);
   // 1. the points
-  const put = await pg.evaluate(([LX]) => {
+  const put = await pg.evaluate(([LX, PROP]) => {
     if (S.coat !== '3d') coatSwitch('3d');
     FUR_OFF = true; furApply();
     editGroup = 'stand'; stateEdit = null;
-    { const rs = refreshShapes; refreshShapes = () => { TOP_REF.of = null; rs(); }; }   // (Stand's bones are its own: legTops keeps them while its shape is the same object)
     refreshShapes(); legTops();
     const St = freeLook().at, sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]];
     const Wl = LX.legs.fn[0], Tl = LX.legs.bn[0], s = Math.hypot(St.W[0] - St.T[0], St.W[1] - St.T[1]) / Math.hypot(Wl[0] - Tl[0], Wl[1] - Tl[1]);
@@ -47,14 +52,28 @@ const DPR = 2;
     const F = LX.legs.fn; for (let k = 0; k < 4; k++) tg['fn' + k] = g(F[k + 1]); tg.fna = deg(F[4], F[5]);
     const B = LX.legs.bn, ball = [B[2][0] + 0.75 * (B[3][0] - B[2][0]), B[2][1] + 0.75 * (B[3][1] - B[2][1])];
     tg.bn0 = tg.T.slice(); tg.bn1 = g(B[1]); tg.bn2 = g(B[2]); tg.bn3 = g(ball); tg.bn4 = g(B[3]); tg.bna = deg(B[3], B[4]);
-    // the far legs: their top and paw Gav's step from the near ones', the bones between as long as the near leg's (a leg's bones are the near
-    // and the far leg's averaged, legBones: far bones of other lengths pulled the near leg off its joints by up to 125)
     const len = a => Math.hypot(a[0], a[1]), mul = (a, k) => [a[0] * k, a[1] * k];
     const fabrik = (Q, L) => { Q = Q.map(q => q.slice()); const A = Q[0].slice(), Z = Q[Q.length - 1].slice(), n = Q.length - 1;
       for (let it = 0; it < 120; it++){
         Q[n] = Z.slice(); for (let j = n - 1; j >= 0; j--){ const e = len(sub(Q[j], Q[j + 1])) || 1e-6; Q[j] = add(Q[j + 1], mul(sub(Q[j], Q[j + 1]), L[j] / e)); }
         Q[0] = A.slice(); for (let j = 0; j < n; j++){ const e = len(sub(Q[j + 1], Q[j])) || 1e-6; Q[j + 1] = add(Q[j], mul(sub(Q[j + 1], Q[j]), L[j] / e)); }
       } return Q; };
+    // the near legs' bones in Gav's proportions (the user, 2026-12-30: "i have a good ratio on the legs in the Siamese cat for the length of the
+    // legs and what moves where … yes give proportion"): each leg as long as the lynx's from its top to its paw, its bones shared as Gav's
+    // Stand shares them, the top and the paw where the lynx has them, the joints between bent as the lynx's (fabrik from them)
+    if (PROP){
+      const sh = S.cats.gav.shapes.stand, gavAt = (() => { const keep = { shapes: S.shapes, states: S.states, tailLength: S.tailLength };
+        Object.assign(S, structuredClone(S.cats.gav)); refreshShapes(); const at = freeLook().at; Object.assign(S, keep); refreshShapes(); return at; })();
+      window.__GAV_AT = gavAt;
+      for (const [n, k1] of [['fn', 3], ['bn', 4]]){
+        const Q0 = Array.from({ length: k1 + 1 }, (_, i) => tg[n + i]), G = Array.from({ length: k1 + 1 }, (_, i) => gavAt[n + i]);
+        const Lg = G.slice(1).map((q, i) => len(sub(q, G[i]))), Ll = Q0.slice(1).map((q, i) => len(sub(q, Q0[i]))), tot = Ll.reduce((a, b) => a + b, 0), gt = Lg.reduce((a, b) => a + b, 0);
+        const Q = fabrik(Q0, Lg.map(x => x / gt * tot)); Q.forEach((q, i) => { tg[n + i] = q; });
+        (window.__PROP ||= {})[n] = { lynx: Ll.map(x => +x.toFixed(1)), now: Lg.map(x => +(x / gt * tot).toFixed(1)) };
+      }
+    }
+    // the far legs: their top and paw Gav's step from the near ones', the bones between as long as the near leg's (a leg's bones are the near
+    // and the far leg's averaged, legBones: far bones of other lengths pulled the near leg off its joints by up to 125)
     for (const [f, n, k0, k1] of [['ff', 'fn', 0, 3], ['bf', 'bn', 0, 4]]){
       const near = Array.from({ length: k1 - k0 + 1 }, (_, i) => tg[n + (k0 + i)]), L = near.slice(1).map((q, i) => len(sub(q, near[i])));
       const Q = fabrik(near.map((q, i) => add(q, sub(St[f + (k0 + i)], St[n + (k0 + i)]))), L);
@@ -65,7 +84,7 @@ const DPR = 2;
     S.tailLength = +(tailL / tailRef()).toFixed(3); tg.E = g(TL[2]);
     window.__LYNX = { s, pawZ, FLOOR, midL, OX, tg };
     return { s, tailLength: S.tailLength, tg };
-  }, [LX]);
+  }, [LX, PROP]);
   console.log('scale', put.s.toFixed(1), 'Gav units a lynx unit; tail length', put.tailLength);
   // the points to their places: freeSettle, then a polish of what it leaves (as fitmap.js)
   const pin = () => pg.evaluate(() => {
@@ -94,13 +113,18 @@ const DPR = 2;
     document.head.appendChild(st);
     for (const e of document.querySelectorAll('body > *:not(svg):not(#stage):not(#wrap)')) if (!e.querySelector || !e.querySelector('svg')) e.style.visibility = 'hidden';
   });
-  const shot = async (o, all) => {
-    const r = await pg.evaluate(([o, all]) => {
-      const sh = S.shapes.stand; if (o) Object.assign(sh, o);
-      refreshShapes(); const L = freeLook(); applyTransform(0.5, 0, null, L.p); draw(L.p, 0, 0);
+  // (settle: a step that takes the joints off the lynx's has them put back first, freeSettle; revert() undoes a step not taken, that too)
+  const shot = async (o, settle) => {
+    const r = await pg.evaluate(([o, settle]) => {
+      const sh = S.shapes.stand; window.__SNAP = { ...sh }; if (o) Object.assign(sh, o);
+      refreshShapes(); let L = freeLook();
+      const drift = () => { let d = 0; if (window.__LYNX) for (const k in __LYNX.tg){ const t = __LYNX.tg[k]; if (t.length === 2 && k !== 'E' && L.at[k]) d = Math.max(d, Math.hypot(t[0] - L.at[k][0], t[1] - L.at[k][1])); } return d; };
+      let dr = drift();
+      if (settle && dr > __LYNX.DRIFT){ const tg = { ...__LYNX.tg }; delete tg.E; freeSettle(tg, 'W'); for (const k in o) sh[k] = o[k]; refreshShapes(); L = freeLook(); dr = drift(); }
+      applyTransform(0.5, 0, null, L.p); draw(L.p, 0, 0);
       const C = $('skel').parentNode.getScreenCTM(), hb = $('head').getBoundingClientRect(), g = $('catBody').getBoundingClientRect();
-      return { C: [C.a, C.b, C.c, C.d, C.e, C.f], head: [hb.left, hb.top, hb.right, hb.bottom], box: [g.left, g.top, g.right, g.bottom] };
-    }, [o, all]);
+      return { C: [C.a, C.b, C.c, C.d, C.e, C.f], head: [hb.left, hb.top, hb.right, hb.bottom], box: [g.left, g.top, g.right, g.bottom], drift: dr };
+    }, [o, settle]);
     const x0 = Math.max(0, Math.floor(r.box[0]) - 40), y0 = Math.max(0, Math.floor(r.box[1]) - 40), x1 = Math.min(1400, Math.ceil(r.box[2]) + 40), y1 = Math.min(900, Math.ceil(r.box[3]) + 40);
     return { ...r, im: PNG.sync.read(await pg.screenshot({ clip: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } })), x0, y0 };
   };
@@ -139,22 +163,61 @@ const DPR = 2;
     await pg.evaluate(set => { const tg = __LYNX.tg; Object.assign(tg, set); if (set.T){ tg.bn0 = set.T.slice(); tg.bf0 = set.T.slice(); } }, set);
     pinned = await pin(); console.log('back to the lynx\'s:', Object.entries(set).map(([k, v]) => k + ' ' + v.map(x => x.toFixed(1)).join(',')).join('  '), '| points: worst', pinned.worst, 'at', pinned.at);
   }
+  // the tail as long as the lynx's from where the tail point is now (on the back's line, 20 above its hip: measured from the hip, the tip was
+  // 76 from the tail point with a tail 64 long, and the fit pulled its tip's offset out to -619, 734 trying to reach it; a walk's moments then
+  // took it back, and setting off, them only part way in, the tail swung out to 640 long). Its tip's offset starts again from Gav's
+  { const tl = await pg.evaluate(([LX]) => { const { tg } = __LYNX, g = q => [__LYNX.OX + __LYNX.s * (q[0] - __LYNX.midL), __LYNX.FLOOR - __LYNX.s * (q[1] - __LYNX.pawZ)];
+      const P = [tg.T, g(LX.tail[0]), g(LX.tail[1]), g(LX.tail[2])], L = P.reduce((t, q, i) => i ? t + Math.hypot(q[0] - P[i - 1][0], q[1] - P[i - 1][1]) : 0, 0);
+      // (2026-12-30, the user: "make the tail of the cat match the Siamese cat's length": Gav's Tail length, the lynx's tail stretched to it
+      // from the tail point, its bend kept. Till then the lynx's own, 0.775)
+      S.tailLength = S.cats.gav.tailLength ?? 1; const k = tailRef() * tailK() / L; tg.E = [tg.T[0] + (P[3][0] - tg.T[0]) * k, tg.T[1] + (P[3][1] - tg.T[1]) * k];
+      for (const k of ['spEx', 'spEy']) S.shapes.stand[k] = S.cats.gav.shapes.stand[k] ?? 0; refreshShapes(); return S.tailLength; }, [LX]);
+    pinned = await pin(); console.log('tail length', tl, '(Gav\'s)', JSON.stringify(await pg.evaluate(() => window.__PROP)), '| points: worst', pinned.worst, 'at', pinned.at); }
   const was = await pg.evaluate(K => Object.fromEntries(K.map(k => [k, S.shapes.stand[k] ?? SHAPE_DEFAULT[k] ?? 0])), [...Object.keys(BODY), ...Object.keys(WIDTHS)]);
   const cur = { ...was }, steps = { ...BODY, ...WIDTHS };
-  const score = async o => miss(await shot(o)).n;
+  const revert = () => pg.evaluate(() => { const sh = S.shapes.stand; for (const k in sh) delete sh[k]; Object.assign(sh, __SNAP); refreshShapes(); });
+  await pg.evaluate(D => { __LYNX.DRIFT = D; }, DRIFT);
+  const score = async o => { const s = await shot(o, !!o); if (o && s.drift > DRIFT){ await revert(); return Infinity; } return miss(s).n; };
   let best = await score(cur); const first = best;
   for (let R = 0; R < ROUNDS; R++){
     const step = { ...steps };
-    for (let round = 0; round < 6; round++){
+    for (let round = 0; round < 8; round++){
       for (const k in steps) for (const sg of [1, -1]){
         const v = cur[k] + sg * step[k]; if (k in WIDTHS && v <= 0.05) continue;
-        const o = { ...cur, [k]: +v.toFixed(4) }, e = await score(o); if (e < best - 0.5){ best = e; Object.assign(cur, o); break; } }
+        const o = { ...cur, [k]: +v.toFixed(4) }, e = await score(o); if (e < best - 0.5){ best = e; Object.assign(cur, o); break; } else await revert(); }
       for (const k in step) step[k] *= 0.6;
       console.log(`  round ${R + 1}.${round + 1}: apart ${Math.round(best)}`);
     }
     await pg.evaluate(o => { Object.assign(S.shapes.stand, o); refreshShapes(); }, cur);
-    if (R < ROUNDS - 1){ pinned = await pin(); best = await score(cur); console.log('points again: worst', pinned.worst, 'at', pinned.at, '; apart', Math.round(best)); }
+    pinned = await pin(); best = await score(cur); console.log('points again: worst', pinned.worst, 'at', pinned.at, '; apart', Math.round(best));
   }
+  // the legs' joints as far forward or back as puts the drawn leg on the lynx's: its mesh isn't centred on its bones (the elbow and wrist,
+  // the knee and hock, near and far alike; drawn on the bones the near legs lay 3 behind the lynx's)
+  const base = await pg.evaluate(() => JSON.parse(JSON.stringify(__LYNX.tg))), shift = { f: 0, b: 0 };
+  for (const [leg, ids] of [['f', ['fn1', 'fn2', 'ff1', 'ff2']], ['b', ['bn1', 'bn2', 'bf1', 'bf2']]]){
+    let bestD = 0, bestE = best;
+    for (const dx of [-3, 3, 6, -6, 9]){
+      await pg.evaluate(([base, sh, ids, dx]) => { const tg = __LYNX.tg; for (const k of ids) tg[k] = [base[k][0] + dx, base[k][1]];
+        for (const k of ['fn1', 'fn2', 'ff1', 'ff2', 'bn1', 'bn2', 'bf1', 'bf2']) if (!ids.includes(k)) tg[k] = [base[k][0] + (k[0] === 'f' ? sh.f : sh.b), base[k][1]]; }, [base, shift, ids, dx]);
+      await pin(); const e = await score(cur); console.log(`  ${leg === 'f' ? 'front' : 'back'} joints ${dx > 0 ? '+' : ''}${dx}: apart ${Math.round(e)}`);
+      if (e < bestE - 2){ bestE = e; bestD = dx; }
+    }
+    shift[leg] = bestD;
+    await pg.evaluate(([base, sh]) => { const tg = __LYNX.tg; for (const k of ['fn1', 'fn2', 'ff1', 'ff2', 'bn1', 'bn2', 'bf1', 'bf2']) tg[k] = [base[k][0] + (k[0] === 'f' ? sh.f : sh.b), base[k][1]]; }, [base, shift]);
+    pinned = await pin(); best = await score(cur);
+  }
+  console.log('joints moved: front', shift.f, 'back', shift.b, '; apart', Math.round(best));
+  // the last pass: only what leaves the joints where they are
+  { const step = Object.fromEntries(Object.entries(steps).filter(([k]) => !MOVES_POINTS.includes(k)).map(([k, v]) => [k, v * 0.5]));
+    for (const k in cur) cur[k] = await pg.evaluate(k => S.shapes.stand[k] ?? SHAPE_DEFAULT[k] ?? 0, k);   // (the pin moved some of them)
+    for (let round = 0; round < 5; round++){
+      for (const k in step) for (const sg of [1, -1]){
+        const v = cur[k] + sg * step[k]; if (k in WIDTHS && v <= 0.05) continue;
+        const o = { ...cur, [k]: +v.toFixed(4) }, e = await score(o); if (e < best - 0.5){ best = e; Object.assign(cur, o); break; } else await revert(); }
+      for (const k in step) step[k] *= 0.6;
+    }
+    await pg.evaluate(o => { Object.assign(S.shapes.stand, o); refreshShapes(); }, cur);
+    console.log('  last pass: apart', Math.round(best)); }
   // (the last round ends on the shapes, not the points: putting them back undid a third of what it won. How far they are off now)
   pinned = await pg.evaluate(() => { const { tg } = __LYNX, L = freeLook().at, per = {}; let worst = 0, at = '';
     for (const k in tg){ if (!L[k]) continue; const e = tg[k].length === 2 ? Math.hypot(tg[k][0] - L[k][0], tg[k][1] - L[k][1]) : Math.abs(((tg[k][0] - L[k][0]) % 360 + 540) % 360 - 180) / 10; per[k] = +e.toFixed(1); if (e > worst){ worst = e; at = k; } }
@@ -177,7 +240,7 @@ const DPR = 2;
   { const r = await pg.evaluate(() => { const g = $('catBody').getBoundingClientRect(), h = $('head').getBoundingClientRect(); return [Math.min(g.left, h.left), Math.min(g.top, h.top), Math.max(g.right, h.right), Math.max(g.bottom, h.bottom)]; });
     const x0 = Math.max(0, Math.floor(r[0]) - 30), y0 = Math.max(0, Math.floor(r[1]) - 30);
     await pg.screenshot({ path: path.join(OUTD, 'lynx-3dcat.png'), clip: { x: x0, y: y0, width: Math.min(1400, Math.ceil(r[2]) + 30) - x0, height: Math.min(900, Math.ceil(r[3]) + 30) - y0 } }); }
-  const report = { points: pinned, apart: { before: Math.round(first), after: Math.round(best) }, values: Object.fromEntries(Object.keys(cur).filter(k => Math.abs(cur[k] - was[k]) > 1e-4).map(k => [k, [was[k], cur[k]]])), bones: cat.bones };
+  const report = { jointShift: shift, points: pinned, apart: { before: Math.round(first), after: Math.round(best) }, values: Object.fromEntries(Object.keys(cur).filter(k => Math.abs(cur[k] - was[k]) > 1e-4).map(k => [k, [was[k], cur[k]]])), bones: cat.bones };
   fs.writeFileSync(path.join(ROOT, 'reference', 'lynx', 'fit.json'), JSON.stringify({ cat: cat.cat, scale: put.s, report }, null, 1));
   console.log('apart', report.apart.before, '→', report.apart.after, '; bones', JSON.stringify(cat.bones), '→ reference/lynx/fit.json');
   console.log(errs.filter(e => !/GPU stall/.test(e)).slice(0, 5));

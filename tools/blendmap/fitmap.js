@@ -114,7 +114,7 @@ const MIDX = mean(FR.map(f => (f.spine[0][0] + f.spine[2][0]) / 2));
     const out = {}, report = {};
     FR.forEach((f, i) => {
       // (the body's own values, fitbody.js's, stay: the points don't move them)
-      const name = NAME + (i + 1), BODY = ['bellyDc', 'bellyRc', 'bellyTc', 'bellyDb', 'bellyRb', 'bellyTb', 'ribW', 'ribH', 'pelW', 'pelH', 'neckW', 'neckCurve'];
+      const name = NAME + (i + 1), BODY = ['bellyDc', 'bellyRc', 'bellyTc', 'bellyDb', 'bellyRb', 'bellyTb', 'ribW', 'ribH', 'pelW', 'pelH', 'neckCurve'];
       S.states[name] = Object.fromEntries(Object.entries(S.states[name] || {}).filter(([k]) => BODY.includes(k))); editGroup = GROUP; stateEdit = name; refreshShapes();
       kT = 1;   // (the tail as mapped, its own length: p.exactGait. Till then the run's, 83 to 107 long, at Gav's length)   // (the walk's tail exactly as mapped, the user 2026-12-28: its frames are 100 to 109 long, his tail 107 give or take TAIL_GIVE; the run's, 83 to 107, at his length)
       const tg = { head: g(f.head), W: g(f.spine[0]), M: g(f.spine[1]), T: g(f.spine[2]), E: gt(f.tail[2], f) };

@@ -11,11 +11,18 @@ def ident(k):
     assert re.fullmatch(r'[A-Za-z_]\w*', k), 'bad key %r' % k
     return k
 def P(pts): return 'eyeB(' + ', '.join(','.join(num(v) for v in q) for q in pts) + ')'   # an eye's 4 points: x, y and its two handles
+def baked_cats(s):
+    """the cats value in the file's DEFAULTS block, or None"""
+    a=s.index("Object.assign(DEFAULTS, {\n"); b=s.index("\n});\n", a); m=re.search(r'(?:^|[ ,])cats:', s[a:b], re.M)
+    return json.JSONDecoder().raw_decode(s, a+m.end())[0] if m else None
 def bake(J, f=SRC):
     """write J into f; returns True when the file changed"""
     old=open(f).read(); s=old
     top={ident(k):v for k,v in J.items() if k not in OBS}
     top['bakedAt']=J.get('savedAt') or int(time.time()*1000)   # a browser's own values from before this are set aside (see the page's setAside)
+    if 'cats' not in top:   # the 3D cat's own (see CAT_OWN in the page): a page from before it, or one that never had it, keeps the one in the file
+        c=baked_cats(s)
+        if c is not None: top['cats']=c
     items=[f"{k}:{num(v)}" for k,v in top.items()]; lines=[]; cur='  '
     for it in items:
         if len(cur)+len(it)>112: lines.append(cur.rstrip()); cur='  '

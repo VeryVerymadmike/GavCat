@@ -27,7 +27,7 @@ const FUR = ARGS.includes('--fur'), BODY_THIN = FUR ? 3 : 0;   // video pixels o
 const FUR_RIM = FUR ? 5 : 0;
 // the values stepped, each with its first step: a frame's body (a moment's own), and the cat's widths (shape values, the same in Stand's and
 // Run's shapes and so in every frame of both)
-const BODY_KEYS = { bellyDc: 6, bellyRc: 0.12, bellyTc: 8, bellyDb: 6, bellyRb: 0.12, bellyTb: 8, ribW: 0.06, ribH: 0.06, pelW: 0.06, pelH: 0.06, neckW: 0.1, neckCurve: 3 };
+const BODY_KEYS = { bellyDc: 6, bellyRc: 0.12, bellyTc: 8, bellyDb: 6, bellyRb: 0.12, bellyTb: 8, ribW: 0.06, ribH: 0.06, pelW: 0.06, pelH: 0.06, neckCurve: 3 };   // (no neckW: the neck is one size in every position, see neckSize)
 const WIDTH_KEYS = { legThick: 0.12, thighW: 0.1, foldR: 0.1, hipSize: 0.1, bodyW: 0.08, tailThick: 0.1, neckW: 0.1 };
 const WIDTHS = ARGS.includes('widths'), SPREAD = { walk: [2, 5, 8, 11, 14, 17], run: [2, 5, 8, 11] };
 const DPR = 2;

@@ -7,7 +7,8 @@
 //   - the body (hips, withers) or the tail's tip jumping (more than JUMP units in a frame)
 // and it warns when Stand's paws are far from where the walk stands them (more than FAR units: the paws step a long way as he stops) or
 // off the floor.
-// Run it after changing Stand:   node stands.js [--quick]      (plain server on 8765; --quick: Stand as built in only)
+// Run it after changing Stand:   node stands.js [--quick] [--coat 3d] [--strides]      (plain server on 8765; --quick: Stand as built in only;
+// --coat: that coat's cat, the 3D cat its own Stand, walk and timing; --strides: the strides counted too, not only between them)
 // Exits 1 on a slide, a jump or a page error.
 let pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
 const URL = process.env.CAT_URL || 'http://127.0.0.1:8765/cat-stretch.html?wallpaper';
@@ -17,7 +18,8 @@ const STANDS = [['as built in', {}], ['body 8 up', { catY: -8 }], ['body 8 down,
 const TRIPS = [['walk'], ['run'], ['walkrun'], ['walk', 3, 'stand'], ['run', 2.2, 'stand'], ['run', 1.5, 'walk']];
 (async () => {
   let b; try { b = await pw.chromium.launch({ channel: 'chrome' }); } catch (e) { b = await pw.chromium.launch(); }
-  const quick = process.argv.includes('--quick'); let bad = 0;
+  const quick = process.argv.includes('--quick'), STRIDES = process.argv.includes('--strides'); let bad = 0;
+  const COAT = (() => { const i = process.argv.indexOf('--coat'); return i >= 0 ? process.argv[i + 1] : null; })();
   for (const [sname, mod] of quick ? STANDS.slice(0, 1) : STANDS){
     const pg = await b.newPage({ viewport: { width: 1512, height: 982 } }), errs = [];
     pg.on('pageerror', e => errs.push(String(e)));
@@ -26,7 +28,8 @@ const TRIPS = [['walk'], ['run'], ['walkrun'], ['walk', 3, 'stand'], ['run', 2.2
     await pg.goto(URL);
     await pg.waitForFunction('typeof catDebug !== "undefined"', null, { timeout: 60000 });
     await pg.waitForTimeout(1500);
-    const far = await pg.evaluate(([mod, FAR, OFF]) => {
+    const far = await pg.evaluate(([mod, FAR, OFF, COAT]) => {
+      if (COAT) coatSwitch(COAT);
       Object.assign(S, { auto:false, routine:false, followCursor:false, lickCursor:false, pounce:false, jumpCursor:false });
       const s = S.shapes.stand; for (const [k, v] of Object.entries(mod)) s[k] = (s[k] || 0) + v; refreshShapes();
       // (drawing is left out: the checks read the pose as it would be drawn)
@@ -37,7 +40,7 @@ const TRIPS = [['walk'], ['run'], ['walkrun'], ['walk', 3, 'stand'], ['run', 2.2
       const A = paws(POSES.stand), W = paws(POSES.walk), out = [];
       for (const l of FOOT_LEGS){ const d = Math.hypot(A[l][0] - W[l][0], A[l][1] - W[l][1]); if (d > FAR) out.push(`${l} paw ${d.toFixed(0)} from the walk's`); if (Math.abs(A[l][1] - W[l][1]) > OFF) out.push(`${l} paw ${(A[l][1] - W[l][1]).toFixed(1)} off the floor`); }
       return out;
-    }, [mod, FAR, FLOOR_OFF]);
+    }, [mod, FAR, FLOOR_OFF, COAT]);
     console.log(`Stand ${sname}` + (far.length ? `  ⚠ ${far.join(', ')}` : ''));
     for (const [kind, cutAt, cutKind] of TRIPS){
       const R = await pg.evaluate(([kind, cutAt, cutKind, EDGE]) => {
@@ -58,7 +61,7 @@ const TRIPS = [['walk'], ['run'], ['walkrun'], ['walk', 3, 'stand'], ['run', 2.2
       }, [kind, cutAt, cutKind, EDGE]);
       const floor = Math.max(...R.flatMap(r => r.paws.map(p => p[1]))), worst = { slide: [0], body: [0], tail: [0] };
       for (let i = 1; i < R.length; i++){
-        const a = R[i - 1], c = R[i]; if (a.mid && c.mid) continue;
+        const a = R[i - 1], c = R[i]; if (a.mid && c.mid && !STRIDES) continue;
         if (a.kind !== c.kind && c.kind === 'idle') continue;   // (the trip's end: idle starts where it ended)
         if (a.f !== c.f || a.spin || c.spin) continue;   // (turning round: Turn's own check is slide.js)
         c.paws.forEach((p, j) => { const o = a.paws[j]; if (p[1] > floor - 1 && o[1] > floor - 1){ const d = Math.abs(p[0] - o[0]); if (d > worst.slide[0]) worst.slide = [d, c.t, LEGS[j]]; } });

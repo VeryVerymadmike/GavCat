@@ -10,13 +10,13 @@
 // what the files hold (the cat page loads this one again after it has saved). Opened by itself on the edit server, this page goes to the cat
 // page with Animation open (?alone: stays, for tests). (Till then a page of pictures made from the cat on 8770, out of date at every change)
 if (parent !== window) document.documentElement.classList.add('in');
-else if (!location.search.includes('alone')) fetch('../__edit', { cache: 'no-store' }).then(r => { if (r.ok) location.replace('../#anim'); }).catch(() => {});
+else if (!location.search.includes('alone')) fetch('../__edit', { cache: 'no-store' }).then(r => { if (r.ok) location.replace('../#test'); }).catch(() => {});
 </script>
 <style>
   :root{--bg:#3d3846;--panel:#47414f;--line:#625a6c;--text:#eee;--dim:#b4adbd;--accent:#c9b9e8}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif;overflow:hidden}
   .top{position:fixed;top:0;left:0;right:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:var(--bg);box-shadow:0 1px 6px rgba(0,0,0,.3)}
-  html.in .top{padding-right:340px}   /* (the cat page's Cat | Fur | Map | Animation is in that corner) */
+  html.in .top{padding-right:520px}   /* (the cat page's Cat | Fur | Map | Animation is in that corner) */
   .grp{display:flex;gap:4px;align-items:center}
   .grp span{color:var(--dim);margin:0 4px 0 8px}
   button{font:inherit;padding:6px 12px;border:1px solid var(--line);background:var(--panel);border-radius:8px;color:var(--text);cursor:pointer}
