@@ -1,4 +1,4 @@
-// lynxclip.js <clip> [--as walk|run] [--extract] [--put] : one of the lynx's clips (its FBX has walk, trot, run, stalk, pounce, sit, lie, …) as the
+// lynxclip.js <clip> [--as walk|run] [--extract] [--bones] [--put] : one of the lynx's clips (its FBX has walk, trot, run, stalk, pounce, sit, lie, …) as the
 // 3D cat's gait, all of it from the file (the user, 2026-12-29: "find a way where we can choose animation and pull information to rebuild it
 // here in 2d view, so if next is running you do not need to make all the work all over again"). Every step, whichever clip:
 //  1. its frames: reference/lynx/<clip>.json and pictures, from the FBX by lynx_anim.py (Blender), made if missing or with --extract
@@ -11,10 +11,14 @@
 //     The gait's own shape (Walk, Run) is the 3D cat's Stand, so it sets off from Stand and stops in it as it is. Each moment's points by
 //     freeSettle and a polish, the moment's own state (walkK1 …) cleared first (the 3D cat had Gav's)
 //  4. writes reference/lynx/<gait>fit.json { cat: all the 3D cat has of its own now, for putcat.py; report }; --put: putcat.py and build.sh
+// --bones (the run's): each leg's middle joint (a back leg's knee, a front leg's elbow) put where the 3D cat's own bones, as long as Stand
+// has them, reach from the leg's top to the joint below, bent as the lynx bends it. The lynx's run stretches its shin to twice its length
+// while the hind paw pushes back (its rig keeps the paw planted), and a fit to its knee and hock both folded the 3D cat's hind leg, 40 to 58
+// off, in 6 of the 12 frames (2026-12-30)
 // Run lynxfit.js first (Stand). Plain server on 8765 (never the edit server): cd tools/furcheck && node ../blendmap/lynxclip.js walk --put
 // A clip that is not a stride (sit, lie, groom, pounce …) needs another step 3: a transition's states, from frames picked along it (to do).
 const { open } = require('../furcheck/common'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const ROOT = path.join(__dirname, '..', '..'), ARGS = process.argv.slice(2), CLIP = ARGS.find((a, i) => !a.startsWith('--') && ARGS[i - 1] !== '--as') || 'walk';
+const ROOT = path.join(__dirname, '..', '..'), ARGS = process.argv.slice(2), BONES = ARGS.includes('--bones'), CLIP = ARGS.find((a, i) => !a.startsWith('--') && ARGS[i - 1] !== '--as') || 'walk';
 const AS = (() => { const i = ARGS.indexOf('--as'); return i >= 0 ? ARGS[i + 1] : CLIP === 'run' ? 'run' : 'walk'; })();
 const FBX = process.env.LYNX_FBX || path.join(process.env.HOME, 'Downloads', 'canada_lynx_fbx', 'Models', 'Canada_Lynx_Hero.fbx');
 const FLOOR_EPS = 0.003;   // (lynx units: a paw this near the floor is down)
@@ -59,7 +63,7 @@ const at = p => { const x = wrap(T0 + p * N), i = Math.floor(x), t = x - i; retu
   const M = await pg.evaluate(AS => AS === 'walk' ? { keys: WALK_KEYS.map(k => k[0]), ph1: WALK_PH1, n: WALK_N, group: 'walk' } : { keys: RUN_KEYS.map(k => k[0]), ph1: RUN_PH1, n: RUN_N, group: 'run' }, AS);
   const moments = M.keys.map((k, i) => ({ name: k, frame: at(M.ph1 + i / M.n) }));
   // 3. on the 3D cat
-  const res = await pg.evaluate(([LX, moments, GROUP, AS, GAIT]) => {
+  const res = await pg.evaluate(([LX, moments, GROUP, AS, GAIT, BONES]) => {
     const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]], len = a => Math.hypot(a[0], a[1]);
     // the size and floor lynxfit.js put the lynx on: from Gav's Stand
     if (S.coat === '3d') coatSwitch('black');
@@ -80,7 +84,13 @@ const at = p => { const x = wrap(T0 + p * N), i = Math.floor(x), t = x - i; retu
     const ang = o => Math.atan2(o.W[1] - o.T[1], o.W[0] - o.T[0]), a0 = ang(R0);
     const targets = f => { const r = raw(f), da = ang(r) - a0, c = Math.cos(da), sn = Math.sin(da), rot = v => [v[0] * c - v[1] * sn, v[0] * sn + v[1] * c], tg = {};
       for (const k in r) tg[k] = r[k].length === 2 ? add(r[k], /^[WMTE]$|^head$/.test(k) ? rot(off[k]) : off[k]) : r[k].slice();
-      tg.bn0 = tg.T.slice(); tg.bf0 = tg.T.slice(); return tg; };
+      tg.bn0 = tg.T.slice(); tg.bf0 = tg.T.slice();
+      if (BONES) for (const l of ['fn', 'ff', 'bn', 'bf']){ const [a, m, c] = l[0] === 'f' ? [l + 0, l + 1, l + 2] : [l + 0, l + 1, l + 2], n = l[0] === 'f' ? 'fn' : 'bn';
+        const A = tg[a], C = tg[c], L1 = len(sub(St[n + 1], St[n === 'bn' ? 'T' : n + 0])), L2 = len(sub(St[n + 2], St[n + 1])), d = sub(C, A), D = Math.max(1e-6, len(d));
+        const k = Math.min(D, (L1 + L2) * 0.999), x = (L1 * L1 - L2 * L2 + k * k) / (2 * k), h = Math.sqrt(Math.max(0, L1 * L1 - x * x)), u = [d[0] / D, d[1] / D];
+        const side = Math.sign(u[0] * (tg[m][1] - A[1]) - u[1] * (tg[m][0] - A[0])) || 1;   // (the lynx's bend: which side of the line top → joint below)
+        tg[m] = [A[0] + u[0] * x - u[1] * h * side, A[1] + u[1] * x + u[0] * h * side]; }
+      return tg; };
     S.cats['3d'] = { ...S.cats['3d'], gaits: { ...(S.cats['3d'].gaits || {}), [AS]: GAIT } }; catGaits();
     const pin = tg => {
       { const o0 = { ...(stateEdit ? S.states[stateEdit] : S.shapes[editGroup]) };
@@ -128,7 +138,7 @@ const at = p => { const x = wrap(T0 + p * N), i = Math.floor(x), t = x - i; retu
     stateEdit = null; editGroup = 'stand'; refreshShapes();
     const own = { ...catDiff(catPick(), S.cats.gav), gaits: S.cats['3d'].gaits };
     return { own, report: { [GROUP + ' shape as Stand']: shapeFit, ...report }, scale: s };
-  }, [LX, moments, M.group, AS, GAIT]);
+  }, [LX, moments, M.group, AS, GAIT, BONES]);
   const out = path.join(ROOT, 'reference', 'lynx', AS + 'fit.json');
   fs.writeFileSync(out, JSON.stringify({ clip: CLIP, as: AS, gait: GAIT, cat: res.own, report: res.report }, null, 1));
   const worst = Object.entries(res.report).sort((a, b) => b[1].worst - a[1].worst)[0];
