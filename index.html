@@ -4176,7 +4176,7 @@ function gaitPlan(kind, D){
    high it lifts, how the body moves, head and tail all go from the walk's to the run's with the speed (m: 0 walking … 1 running).
    It is worked out in advance (a table of speed, distance and the stride clock, and every paw's steps), so scrubbing works. A trip
    too short to reach the run's speed peaks lower, part way into it. */
-const MIX = { hz:240, off:0, up:1.0, down:1.0, walks:{ walkrun:1.3 }, sink:[14, 8], headDn:10 };
+const MIX = { hz:240, off:0, up:1.0, down:1.0, walks:{ walkrun:1.3 }, stand:0.5, sink:[14, 8], headDn:10 };
 /* Run: it sets off running (the run's own Ta, the steps going over into the run as it speeds up), runs, slows down to walking speed and on
    into standing as a walk stops, with no walk of its own after it (walk: s at walking speed, never under least: the user, 2026-12-28, every run
    ends in standing; Walk, run walks again after it, from standing, see tripLegs. 2026-12-24 till then: 0.7 s, 0.35). With little room it
@@ -4192,10 +4192,9 @@ const WALKRUN = { walk:1.3, pass:0.3 };
 function tripLegs(kind, D){
   if (kind === 'walkLow') return [{ ...gaitPlan('walk', D), low:true }];
   if (kind === 'walk') return [gaitPlan('walk', D)];
-  if (kind === 'walkrun'){
-    const W = GAITS.walk; let Dw = W.V * (W.Ta + WALKRUN.walk);
-    for (let i = 0; i < 6; i++, Dw *= 0.7){ const Gr = D > 2 * Dw && gaitPlanMix('run', D - 2 * Dw); if (Gr) return [gaitPlan('walk', Dw), Gr, gaitPlan('walk', Dw)]; }
-  }
+  // (Walk, run: one trip, walking into the run and out of it without stopping; the user, 2026-12-30: Standing is only a shape he passes
+  // through, see MIX.stand)
+  if (kind === 'walkrun'){ const G = gaitPlanMix('walkrun', D); if (G) return [G]; }
   const Gr = gaitPlanMix('run', D); return [Gr || gaitPlan('walk', D)];
 }
 const gaitLabel = G => G.low ? 'Walking, crouched' : GAITS[G.mix ? 'run' : G.kind].label;
@@ -4226,9 +4225,10 @@ function gaitCut(G, tc){
   const stop = 2 * G.Ta + Tcr;
   return { ...G, D, Tcr, stop, T: stop + (1 - Math.min(G.duty.f, G.duty.b)) * G.Tc + 0.05, need: null, room: null };
 }
-function gaitPlanMix(kind, D, cut){   // cut: { G, tc }, G cut short at tc (see gaitCut)
+function gaitPlanMix(kind, D, cut){   // cut: { G, tc, to, D }: the trip G (a walk, run or walk-run) changed at tc (see gaitCut, gaitSwitch)
   const W = GAITS.walk, R = GAITS.run, Gw = gaitPlan('walk', 1e6), Gr = gaitPlan('run', 1e6), Vw = Gw.V, Vr = Gr.V, Ta = W.Ta;
   if (!(Vr > Vw * 1.2)) return null;
+  if (cut && !cut.G.mix) return gaitPlanMixFrom(kind, cut, { W, R, Gw, Gr, Vw, Vr, Ta });
   // run: no walk before it (it sets off running, over the run's Ta), RUN_OUT.walk after it
   const run = kind === 'run', Tar = GAITS.run.Ta, least = run ? RUN_OUT.least : 0.05;
   let Tw = run ? RUN_OUT.walk : MIX.walks[kind] ?? 0;
@@ -4251,8 +4251,47 @@ function gaitPlanMix(kind, D, cut){   // cut: { G, tc }, G cut short at tc (see 
   // how far into the run's way of stepping (0 the walk's … 1 the run's): by the speed; a run by the time into setting off (all of it at
   // its full speed, however low that is) and, slowing down, by the speed between its peak and walking
   const mAt0 = (t, v) => !run ? clamp((v - Vw) / (Vr - Vw), 0, 1) : t < t3 ? ss(clamp(t / Tu, 0, 1)) : t < t4 ? 1 : clamp((v - Vw) / Math.max(Vp - Vw, 1), 0, 1);
-  let vAt = vAt0, mAt = mAt0;
-  if (cut){
+  return mixBuild(kind, D, cut, { W, R, Gw, Gr, Vw, Vr, Ta, Tar, vAt0, mAt0, t1, t2, t3, t4, t5, t6, stop });
+}
+// a walk changed at tc into the walk-run's table (see gaitSwitch): till then its own speed, stepping as the walk
+function gaitPlanMixFrom(kind, cut, C){
+  const G0 = cut.G, e = G0.Ta + G0.Tcr;
+  return mixBuild(kind, G0.D, cut, { ...C, Tar: GAITS.run.Ta, vAt0: t => baseSpeed(G0, t), mAt0: () => 0, t1: G0.Ta, t2: e, t3: e, t4: e, t5: e, t6: e, stop: G0.stop, sc0: 1 });
+}
+/* the walk-run's table and steps for a speed over time (vAt0) and a way of stepping (mAt0), changed at tc if cut: to 'stop' (stops), 'run'
+   (speeds up into the run, runs, slows and stops) or 'walk' (slows into the walk, walks, stops), going on to where the trip was going (cut.D,
+   or the trip's own end). It stays the same till the paw in the air at tc is down (tq), so nothing jumps; null if it is too late or there
+   is no room (the user, 2026-12-30: walking he starts running and running he starts walking, with no stop in between) */
+function mixBuild(kind, D, cut, C){
+  const { W, R, Gw, Gr, Vw, Vr, Ta, Tar, vAt0, mAt0 } = C, ss = v => v * v * v * (v * (6 * v - 15) + 10);
+  let { t1, t2, t3, t4, t5, t6, stop } = C, vAt = vAt0, mAt = mAt0, Dto = null;
+  if (cut && cut.to && cut.to !== 'stop'){
+    const tc = cut.tc, v0 = vAt0(tc), m0 = mAt0(tc, v0), Tc0 = Gw.Tc + (Gr.Tc - Gw.Tc) * m0, du0 = Math.min(W.duty.f + (R.duty.f - W.duty.f) * m0, W.duty.b + (R.duty.b - W.duty.b) * m0);
+    const tq = tc + (1 - du0) * Tc0, vq = vAt0(tq), mq = mAt0(tq, vq), sc0 = C.sc0 ?? cut.G.sc ?? 1, want = (cut.D ?? cut.G.D) / sc0;
+    let dq = 0; for (let t = 0, h = 1 / MIX.hz; t < tq - 1e-9; t += h){ const u = Math.min(h, tq - t); dq += (vAt0(t) + vAt0(t + u)) / 2 * u; }
+    const room = want - dq; if (room <= 0) return null;
+    if (cut.to === 'run'){
+      // up from its speed to Vp (as quickly as the walk-run's speeding up), running, down to walking and stopping as the walk does
+      const lay = Vp => { const Tu = Math.max(0.35, MIX.up * clamp((Vp - vq) / (Vr - Vw), 0, 1)), Td = Math.max(0.35, MIX.down * clamp((Vp - Vw) / (Vr - Vw), 0, 1));
+        return { Vp, Tu, Td, d: (vq + Vp) / 2 * Tu + (Vp + Vw) / 2 * Td + Vw * Ta / 2 }; };
+      let L = lay(Vr);
+      if (L.d > room){ const lo = Math.max(vq, Vw) * 1.3; if (lay(lo).d > room) return null; let a = lo, b = Vr; for (let i = 0; i < 40; i++){ const c = (a + b) / 2; if (lay(c).d > room) b = c; else a = c; } L = lay(a); L.Tr = 0; }
+      else L.Tr = (room - L.d) / Vr;
+      const { Vp, Tu, Td, Tr } = L, a = tq + Tu, b = a + Tr, c = b + Td, e = c + Ta;
+      vAt = t => t < tq ? vAt0(t) : t < a ? vq + (Vp - vq) * ss((t - tq) / Tu) : t < b ? Vp : t < c ? Vp + (Vw - Vp) * ss((t - b) / Td) : t < e ? Vw * (1 - (t - c) / Ta) : 0;
+      mAt = (t, v) => t < tq ? mAt0(t, v) : t < b ? Math.max(mq, clamp((v - Vw) / Math.max(Vp - Vw, 1), 0, 1)) : clamp((v - Vw) / Math.max(Vp - Vw, 1), 0, 1);
+      t1 = Math.min(t1, tq); t2 = Math.min(t2, tq); t3 = a; t4 = b; t5 = c; t6 = c; stop = e;
+    } else {
+      // down from its speed to walking, walking, stopping as the walk does
+      const Td = Math.max(0.35, MIX.down * clamp((vq - Vw) / (Vr - Vw), 0, 1)), Tw = (room - (vq + Vw) / 2 * Td - Vw * Ta / 2) / Vw;
+      if (Tw < 0) return null;
+      const a = tq + Td, b = a + Tw, e = b + Ta;
+      vAt = t => t < tq ? vAt0(t) : t < a ? vq + (Vw - vq) * ss((t - tq) / Td) : t < b ? Vw : t < e ? Vw * (1 - (t - b) / Ta) : 0;
+      mAt = (t, v) => t < tq ? mAt0(t, v) : t < a ? mq * (1 - ss((t - tq) / Td)) : 0;
+      t3 = Math.min(t3, tq); t4 = Math.min(t4, tq); t5 = a; t6 = b; stop = e;
+    }
+    Dto = want * sc0;
+  } else if (cut){
     // cut short (see gaitCut): the same till the paw in the air at tc is down (tq), then the speed eases down to nothing over Ts, at most as
     // quickly as setting off a run picks it up, and long enough for a last step of each paw; the steps go over into the walk's as it slows
     const tc = cut.tc, v0 = vAt0(tc), m0 = mAt0(tc, v0), Tc0 = Gw.Tc + (Gr.Tc - Gw.Tc) * m0, du0 = Math.min(W.duty.f + (R.duty.f - W.duty.f) * m0, W.duty.b + (R.duty.b - W.duty.b) * m0);
@@ -4278,10 +4317,10 @@ function gaitPlanMix(kind, D, cut){   // cut: { G, tc }, G cut short at tc (see 
     for (const l of ['fn', 'ff', 'bn', 'bf']) tab.du[l][i] = W.exact && R.exact ? dutyOf(W.duty, l) + (dutyOf(R.duty, l) - dutyOf(W.duty, l)) * m : tab.du[l[0]][i];
     const v2 = vAt(t + dt); d += (v + v2) / 2 * dt; ph += dt / Tc;
   }
-  const sc = cut ? cut.G.sc : D / tab.d[Math.min(n - 1, Math.round(stop * MIX.hz))];   // (lands exactly on its spot; cut short: as far as the trip it was, slowing down)
-  if (cut) D = Math.min(D, tab.d[Math.min(n - 1, Math.round(stop * MIX.hz))] * sc);
+  const sc = cut ? C.sc0 ?? cut.G.sc ?? 1 : D / tab.d[Math.min(n - 1, Math.round(stop * MIX.hz))];   // (lands exactly on its spot; cut short: as far as the trip it was, slowing down)
+  if (Dto !== null) D = Dto; else if (cut) D = Math.min(D, tab.d[Math.min(n - 1, Math.round(stop * MIX.hz))] * sc);
   for (let i = 0; i < n; i++){ tab.d[i] = Math.min(D, tab.d[i] * sc); tab.v[i] *= sc; }
-  const G = { kind: 'mix', mix: kind, D, V: Vw, Vr, Vw, Tc: Gw.Tc, duty: Gw.duty, lead: Gw.lead, Ta, stop, T, tab, n, sc, runRef: Gr, marks: [t1, t2, t3, t4, t5, t6] };
+  const G = { kind: 'mix', mix: kind, to: cut && cut.to || null, D, V: Vw, Vr, Vw, Tc: Gw.Tc, duty: Gw.duty, lead: Gw.lead, Ta, stop, T, tab, n, sc, runRef: Gr, marks: [t1, t2, t3, t4, t5, t6] };
   // every paw's steps: it lands each time the stride clock passes its landing moment (which goes from the walk's to the run's),
   // after a swing as long as the stride's share off the floor; it lands ahead of where its hip will be by its share of the stance
   G.steps = {};
@@ -4910,7 +4949,7 @@ function evalRaw(T, P){
     if (T < end || i === st.length - 1){
       const p = s.dur === Infinity ? 1 : clamp((T - s.start) / (s.dur || 1), 0, 1);
       const e = s.chainAt ? keyAt(p, s.chainAt, s.chainEase && s.chainEase[0], s.chainEase && s.chainEase[1]) / (s.chainAt.length - 1)
-              : s.flight && s.jUp ? flightPose(p, s.jUp) : ease[s.ease || 'linear'](p);
+              : s.flight && s.jUp ? flightPose(p, s.jUp) : s.mixDur ? clamp((T - s.start) / s.mixDur, 0, 1) : ease[s.ease || 'linear'](p);   // (mixDur: a gait changed on the move keeps its own pace from one pose to the next, see tripSwitch)
       const done = s.flipAfter && p >= 1;
       if (done) f = -f;
       const ht = (s.lift ? s.lift * flightHeight(p, s.jUp) : 0) + (s.drop ? s.drop * (1 - e) : 0);
@@ -5187,12 +5226,22 @@ const NO_STOP = { jump:1, poke:1, scare:1 };
 function tripStop(P, T){
   const i = P.steps.findIndex(s => T >= s.start && T < s.start + s.dur), s = P.steps[i];
   if (!s || !s.gait || !P.src) return null;
-  const G = s.gait, C = gaitCut(G, T - s.start) || G;
+  const G = s.gait;
+  // running: he slows into walking without stopping, walks RUN_STOP.strides strides and stops in Standing (the user, 2026-12-30: no
+  // stop in Standing between running and walking)
+  if (G.mix && RUN_STOP.strides > 0 && !(G.to === 'walk' && T - s.start >= G.marks[4])){
+    const W = GAITS.walk, Cs = gaitCut(G, T - s.start), want = (Cs ? Cs.D : G.D) + W.V * W.Tc * RUN_STOP.strides, per = (s.x1 - s.x0) / (G.D || 1);
+    const Dm = Math.min(want, G.D);
+    const C = gaitPlanMix(G.mix, G.D, { G, tc: T - s.start, to:'walk', D: Dm });
+    if (C){ C.need = gaitNeed(C); C.room = gaitRoom(C);
+      return [...P.src.slice(0, i), { ...P.src[i], gait: C, dur: C.T, mixDur: P.src[i].mixDur || s.dur, toX: s.x0 + per * C.D }, { to:'stand', dur:0.4, ease:'inOutSine', label:'Standing', home:'stand' }]; }
+  }
+  const C = gaitCut(G, T - s.start) || G;
   if (C !== G){ C.need = gaitNeed(C); C.room = gaitRoom(C); }
-  const toX = s.x0 + (s.x1 - s.x0) * (G.D ? C.D / G.D : 1), out = [...P.src.slice(0, i), { ...P.src[i], gait: C, dur: C.T, toX }, { to:'stand', dur:0.4, ease:'inOutSine', label:'Standing', home:'stand' }];
+  const toX = s.x0 + (s.x1 - s.x0) * (G.D ? C.D / G.D : 1), out = [...P.src.slice(0, i), { ...P.src[i], gait: C, dur: C.T, mixDur: P.src[i].mixDur || s.dur, toX }, { to:'stand', dur:0.4, ease:'inOutSine', label:'Standing', home:'stand' }];
   // stopped running: from standing a short walk on and into standing again (the user, 2026-12-28: "in run transition to stand into walk and
   // stop in stand again"). RUN_STOP.strides: the walk's length in the walk's strides (each paw two or three steps); 0 stops in Standing
-  if (G.mix && RUN_STOP.strides > 0){
+  if (G.mix && RUN_STOP.strides > 0 && G.to !== 'walk'){
     const per = Math.sign(s.x1 - s.x0) * catScale() / stageW, W = GAITS.walk, want = W.V * W.Tc * RUN_STOP.strides;
     const D = per ? Math.min(want, Math.abs(onScreen(toX + per * want) - toX) / Math.abs(per)) : 0;
     if (D >= 30) out.push(...tripLegSteps([gaitPlan('walk', D)], toX, per).map(q => ({ home:'stand', ...q })));
@@ -5200,6 +5249,31 @@ function tripStop(P, T){
   return out;
 }
 const RUN_STOP = { strides:1 };
+/* Walk pressed while he runs, Run while he walks: the gait changes on the move (the user, 2026-12-30: "running and starting walking ...
+   walking and starting running", no stop in Standing between). The trip goes on to where it was going, or further on that way if the
+   new gait needs room (to: the move's far spot, see moveSteps); the same till the paw in the air is down (see mixBuild). 'same' if he is
+   doing it already, null if it can't (then he stops and sets off as before) */
+const GAIT_MOVES = { walk:'walk', run:'run', walkrun:'run' };
+function tripSwitch(P, T, kind){
+  const want = GAIT_MOVES[kind], i = P.steps.findIndex(s => T >= s.start && T < s.start + s.dur), s = P.steps[i];
+  if (!want || !s || !s.gait || !P.src || s.gait.low) return null;
+  const G = s.gait, tc = T - s.start, run = !!G.mix;
+  if (run){
+    const [, t2, , t4, t5] = G.marks, slowing = tc >= t4, walking = tc < t2 || tc >= t5;
+    if (want === 'run' && (!slowing || G.to === 'run' && tc < t4)) return 'same';
+    if (want === 'walk' && (walking && tc >= t5 || G.to === 'walk' && slowing)) return 'same';
+  } else if (want === 'walk') return 'same';
+  const per = (s.x1 - s.x0) / (G.D || 1), dir = Math.sign(per) || screenFacing(facing);
+  const far = onScreen(dir > 0 ? 0.78 + Math.random() * 0.1 : 0.12 + Math.random() * 0.1), Dfar = per ? (far - s.x0) / per : 0;
+  for (const D of [Math.max(G.D, Dfar), G.D]){
+    const C = gaitPlanMix(G.mix || (kind === 'walkrun' ? 'walkrun' : 'run'), G.D, { G, tc, to: want, D });
+    if (!C) continue;
+    C.need = gaitNeed(C); C.room = gaitRoom(C);
+    const toX = s.x0 + per * C.D;
+    return [...P.src.slice(0, i), { ...P.src[i], to:'walk', gait: C, dur: C.T, mixDur: P.src[i].mixDur || s.dur, toX, label: gaitLabel(C) }, { to:'stand', dur:0.4, ease:'inOutSine', label:'Standing', home:'stand' }];
+  }
+  return null;
+}
 function startMove(kind, interrupt, extra){   // extra: details for the move (see moveSteps)
   if (scruff) return;   // (held by the scruff or falling from it: nothing else starts, see scruffStep)
   if (kind === 'jump' || kind === 'jumpFar' || kind === 'hop') [kind, extra] = whichJump(kind, extra);
@@ -5208,6 +5282,14 @@ function startMove(kind, interrupt, extra){   // extra: details for the move (se
   // walking or running: he slows down and stops into Standing first, the trip as it was till now (the user, 2026-12-28: every walk and
   // run starts and ends in standing, so pressing Stand, Walk or Run while he walks or runs stops him there and sets off from it). Not a
   // jump or a scare, which go at once
+  const sw = interrupt && curStep && curStep.gait && GAIT_MOVES[kind] && !(extra && extra.to != null) ? tripSwitch(plan, planT, kind) : null;
+  if (sw === 'same'){ markActive(kind); return; }
+  if (sw){
+    // (on the move into the other gait: the plan as it was till now, played on from planT)
+    const P0 = plan, f = facing; facing = P0.startFacing; plan = compile(sw, P0.startPose, kind, 'stand', P0.startLift, P0.startX); facing = f;
+    for (const k of ['iv', 'off0', 'cut']) plan[k] = P0[k];
+    posture = 'stand'; if (!CHAIN.includes(kind)) lastMove = kind; markActive(kind); return;
+  }
   const stop = interrupt && curStep && curStep.gait && !NO_STOP[kind] ? tripStop(plan, planT) : null;
   if (stop){ steps.push(...stop); interrupt = false; from = 'stand'; }
   else if (interrupt && curStep && !curStep.idle){
@@ -9895,7 +9977,9 @@ const scrub = $('scrub');
 function gaitSpeedK(G, t){ return G.mix ? clamp(mixAt(G, t).v / G.Vw, 0, 1) : G.V ? clamp(baseSpeed(G, t) / G.V, 0, 1) : 1; }
 function gaitBase(pose, G, t){
   if (G.edit || !gaitExact(G)) return pose;
-  const w = 1 - gaitSpeedK(G, t); return w <= 1e-4 ? pose : mix(pose, POSES.stand, w);
+  // (walking into the run and out of it he passes through Stand's shape on the move, by MIX.stand at halfway: the user, 2026-12-30, Stand
+  // is the mid state between them, never a stop)
+  const w = Math.max(1 - gaitSpeedK(G, t), G.mix ? MIX.stand * mixTween(mixAt(G, t).m) : 0); return w <= 1e-4 ? pose : mix(pose, POSES.stand, w);
 }
 function shapeStep(lived, step, T){
   trPush(lived, step, T); rollRump(lived, step, T);
