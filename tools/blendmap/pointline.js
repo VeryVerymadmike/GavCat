@@ -13,13 +13,13 @@ const COAT = ARGS[0] || 'siamese', AS = ARGS[1] || 'walk', RISE = 0.5;
   await pg.evaluate('__T.manual()'); await pg.waitForTimeout(300);
   const res = await pg.evaluate(([COAT, AS, RISE]) => {
     coatSwitch(COAT); FUR_OFF = true;
-    const KEYS = (AS === 'walk' ? WALK_KEYS : RUN_KEYS).map(k => k[0]), N = AS === 'walk' ? WALK_N : RUN_N, PH1 = AS === 'walk' ? WALK_PH1 : RUN_PH1, G = GAITS[AS];
+    const KEYS = AS === 'stand' ? [null] : (AS === 'walk' ? WALK_KEYS : RUN_KEYS).map(k => k[0]), N = AS === 'walk' ? WALK_N : RUN_N, PH1 = AS === 'walk' ? WALK_PH1 : RUN_PH1, G = GAITS[AS];
     const process_paws = true, wrap = x => ((x % 1) + 1) % 1, LEGS = ['fn', 'ff', 'bn', 'bf'];
     const p3 = l => l + (l[0] === 'f' ? 1 : 2), paw = l => l + (l[0] === 'f' ? 3 : 4), top = l => l + 0;   // (freeLook's names: fn1 the elbow, bn2 the hock)
     const reachOf = (A, l) => Math.hypot(A[paw(l)][0] - A[top(l)][0], A[paw(l)][1] - A[top(l)][1]);
     // down: the paw on the floor as drawn (Stand's paws' height, FLOOR_GIVE above it at most): not by the gait's timing, which had Walk 2's far
     // back paw lifted while it stood on the floor (the user, 2026-12-30)
-    let floorY = 0; const down = () => true;   // (every leg: one lifting is bent, so it goes up by the raise; 2026-12-30, the user: "on the floor, and raised if the leg bends")
+    let floorY = 0; const down = AS === 'run' ? (l, A) => A[paw(l)][1] >= floorY - 8 : () => true;   // (the run: only the paws on the floor, its legs in the air reach out)   // (every leg: one lifting is bent, so it goes up by the raise; 2026-12-30, the user: "on the floor, and raised if the leg bends")
     // the line: Stand's own point 3 (each pair's, near and far as one), its reach the one the raise goes by
     stateEdit = null; editGroup = 'stand'; refreshShapes(); const St = freeLook().at, line = {}, usual = {};
     // one line for all four (the user, 2026-12-30: front and back each on Stand's own left the back's 15 lower, "back too low and front too high"):
@@ -29,7 +29,7 @@ const COAT = ARGS[0] || 'siamese', AS = ARGS[1] || 'walk', RISE = 0.5;
     for (const pr of ['f', 'b']){ line[pr] = mid; usual[pr] = (reachOf(St, pr + 'n') + reachOf(St, pr + 'f')) / 2; }
     const report = {};
     KEYS.forEach((k, i) => {
-      editGroup = AS; stateEdit = k; refreshShapes();
+      editGroup = AS === 'stand' ? 'stand' : AS; stateEdit = k; refreshShapes();   // (stand: Stand itself, its point 3s all on the line)
       const L = freeLook(), tg = structuredClone(L.at), c = PH1 + i / N, rep = {};
       for (const l of LEGS){ if (!down(l, L.at)) continue;
         const want = line[l[0]] - RISE * Math.max(0, usual[l[0]] - reachOf(L.at, l));
@@ -54,7 +54,8 @@ const COAT = ARGS[0] || 'siamese', AS = ARGS[1] || 'walk', RISE = 0.5;
     // what is written: Gav's, the baked DEFAULTS with only these frames' states new (not the test page's quiet settings); the 3D cat's, its own
     let put;
     if (COAT === '3d') put = { ...catDiff(catPick(), S.cats.gav), gaits: S.cats['3d'].gaits };
-    else { put = structuredClone(DEFAULTS); delete put.cats; delete put.bakedAt; put.states = structuredClone(DEFAULTS.states); for (const k of KEYS) if (S.states[k]) put.states[k] = structuredClone(S.states[k]); }
+    else { put = structuredClone(DEFAULTS); delete put.cats; delete put.bakedAt; put.states = structuredClone(DEFAULTS.states); for (const k of KEYS) if (k && S.states[k]) put.states[k] = structuredClone(S.states[k]);
+      if (AS === 'stand') put.shapes = { ...structuredClone(SHAPE_PRESET), stand: structuredClone(S.shapes.stand) }; }
     return { line, usual, report, put, floorY };
   }, [COAT, AS, RISE]);
   if (res.error) throw new Error(res.error);
