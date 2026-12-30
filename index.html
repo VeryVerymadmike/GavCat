@@ -48,6 +48,8 @@ html.phone #phoneBar{display:flex;flex-wrap:wrap;justify-content:center;position
 /* every move in sight (two rows across a phone held sideways), each big enough for a thumb */
 html.phone #phoneBar button{flex:0 0 auto;min-height:44px;min-width:64px;font:600 15px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:0 14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html.phone #phoneBar button.active{background:#fff;color:#111}
+/* the phone's cat picker (Siamese, black, the 3D cat), a pill like the buttons */
+html.phone #phoneBar select{flex:0 0 auto;width:auto;max-width:none;margin:0;min-height:44px;font:600 15px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:0 14px;-webkit-appearance:none;appearance:none}
 .earSpine{display:none}
 html.skel-on:not(.wallpaper) .earSpine{display:inline}
 .earSpine .line{fill:none;stroke:#5aa0bf;stroke-width:1.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
@@ -273,6 +275,7 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
   <button type="button" data-kind="jumpFar">Jump</button><button type="button" data-kind="scare">Scared</button><button type="button" data-kind="turn">Turn</button>
   <button type="button" data-kind="stretch">Stretch</button><button type="button" data-kind="watch">Watch</button><button type="button" data-kind="groom">Lick paw</button><button type="button" data-kind="nap">Nap</button>
   <button type="button" data-kind="face">Face me</button><button type="button" data-kind="spine">On spine</button>
+  <select id="phoneCat" aria-label="Which cat"><option value="siamese">Siamese</option><option value="black">Black</option><option value="3d">3D cat</option></select>
 </div>
 <div id="stage">
   <!-- the picture behind Gav (see refShow): under everything on the stage, the fur layer (z-index -1) too; placed in Gav's frame like it -->
@@ -12047,6 +12050,15 @@ if (location.protocol.startsWith('http')){
   fetch('settings.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
     if (j && typeof j === 'object' && (j.savedAt || 0) > Math.max((saved && saved.savedAt) || 0, DEFAULTS.bakedAt || 0)) useSettings(j);
   }).catch(() => {});
+}
+
+// the phone's cat: picked in the bar (#phoneCat), or by ?cat=siamese|black|3d in the address; never saved (the user, 2026-12-30: "make sure
+// I have a view of a 3D cat there as well")
+if (PHONE){
+  const pick = $('phoneCat'), q = new URLSearchParams(location.search).get('cat');
+  if (COATS.includes(q)){ coatSwitch(q); furWake(); }
+  pick.value = S.coat;
+  pick.onchange = () => { coatSwitch(pick.value); furWake(); };
 }
 
 // test hook: catDebug.pose('lie') freezes on a named pose
