@@ -7,7 +7,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':1512,'height':945}); await pg.add_init_script(RND)
         url='http://127.0.0.1:8765/new.html'; await pg.goto(url)
-        await pg.evaluate(f"localStorage.clear(); localStorage.setItem('cat-stretch-v2', JSON.stringify({json.dumps(SET)}))"); await pg.goto(url); await pg.wait_for_timeout(400); await pg.keyboard.press('h')
+        await pg.evaluate(f"localStorage.clear(); localStorage.setItem('cat-stretch-v2', JSON.stringify({{savedAt: Date.now(), ...{json.dumps(SET)}}}))"); await pg.goto(url); await pg.wait_for_timeout(400); await pg.keyboard.press('h')
         await pg.evaluate("catDebug.doMove('jump')"); await pg.wait_for_timeout(30); await pg.evaluate("document.getElementById('playBtn').click()")
         info = await pg.evaluate("(()=>{const P=catDebug.plan; const i=P.steps.findIndex(s=>s.to==='jumpPush'); const s=P.steps; return {total:P.total, a:s[i].start, b:s[i+2].start+s[i+2].dur, tilt:s[i].jTilt, lift:s[i+1].lift, x0:s[i+1].x0, x1:s[i+1].x1}})()")
         print(info)

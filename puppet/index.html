@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gav's puppet</title>
+<style>
+  :root{--bg:#3d3846;--panel:#47414f;--line:#625a6c;--text:#eee;--dim:#b4adbd;--accent:#c9b9e8}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif}
+  main{display:flex;height:100%;box-sizing:border-box;padding:12px;gap:12px}
+  #view{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+  #stage{flex:1;min-height:0;width:100%;background:#fff;border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;padding:6px 12px;border:1px solid var(--line);background:var(--panel);border-radius:8px;color:var(--text);cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  label.chk{display:flex;gap:6px;align-items:center;color:var(--dim)}
+  #side{flex:none;width:330px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+  summary{cursor:pointer;font-weight:600;padding:2px 0}
+  .ctl{display:grid;grid-template-columns:112px 1fr 44px;gap:8px;align-items:center;margin:7px 0;font-size:13px}
+  .ctl output{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+  h4{margin:10px 0 2px;font-size:12px;font-weight:600;color:var(--dim)}
+  input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
+  .dot{fill:#d068b8;cursor:grab} .dot:hover,.dot.on{fill:#a93c90}
+  .bone{stroke:#d9d9d9;stroke-linecap:round;fill:none} .num{font:600 15px system-ui,sans-serif;fill:#888;pointer-events:none}
+  html.in main{padding-top:54px}   /* (the cat page's bar is over its top) */
+  @media (max-width:760px){ main{flex-direction:column} #side{width:auto;height:38%} }
+</style>
+<script>if (parent !== window) document.documentElement.classList.add('in');</script>
+</head>
+<body>
+<main>
+  <div id="view">
+    <svg id="stage" viewBox="-160 -420 1440 1040" preserveAspectRatio="xMidYMax meet"></svg>
+    <div class="row"><button id="over">On his back</button><button id="stand">Stand again</button><label class="chk"><input type="checkbox" id="nums" checked>Numbers</label></div>
+  </div>
+  <div id="side"></div>
+</main>
+<script type="module">
+/* The puppet as a stick figure, to try the solver (puppet.js) by hand and tune it. Nothing here touches Gav or his settings: its own are in this
+   browser (gav-puppet), and Copy settings gives them as text. */
+import { makePuppet, loadSettings, DEFAULTS, KEY, V, FLOOR } from './puppet.js';
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+let cfg = loadSettings(); if (localStorage.getItem(KEY)) save();
+let P = makePuppet(cfg);
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} }
+
+// ---- the drawing
+const svg = $('stage'), el = (n, a, to = svg) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); to.appendChild(e); return e; };
+el('line', { x1: -4000, x2: 4000, y1: FLOOR + 9, y2: FLOOR + 9, stroke: '#b9b4c0', 'stroke-width': 2 });
+const bones = {}, dots = [], WIDE = { back: [9, 9, 12, 12, 12, 12], front: [9, 9, 9, 9, 9] };
+for (const n of ['back', 'front']) bones[n] = WIDE[n].map(w => el('line', { class: 'bone', 'stroke-width': w }));
+const grabLine = el('path', { fill: 'none', stroke: 'transparent', 'stroke-width': 30, style: 'cursor:move' }), spine = el('path', { fill: 'none', stroke: '#000', 'stroke-width': 8, 'pointer-events': 'none' });
+const dot = (id, num, at) => { const hit = el('circle', { r: 20, fill: 'transparent', style: 'cursor:grab' }), c = el('circle', { r: 8.5, class: 'dot', 'pointer-events': 'none' }), t = el('text', { class: 'num' }); t.textContent = num; dots.push({ id, c, hit, t, at }); hit.addEventListener('pointerdown', e => start(e, id)); };
+for (const k of ['E', 'H', 'T', 'W']) dot({ spine: k }, k === 'W' ? '1' : '', () => P.spine[k]);
+for (let i = 1; i < 7; i++) dot({ leg: 'back', i }, String(i), () => P.legs.back.x[i]);
+for (let i = 1; i < 6; i++) dot({ leg: 'front', i }, String(i + 1), () => P.legs.front.x[i]);
+grabLine.addEventListener('pointerdown', e => start(e, { body: true }));
+const f = v => v.toFixed(1), pt = q => `${f(q[0])} ${f(q[1])}`;
+// the spine's line: one smooth curve through its five points
+function curve(Q){ let d = `M${pt(Q[0])}`; const tan = i => i === 0 || i === Q.length - 1 ? [0, 0] : (() => { const a = Q[i - 1], b = Q[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / n, (b[1] - a[1]) / n]; })();
+  for (let i = 1; i < Q.length; i++){ const a = Q[i - 1], b = Q[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) / 3, s = tan(i - 1), e = tan(i); d += `C${pt([a[0] + s[0] * l, a[1] + s[1] * l])} ${pt([b[0] - e[0] * l, b[1] - e[1] * l])} ${pt(b)}`; } return d; }
+function draw(){
+  const s = P.spine, d = curve([s.E, s.T, s.M, s.W, s.H]); spine.setAttribute('d', d); grabLine.setAttribute('d', d);
+  for (const n in bones) bones[n].forEach((b, i) => { const [p, q] = [P.legs[n].x[i], P.legs[n].x[i + 1]]; b.setAttribute('x1', f(p[0])); b.setAttribute('y1', f(p[1])); b.setAttribute('x2', f(q[0])); b.setAttribute('y2', f(q[1])); });
+  for (const D of dots){ const q = D.at(); for (const c of [D.c, D.hit]){ c.setAttribute('cx', f(q[0])); c.setAttribute('cy', f(q[1])); } D.t.setAttribute('x', f(q[0] + 14)); D.t.setAttribute('y', f(q[1] - 10)); }
+  $('over').textContent = P.bellyUp() > 0 ? 'On his feet' : 'On his back';
+}
+
+// ---- dragging
+let hold = null; const at = e => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+function start(e, id){ if (e.button > 0 || hold) return; e.preventDefault(); const q = at(e), D = dots.find(d => d.id === id), p = id.body ? q : D.at();
+  hold = { id: e.pointerId, off: [p[0] - q[0], p[1] - q[1]], D }; svg.setPointerCapture(e.pointerId); if (D) D.c.classList.add('on'); P.grab(id, p.slice()); }
+svg.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.id){ const q = at(e); P.dragTo([q[0] + hold.off[0], q[1] + hold.off[1]]); } });
+const end = e => { if (hold && e.pointerId === hold.id){ if (hold.D) hold.D.c.classList.remove('on'); hold = null; P.drop(); } };
+svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+$('over').onclick = () => P.turnOver(); $('stand').onclick = () => P.reset();
+$('nums').onchange = e => dots.forEach(d => d.t.setAttribute('display', e.target.checked ? 'inline' : 'none'));
+
+// ---- the settings
+const side = $('side'), box = (name, open) => { const d = document.createElement('details'); d.open = open; d.innerHTML = `<summary>${name}</summary>`; side.append(d); return d; }, head = (b, t) => { const h = document.createElement('h4'); h.textContent = t; b.append(h); };
+function slider(b, name, min, max, step, get, set, show = v => v){ const l = document.createElement('label'); l.className = 'ctl'; l.innerHTML = '<span></span><input type="range"><output></output>'; const [s, i, o] = l.children; s.textContent = name;
+  Object.assign(i, { min, max, step }); i.value = get(); o.textContent = show(+i.value); i.oninput = () => { set(+i.value); i.value = get(); o.textContent = show(+i.value); save(); }; b.append(l); }
+function panel(){
+  side.textContent = '';
+  const pct = v => Math.round(v * 100) + '%', deg = v => v + '°', w = box('Forces', true);
+  slider(w, 'Gravity', 0, 8000, 100, () => cfg.gravity, v => cfg.gravity = v, v => pct(v / 3000));
+  slider(w, 'Muscles', 0, 3, 0.05, () => cfg.muscle, v => cfg.muscle = v, pct);
+  slider(w, 'Muscles, hanging', 0, 1, 0.01, () => cfg.air, v => cfg.air = v, pct);
+  slider(w, 'Neck', 0.1, 3, 0.05, () => cfg.neck, v => cfg.neck = v, pct);
+  slider(w, 'Bones stretch', 0, 0.2, 0.01, () => cfg.stretch, v => cfg.stretch = v, pct);
+  const c = document.createElement('label'); c.className = 'chk'; c.innerHTML = '<input type="checkbox">Back point 1 swings on the spine'; c.firstChild.checked = cfg.hipSwings; c.firstChild.onchange = e => { cfg.hipSwings = e.target.checked; P.reset(); save(); }; w.append(c);
+  // a joint's limits, as the angle between its two bones (180: straight). way: which way it bends (see puppet.js)
+  const L = box('Limits', true), SPINE = 0, J = { back: [['1–2 to the spine', SPINE], ['2–3 to 1–2', 1], ['3–4 to 2–3', -1], ['4–5 to 3–4', -1], ['5–6 to 4–5', -1]], front: [['1–2 to the spine', SPINE], ['2–3 to 1–2', 1], ['3–4 to 2–3', -1], ['4–5 to 3–4', 1], ['5–6 to 4–5', -1]] };
+  for (const n of ['back', 'front']) J[n].forEach(([name, way], i) => { const lim = cfg.limits[n].j[i];
+    const get = () => way === SPINE ? lim.slice() : way > 0 ? [180 - lim[1], 180 - lim[0]] : [180 + lim[0], 180 + lim[1]];
+    const set = (a, b) => { [lim[0], lim[1]] = way === SPINE ? [a, b] : way > 0 ? [180 - b, 180 - a] : [a - 180, b - 180]; P.define(); };
+    head(L, `${n === 'back' ? 'Back' : 'Front'} ${name}`);
+    slider(L, 'Least', 0, 220, 1, () => get()[0], v => set(Math.min(v, get()[1]), get()[1]), deg); slider(L, 'Most', 0, 220, 1, () => get()[1], v => set(get()[0], Math.max(v, get()[0])), deg); });
+  const B = box('Lengths', false), again = () => P.reset();
+  for (const n of ['back', 'front']){ const o = cfg.bones[n]; head(B, n === 'back' ? 'Back leg' : 'Front leg');
+    slider(B, 'Whole leg', 0.6, 1.4, 0.01, () => cfg.size[n], v => { cfg.size[n] = v; again(); }, pct);
+    o.len.forEach((_, i) => slider(B, `${i + 1}–${i + 2}`, 20, 320, 1, () => o.len[i], v => { o.len[i] = v; again(); }, Math.round)); }
+  const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<button>Copy settings</button><button>Back to the start values</button>'; const [cp, rs] = r.children;
+  cp.onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(cfg, null, 1)); cp.textContent = 'Copied'; } catch { cp.textContent = 'Could not copy'; } setTimeout(() => cp.textContent = 'Copy settings', 1500); };
+  rs.onclick = () => { localStorage.removeItem(KEY); cfg = { ...structuredClone(DEFAULTS), v: V }; P = makePuppet(cfg); panel(); }; side.append(r);
+}
+panel();
+
+let last = performance.now();
+(function frame(now){ P.step(Math.min(0.05, Math.max(0, (now - last) / 1000))); last = now; draw(); requestAnimationFrame(frame); })(last);
+window.puppet = { get P(){ return P; } };
+</script>
+</body>
+</html>

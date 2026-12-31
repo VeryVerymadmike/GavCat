@@ -51,7 +51,9 @@ def bake(J, f=SRC):
         if not m: continue   # an emotion that is no longer there
         s=s[:m.start(1)]+new+s[m.end(1):]
     if s==old: return False
-    open(f,'w').write(s); return True
+    # written beside it and swapped in, as fur/settings.json is: a save cut short never leaves half a source
+    with open(f+'.tmp','w') as t: t.write(s); t.flush(); os.fsync(t.fileno())
+    os.replace(f+'.tmp', f); return True
 
 if __name__ == '__main__':
     print('cat-stretch.html updated' if bake(json.load(open(sys.argv[1]))) else 'no change')

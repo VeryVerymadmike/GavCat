@@ -26,6 +26,7 @@ leave a line here only if every session needs it.
 | `fur/settings.json` | The fur's values per coat (`rimSiamese`, `rimBlack`), the back legs' socks, the inner ears' gradients. Written by the fur page. |
 | `fur/index.html` | The fur page: Gav in an iframe (`../?wallpaper&furpage`) + sliders. |
 | `fur/ear-glow.js` | The inner ears' radial gradients (`earGlowL`, `earGlowR`). |
+| `puppet/puppet.js`, `puppet/index.html` | The puppet: a solver for the legs (gravity, floor, muscles, limits; the spine a pillar) and its page, a stick figure with sliders (the top bar's Controller). |
 | `tools/edit_server.py` | Serves the project on 8766 and saves panel changes into the source. |
 | `tools/bake_in.py` | Writes a settings object into cat-stretch.html as its defaults. |
 | `tools/furcheck/` | Node checks that the fur follows Gav through every change of position. |
@@ -57,6 +58,9 @@ leave a line here only if every session needs it.
   same spots the edge's hairs go by so both move as one (`skins()`); turning round, it goes with the turn (`p.turned`). The
   head is one picture, painted in the same hairs when its drawing changes (`headColours`, `paintHead`).
   `RIM_FUR` and `HEAD_FUR` in cat-stretch.html hold the state.
+- **The Puppet cat** (`PUP`, `pupStep` in cat-stretch.html): picked beside Siamese and Black, on the edit server only. Gav's body, tail and fur on the puppet's
+  skeleton, dragged by dots. His positions (`PUP_POSES`) are in `puppet/poses.json`, his animations (`PUP.moves`, frames with a time each) in `puppet/moves.json`, both edited under Cat / Animation with him picked and saved through `/puppet/__save`; the solver plays them (`P.play`). It is kept in the browser (`gav-puppet`, `gav-puppet-cat`), never in `S`, so never baked or in the wallpaper.
+- **Main poses** (`mainPose`, `setMainPose`): Stand, Sit, Sit facing … held in the Animation tab to be edited with no frames. An animation's start and finish are these positions, shown there but locked (`endOf`).
 - **Without the module** (the app's bundled page, no WebGL2) the SVG draws its own edge hairs
   (`buildFur`, `drawEdgeFur`). Keep them.
 - **Saving:** the panel POSTs its settings to `edit_server.py`. `bake_in.py` writes them into

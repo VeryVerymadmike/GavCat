@@ -17,7 +17,9 @@ const QUIET = { auto: false, routine: false, followCursor: false, lickCursor: fa
 async function open({ w = 1512, h = 982, dpr = 2, settings = {}, headed = false, url = URL } = {}){
   const b = await chromium.launch({ channel: 'chrome', headless: !headed, args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
-  const S = { ...QUIET, ...settings };
+  // (savedAt: as saved just now. Without it the page set these aside as older than its built-in values, DEFAULTS.bakedAt, and the cat
+  // started moves by himself during every check)
+  const S = { savedAt: Date.now(), ...QUIET, ...settings };
   await ctx.addInitScript(`(() => { try { localStorage.setItem('cat-stretch-v2', ${JSON.stringify(JSON.stringify(S))}); } catch (e) {}
     let a = 12345; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })()`);
   const pg = await ctx.newPage(), errs = [];

@@ -7,7 +7,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':2400,'height':700}, device_scale_factor=2)
         url='http://127.0.0.1:8765/'+(sys.argv[5] if len(sys.argv)>5 else 'new')+'.html'; await pg.goto(url)
-        await pg.evaluate(f"localStorage.clear(); localStorage.setItem('cat-stretch-v2', JSON.stringify({json.dumps(SET)}))"); await pg.goto(url); await pg.wait_for_timeout(500); await pg.keyboard.press('h'); await pg.add_style_tag(content='#low-bf,#low-ff{fill:#d0453a !important} #low-bn,#low-fn{fill:#2a6fd6 !important}')
+        await pg.evaluate(f"localStorage.clear(); localStorage.setItem('cat-stretch-v2', JSON.stringify({{savedAt: Date.now(), ...{json.dumps(SET)}}}))"); await pg.goto(url); await pg.wait_for_timeout(500); await pg.keyboard.press('h'); await pg.add_style_tag(content='#low-bf,#low-ff{fill:#d0453a !important} #low-bn,#low-fn{fill:#2a6fd6 !important}')
         await pg.evaluate(f"catDebug.doMove('{MOVE}')"); await pg.wait_for_timeout(50); await pg.evaluate("document.getElementById('playBtn').click()")
         info = await pg.evaluate("(()=>{const P=catDebug.plan; const g=P.steps.find(s=>s.gait); return {total:P.total, start:g.start, Tc:g.gait.Tc, Ta:g.gait.Ta, Tcr:g.gait.Tcr, V:g.gait.V}})()")
         import math; t0 = info['start'] + math.ceil((info['Ta'] + info['Tcr']/2)/info['Tc'])*info['Tc']

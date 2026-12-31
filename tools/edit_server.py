@@ -26,6 +26,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.headers.get('Content-Type', '').split(';')[0] != 'application/json' or (origin and urlparse(origin).hostname not in ('127.0.0.1', 'localhost')):
             return self.reply(403, {'error': 'only the page served here can save'})
         if path == '/fur/__save': return self.save_fur()
+        if path == '/puppet/__save': return self.save_puppet()
         if path == '/reference/walk-run/__save': return self.save_walkrun()
         if path == '/reference/jump/__save': return self.save_jump()
         if path == '/reference/walk-run2/__save': return self.save_walkrun2()
@@ -62,6 +63,34 @@ class Handler(SimpleHTTPRequestHandler):
                 os.replace(FUR + '.tmp', FUR)
         except Exception as e:
             print('fur save failed:', e); return self.reply(400, {'error': str(e)})
+        self.reply(200, {'ok': True})
+    # the Puppet cat's positions (the cat page, PUP_POSES): one of them into puppet/poses.json
+    def save_puppet(self):
+        try:
+            J = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
+            name, pose = J.get('name'), J.get('pose')
+            if 'move' in J: return self.save_puppet_move(name, J['move'])
+            assert isinstance(name, str) and name.isalpha() and isinstance(pose, dict), 'needs a name and its position'
+            assert all(isinstance(pose.get(k), list) and len(pose[k]) == 2 for k in ('T', 'W')) and isinstance(pose.get('legs'), dict) and set(pose['legs']) == {'back', 'front', 'backFar', 'frontFar'}, 'the position is not whole'
+            out = os.path.join(ROOT, 'puppet', 'poses.json')
+            with LOCK:
+                with open(out) as f: allp = json.load(f)
+                allp[name] = pose
+                with open(out + '.tmp', 'w') as f: f.write('{\n' + ',\n'.join(f' {json.dumps(k)}: {json.dumps(v)}' for k, v in allp.items()) + '\n}\n')
+                os.replace(out + '.tmp', out)
+        except Exception as e:
+            print('puppet save failed:', e); return self.reply(400, {'error': str(e)})
+        self.reply(200, {'ok': True})
+    # one of its animations (PUP.moves) into puppet/moves.json
+    def save_puppet_move(self, name, move):
+        assert isinstance(name, str) and name.isalpha() and isinstance(move, dict) and isinstance(move.get('frames'), list), 'needs a name and its frames'
+        assert all(isinstance(f.get('pose'), dict) and isinstance(f.get('t'), (int, float)) for f in move['frames']), 'a frame is not whole'
+        out = os.path.join(ROOT, 'puppet', 'moves.json')
+        with LOCK:
+            with open(out) as f: allm = json.load(f)
+            allm[name] = move
+            with open(out + '.tmp', 'w') as f: json.dump(allm, f, indent=1)
+            os.replace(out + '.tmp', out)
         self.reply(200, {'ok': True})
     # the photos' mapping page (reference/mapper.html): a whole map into reference/walk-run/map.json or reference/jump/map-gav.json
     def save_map(self, out, parts, npts=5, keep=(), loop=None):   # keep: frames saved as the file has them (locked in the page); loop: (a, b), b saved as a again

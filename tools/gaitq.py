@@ -12,7 +12,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':1600,'height':800}); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         url=f'http://127.0.0.1:8765/{page}.html'; await pg.goto(url)
-        await pg.evaluate(f"localStorage.clear(); localStorage.setItem('cat-stretch-v2', JSON.stringify({json.dumps(SET)}))"); await pg.goto(url); await pg.wait_for_timeout(600)
+        await pg.evaluate(f"localStorage.clear(); localStorage.setItem('cat-stretch-v2', JSON.stringify({{savedAt: Date.now(), ...{json.dumps(SET)}}}))"); await pg.goto(url); await pg.wait_for_timeout(600)
         await pg.evaluate(f"catDebug.doMove('{MOVE}')"); await pg.evaluate(JS); await pg.wait_for_timeout(14300)
         L=[r for r in await pg.evaluate("_L") if r['gait']]
         out={}

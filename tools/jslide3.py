@@ -8,7 +8,7 @@ async def main():
         for tag in sys.argv[1].split(','):
             pg=await b.new_page(viewport={'width':1600,'height':900}); await pg.add_init_script(RND)
             url=f'http://127.0.0.1:8765/{tag}.html'; await pg.goto(url)
-            await pg.evaluate(f"localStorage.clear(); localStorage.setItem('cat-stretch-v2', JSON.stringify({json.dumps(SET)}))"); await pg.goto(url); await pg.wait_for_timeout(400)
+            await pg.evaluate(f"localStorage.clear(); localStorage.setItem('cat-stretch-v2', JSON.stringify({{savedAt: Date.now(), ...{json.dumps(SET)}}}))"); await pg.goto(url); await pg.wait_for_timeout(400)
             await pg.evaluate("catDebug.doMove('jump')"); await pg.wait_for_timeout(30); await pg.evaluate("document.getElementById('playBtn').click()")
             res = await pg.evaluate("""(async()=>{const P=catDebug.plan; const i=P.steps.findIndex(s=>s.to==='jumpPush'); const a=P.steps[i].start, b2=P.steps[i+4].start+P.steps[i+4].dur; const out={}; const sc=document.getElementById('scrub');
               const rows=[]; for(let t=a;t<=b2;t+=1/120){ sc.value=t/P.total; sc.dispatchEvent(new Event('input')); await new Promise(r=>requestAnimationFrame(r));
