@@ -556,6 +556,8 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
     <div class="moves" id="pupPoses" role="group" aria-label="Put the Puppet in a position"></div>
     <div class="row"><button class="btn" type="button" id="pupKeep">Save this position</button><button class="btn" type="button" id="pupBack">Undo changes</button></div>
     <div class="chips"><label class="chip" title="On: his legs stay as you leave them, in the air too. Off: gravity and his muscles have him, he stands by himself"><input type="checkbox" id="pupHold" checked>Hold what I drag</label></div>
+    <div class="row" title="How round his back is where the front legs hang from it (their point 1)"><label for="pupCvF">Curve, shoulder 1</label><input type="range" id="pupCvF" data-cv="cvF" min="-1" max="1.5" step="0.05" value="0"><output>0</output></div>
+    <div class="row" title="How round his back is where the back legs hang from it (their point 1)"><label for="pupCvB">Curve, hip 1</label><input type="range" id="pupCvB" data-cv="cvB" min="-1" max="1.5" step="0.05" value="0"><output>0</output></div>
     <p class="toast" id="pupNote" role="status"></p>
     <p class="sub">The Puppet's animations</p>
     <div class="actions" id="pupMoves"></div>
@@ -9234,10 +9236,10 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && dotSel) dotPick(nul
 // the skeleton and the zoomed-in stage: while a position is edited (Live), or a frame of an animation is held or its move plays (Animation)
 // (a position held to be edited: in Live, by its tab there, or in Animation, one of its Main poses)
 let mainPose = null;
-const posEditing = () => !WALL && !FURPAGE && (!$('tab-anim').hidden && !!UI.posEdit || !$('tab-shape').hidden && !!mainPose);
+const posEditing = () => !WALL && !FURPAGE && !PUP.on && (!$('tab-anim').hidden && !!UI.posEdit || !$('tab-shape').hidden && !!mainPose);
 const shapeWanted = () => !panel.hidden && !UI.collapsed && (posEditing() || (!$('tab-shape').hidden && (stateSel !== null || (!!playGhost && plan === playGhost))));
 function syncSkel(){
-  shapeOpen = shapeWanted(); $('viewRow').hidden = !shapeOpen;
+  shapeOpen = shapeWanted(); $('viewRow').hidden = !shapeOpen && (panel.hidden || !!UI.collapsed || !pupAnim());
   skelShown = (!!S.showSkel || !UI.ctlOff) && shapeOpen;
   document.documentElement.classList.toggle('skel-bare', !S.showSkel);
   document.documentElement.classList.toggle('skel-noctl', !!UI.ctlOff);
@@ -9284,6 +9286,7 @@ function applyColors(){
 }
 // editing (skeleton shown, position held) the view eases in until the whole grid fits on the stage,
 // so nothing placed inside it is cut off; a frozen jump is shown with its grid, wherever it is in the air
+let pupX = 0;   // (the Puppet is drawn at a fixed place and moved to his own by this, see pupStep)
 let editView = 0, viewScale = 1, lastLift = 0;
 function editArea(){
   const m = 28;
@@ -9295,7 +9298,7 @@ function applyTransform(xFrac, ht = lastLift, px = null, pose = null){   // px: 
   if (editView > 0.001){
     const A = editArea(), se = Math.min(A.w, A.h) / GRID.size, k = editView;
     const gx = TURN_AXIS + f * (GRID.x + GRID.size / 2 - TURN_AXIS), gy = GRID.y + GRID.size / 2 - ht;   // the grid's middle on screen
-    x += (A.x + A.w / 2 - se * (gx - CAT_BOX.cx) - x) * k; y += (A.y + A.h / 2 - se * (gy - CAT_BOX.floor) - y) * k; s += (se - s) * k;
+    x += (A.x + A.w / 2 - se * (gx + pupX - CAT_BOX.cx) - x) * k; y += (A.y + A.h / 2 - se * (gy - CAT_BOX.floor) - y) * k; s += (se - s) * k;
   }
   // the Tongue tab: the stage closes in on the face, beside the panel
   if (tgView > 0.001){
@@ -9502,13 +9505,29 @@ const pupSpine = () => [(PUP.mod.SPINE.T[0] + PUP.mod.SPINE.W[0]) / 2, PUP.mod.F
 const pupOut = q => { const o = pupSpine(); return [PUP.x0 + (q[0] - o[0]) * PUP.k, CAT_BOX.floor - 0.5 - PUP.sole + (q[1] - o[1]) * PUP.k + PUP.lay]; };   // the puppet's point in the cat's units, on the stage
 const pupIn = q => { const o = pupSpine(); return [o[0] + (q[0] - PUP.x0) / PUP.k, o[1] + (q[1] - CAT_BOX.floor + 0.5 + PUP.sole - PUP.lay) / PUP.k]; };
 const pupTurn = (q, c, a) => { const n = Math.cos(a), m = Math.sin(a), x = q[0] - c[0], y = q[1] - c[1]; return [c[0] + x * n - y * m, c[1] + x * m + y * n]; };
+// (he is the one shown under Animation: his skeleton is there all the time, as Gav's is, with the same Skeleton and Controls switches)
+const pupAnim = () => PUP.on && PAGES.mode === 'anim' && !$('tab-shape').hidden;
+/* Animation never opens on nothing: the last animation (and frame) or main pose worked on is there again, its frames in the panel and its skeleton on the
+   stage, for whichever cat is picked (the user, 2026-12-31: "i now do not see frame editing animations and controllers and skeleton on none") */
+function animReopen(){
+  if (WALL || FURPAGE || PAGES.mode !== 'anim' || $('tab-shape').hidden) return;
+  if (PUP.on){
+    if (!PUP.moves || PUP.move) return; const id = PUP.moves[UI.pupMove] ? UI.pupMove : Object.keys(PUP.moves)[0]; if (!id) return;
+    const i = UI.pupFrame ?? 1; pupMoveOpen(id); pupFrame(Math.min(i, PUP.moves[id].frames.length + 1)); syncSkel(); return; }
+  if (stateTr || mainPose) return; const L = UI.animLast || {};
+  if (MAIN_POSES.includes(L.mp)) return openMainPose(L.mp);
+  const id = TRANSITIONS[L.tr] ? L.tr : 'sit', i = L.i ?? 1; openTransition(id); selectState(TRANSITIONS[id].states[i] ? i : 0);
+}
 async function pupShow(on){
   if (on && !PUP.P){
     try { PUP.mod = await import('./puppet/puppet.js'); PUP.cfg = PUP.mod.loadSettings(); PUP.P = PUP.mod.makePuppet(PUP.cfg, { far: PUP.far }); try { PUP.tail = JSON.parse(localStorage.getItem(PUP.KEY) || '{}') || {}; } catch (e) {} PUP.ready = true; }
     catch (e) { console.warn('puppet: not loaded', e); on = false; }
   }
-  if (!on && PUP.move) pupMoveClose();
-  PUP.on = on; UI.puppet = on; if (on) await pupPosesLoad(); saveUI(); if (on && stateTr) closeTransition(); if (on && mainPose) setMainPose(null); pupPane(); PUP.was = null; coatPickMark(); if (PUP.G) PUP.G.root.style.display = 'none';
+  if (!on && PUP.on && !$('statesPanel').hidden && !stateTr) pupMoveClose();
+  PUP.on = on; UI.puppet = on; if (on) await pupPosesLoad(); saveUI(); if (on && stateTr) closeTransition(); if (on && mainPose) setMainPose(null);
+  if (on && UI.posEdit){ UI.posEdit = false; saveUI(); livePanel(); holdPosition(false); syncSkel(); }   // (a position of Gav's left open in Live: it kept Gav and his skeleton on the stage under the Puppet's name)
+  pupPane(); PUP.was = null; coatPickMark(); if (PUP.G) PUP.G.root.style.display = 'none';
+  syncSkel(); animReopen();
 }
 // (its page, open in another tab, changed a setting: he stands by it at once)
 addEventListener('storage', e => { if (PUP.P && e.key === PUP.mod.KEY){ PUP.P = PUP.mod.makePuppet(PUP.mod.loadSettings(), { far: PUP.far }); if (PUP.pose) pupPose(PUP.pose); } });
@@ -9534,7 +9553,7 @@ function pupPane(){
   if (on && PAGES.mode === 'anim'){ if (el.parentNode !== $('tab-shape')) $('tab-shape').prepend(el); } else if (el.parentNode !== PUP.home[0]) PUP.home[0].insertBefore(el, PUP.home[1]);
   if (!on) return;
   const box = $('pupPoses'); if (!box.firstChild){
-    for (const [n, t] of PUP_POSES){ const b = document.createElement('button'); b.className = 'btn move'; b.type = 'button'; b.dataset.pup = n; b.textContent = t; b.onclick = () => pupPose(n); box.append(b); }
+    for (const [n, t] of PUP_POSES){ const b = document.createElement('button'); b.className = 'btn move'; b.type = 'button'; b.dataset.pup = n; b.textContent = t; b.onclick = () => { pupPose(n); if (pupAnim()) pupPoseMove(n); }; box.append(b); }
     $('pupBack').onclick = () => pupPose(PUP.pose || 'stand'); $('pupHold').onchange = e => { PUP.P.setHold(e.target.checked); };
     $('pupKeep').onclick = async () => { const n = PUP.pose || 'stand', q = { ...PUP.P.taken(), ...(Object.keys(PUP.tail).length ? { tailAt: { ...PUP.tail } } : {}), ...(PUP.shape ? { shape: PUP.shape } : {}) }, t = PUP_POSES.find(x => x[0] === n)[1];
       PUP.poses[n] = q; const k = pupKept(); k[n] = q; pupKeptPut(k); $('pupNote').textContent = await pupSend(n, q) ? `${t} saved` : `${t} saved in this browser only: restart tools/edit_server.py and it goes into the project`; }; }
@@ -9553,8 +9572,12 @@ async function pupMvSend(id){ const move = PUP.moves[id], was = JSON.stringify(m
 async function pupMovesLoad(){
   if (PUP.moves) return; PUP.moves = {}; try { PUP.moves = await (await fetch('puppet/moves.json', { cache:'no-store' })).json(); } catch (e) {}
   const kept = pupMvKept(); Object.assign(PUP.moves, kept); if (toProject) for (const id in kept) pupMvSend(id);
+  pupMoveBtns(); animReopen();
+}
+function pupMoveBtns(){
   $('pupMoves').innerHTML = Object.entries(PUP.moves).map(([id, m]) => `<button class="btn" type="button" data-pmv="${id}">${m.label}</button>`).join('');
-  document.querySelectorAll('[data-pmv]').forEach(b => b.onclick = () => PAGES.mode !== 'anim' ? pupPlay(b.dataset.pmv) : PUP.move === b.dataset.pmv ? pupMoveClose() : pupMoveOpen(b.dataset.pmv));
+  document.querySelectorAll('[data-pmv]').forEach(b => b.onclick = () => PAGES.mode !== 'anim' ? pupPlay(b.dataset.pmv) : PUP.move === b.dataset.pmv ? pupMoveClose() : (pupMoveOpen(b.dataset.pmv), pupFrame(1)));
+  pupMark();
 }
 const pupPoseName = n => (PUP_POSES.find(x => x[0] === n) || [n, n])[1];
 // every frame of it, its ends too, with its time from the start
@@ -9568,12 +9591,26 @@ function pupPlay(id){
   const w = catScale() * 90, k = catScale() * PUP.k, x = PUP.at * stageW; if (x + (PUP.P.moved + (m.dx || 0)) * k > stageW - w) PUP.P.moved = 0;   // (no room ahead: from where he started)
   PUP.shape = null; PUP.P.play(pupKeys(m), () => { PUP.pose = m.to; $('pupHold').checked = true; pupPaneMark(); });
 }
+// a position picked under Animation: the frames of the animation that goes to it (or from it) are there on the right, he stays in the position to be
+// changed (the user, 2026-12-31: "i thought when i click in animation tab the pose it opens the frames on right"). None yet: one can be made from Stand
+function pupPoseMove(n){
+  const L = Object.entries(PUP.moves), f = L.find(([, m]) => m.to === n) || L.find(([, m]) => m.from === n);
+  if (f){ if (PUP.move !== f[0]) pupMoveOpen(f[0]); const i = f[1].to === n ? f[1].frames.length + 1 : 0, e = document.querySelector(`#stList .st[data-i="${i}"]`); if (e) e.classList.add('on'); return; }
+  pupMoveOpen(null); $('stTitle').textContent = pupPoseName(n);
+  $('stList').innerHTML = `<p class="hint">No animation goes to ${pupPoseName(n)} yet.</p><div class="actions"><button class="btn" type="button" id="pupMake">Make Stand → ${pupPoseName(n)}</button></div>`; $('pupMake').onclick = () => pupMake(n);
+}
+// Stand → the position, with two frames on the way, as he goes through there by himself: a start to be dragged into shape
+function pupMake(n){
+  const id = 'stand' + n[0].toUpperCase() + n.slice(1), m = { label: `Stand → ${pupPoseName(n)}`, from:'stand', to: n, dx: 0, end: 0.3, frames: [] }, K = pupKeys({ ...m, end: 0.9 }), Q = pupOther();
+  m.frames = [0.3, 0.6].map(t => { Q.moved = 0; Q.show(K, t); return { t: 0.3, pose: { ...Q.taken(), tailAt: { ...Q.extra } } }; });
+  PUP.moves[id] = m; pupMoveBtns(); pupMoveOpen(id); pupFrame(1); pupMvSave();
+}
 function pupMoveOpen(id){
-  pupCommit(); PUP.move = id; PUP.frame = null; PUP.undo = []; PUP.pt = 0; $('stTitle').textContent = PUP.moves[id].label; $('stFromRow').hidden = $('stCurve').hidden = true; $('ghost0').closest('.chips').hidden = true;
-  $('statesPanel').hidden = false; $('pupPrev').removeAttribute('hidden'); pupList();
+  pupCommit(); PUP.move = id; if (id){ UI.pupMove = id; saveUI(); } PUP.frame = null; PUP.undo = []; PUP.pt = 0; if (id) $('stTitle').textContent = PUP.moves[id].label; $('stFromRow').hidden = $('stCurve').hidden = true; $('ghost0').closest('.chips').hidden = true;
+  $('statesPanel').hidden = false; $('pupPrev').toggleAttribute('hidden', !id); $('stPlay').hidden = !id; if (id) pupList(); else pupMark();
 }
 function pupMoveClose(){
-  pupCommit(); PUP.move = PUP.frame = null; $('statesPanel').hidden = true; $('pupPrev').setAttribute('hidden', ''); $('stList').innerHTML = ''; $('ghost0').closest('.chips').hidden = false; pupMark(); pupPose(PUP.pose || 'stand');
+  pupCommit(); PUP.move = PUP.frame = null; $('stPlay').hidden = false; $('statesPanel').hidden = true; $('pupPrev').setAttribute('hidden', ''); $('stList').innerHTML = ''; $('ghost0').closest('.chips').hidden = false; pupMark(); pupPose(PUP.pose || 'stand');
 }
 function pupMark(){
   document.querySelectorAll('[data-pmv]').forEach(b => { b.classList.toggle('primary', b.dataset.pmv === PUP.move); });
@@ -9597,7 +9634,7 @@ async function pupMvSave(){
   const id = PUP.move, k = pupMvKept(); k[id] = PUP.moves[id]; pupMvPut(k); PUP.snap = true; PUP.film = null; const ok = await pupMvSend(id), o = $('pupMvNote'); if (o) o.textContent = ok ? 'Saved' : 'Saved in this browser only: restart tools/edit_server.py and it goes into the project';
 }
 function pupFrame(i){
-  pupCommit(); const m = PUP.moves[PUP.move], end = i === 0 ? m.from : i > m.frames.length ? m.to : null, K = pupKeys(m)[i]; PUP.frame = i; PUP.P.moved = 0; PUP.drag = null; PUP.due = 0; PUP.shape = null;
+  pupCommit(); const m = PUP.moves[PUP.move], end = i === 0 ? m.from : i > m.frames.length ? m.to : null, K = pupKeys(m)[i]; PUP.frame = UI.pupFrame = i; saveUI(); PUP.P.moved = 0; PUP.drag = null; PUP.due = 0; PUP.shape = null;
   PUP.P.pose(K); PUP.tail = { ...K.tailAt }; $('pupHold').checked = true; if (end) $('pupMvNote').textContent = `${pupPoseName(end)} is a main pose, the same in every animation: Edit this pose changes it`; else $('pupMvNote').textContent = ''; pupMark();
 }
 // the frame on the stage, dragged, is kept as he was left (a main pose goes back: it is changed in its own place)
@@ -9607,7 +9644,7 @@ function pupCommit(){
 }
 function pupAct(a, k){
   pupCommit(); const m = PUP.moves[PUP.move], i = +k, F = m.frames;
-  if (a === 'pose'){ pupMoveClose(); pupPose(k); return; }
+  if (a === 'pose'){ pupPose(k); pupPoseMove(k); return; }
   if (a === 'undo'){ const u = PUP.undo.pop(); if (!u) return; PUP.moves[PUP.move] = JSON.parse(u); const f = PUP.frame; pupList(); if (f !== null) pupFrame(Math.min(f, PUP.moves[PUP.move].frames.length + 1)); pupMvSave(); return; }
   pupUndoMark(); let at = null;
   if (a === 'add'){   // (halfway to the next one, as he goes through there)
@@ -9628,7 +9665,10 @@ function pupSnapOf(tag, still){
 }
 function pupGrid(v, b){ let d = ''; for (let x = Math.ceil(b[0] / 50) * 50; x <= b[0] + b[2]; x += 50) d += `M${x} ${b[1]}V${b[1] + b[3]}`; for (let y = Math.ceil(b[1] / 50) * 50; y <= b[1] + b[3]; y += 50) d += `M${b[0]} ${y}H${b[0] + b[2]}`;
   v.setAttribute('viewBox', b.map(q => q.toFixed(1)).join(' ')); v.querySelector('.stGrid').setAttribute('d', d); }
+document.querySelectorAll('[data-cv]').forEach(el => { const k = el.dataset.cv;
+  el.addEventListener('input', () => { PUP.P.film = null; PUP.tail = { ...PUP.tail, [k]: +el.value }; el.nextElementSibling.textContent = (+el.value).toFixed(2); if (PUP.frame !== null) PUP.due = performance.now() + 400; }); });
 function pupPanelFrame(now){
+  for (const el of document.querySelectorAll('[data-cv]')){ const v = PUP.tail[el.dataset.cv] || 0; if (Math.abs(+el.value - v) > 0.026){ el.value = v; el.nextElementSibling.textContent = v.toFixed(2); } }
   if (PUP.due && !PUP.drag && !PUP.P.fall && !PUP.P.ease && now > PUP.due) pupCommit();
   if (!PUP.move || $('statesPanel').hidden) return; const Q = pupOther(), m = PUP.moves[PUP.move];
   if (PUP.snap && !PUP.drag){ PUP.snap = false; const K = pupKeys(m), box = [1e9, 1e9, -1e9, -1e9];
@@ -9648,7 +9688,13 @@ function pupMove(kind){
 }
 const pupSave = () => { try { localStorage.setItem(PUP.KEY, JSON.stringify(PUP.tail)); } catch (e) {} };
 // Gav's Stand with its masses moved so its spine's points are at T, M, W (his own units, level): tried and put right, and kept till they change
-function pupBase(T, M, W){
+// cvF, cvB (kept with the tail's values, so with each position and frame): how much rounder the back is by the front and the back legs' point 1 than it is
+// by itself, the cubic's two handles raised off the line T → W that much × PUP_CURVE (the user, 2026-12-31: "i just need to control the curving level of
+// points 1 in spine"). The back legs' point 1 goes with it (PUP.hipD)
+const PUP_CURVE = 26;
+function pupBase(T, M0, W){
+  const cb = (PUP.tail.cvB || 0) * PUP_CURVE, cf = (PUP.tail.cvF || 0) * PUP_CURVE, Lw = dist(T, W) || 1, nn = [(W[1] - T[1]) / Lw, -(W[0] - T[0]) / Lw], rise = u => 3 * (1 - u) * (1 - u) * u * cb + 3 * (1 - u) * u * u * cf;
+  const t0 = clamp(dist(T, M0) / (dist(T, M0) + dist(M0, W)), 0.25, 0.75), M = [M0[0] + nn[0] * rise(t0), M0[1] + nn[1] * rise(t0)]; { const u = clamp(103 * PUP.k / Lw, 0, 0.5); PUP.hipD = [nn[0] * rise(u), nn[1] * rise(u)]; }
   const S0 = POSES.stand, key = JSON.stringify([T, M, W].map(q => q.map(v => Math.round(v * 20)))) + JSON.stringify([PUP.shape || 0, PUP.tail]) + S0.shape.spTx + S0.shape.spTy + S0.shape.withers;
   const make = o => { const sh = { ...S0.shape, catX:0, catY:0, spMx:(S0.shape.spMx || 0) + o.M[0], spMy:(S0.shape.spMy || 0) + o.M[1] }, mv = (m, d) => [m[0] + d[0], m[1] + d[1], ...m.slice(2)];
     if (o.h) for (const n in o.h){ sh[n + 'x'] = (sh[n + 'x'] || 0) + o.h[n][0]; sh[n + 'y'] = (sh[n + 'y'] || 0) + o.h[n][1]; }
@@ -9662,8 +9708,8 @@ function pupBase(T, M, W){
       for (const k of ['T', 'W']){ o[k][0] += e[k][0]; o[k][1] += e[k][1]; }
       for (const c of [0, 1]) o.M[c] += e.M[c] - (e.T[c] + e.W[c]) / 2; }
     // the back between them one wide curve (a parabola from T to W through M, cut in two there): its four handles put on it
-    o.h = null; const C = applyShape(addLife(make(o), 0, 0, true)).skel.ctl, t = clamp(dist(T, M) / (dist(T, M) + dist(M, W)), 0.25, 0.75), mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-    const Q = [0, 1].map(i => (M[i] - (1 - t) ** 2 * T[i] - t * t * W[i]) / (2 * t * (1 - t))), L = mix(T, Q, t), K = mix(Q, W, t), want = { spTb:[mix(T, L, 2 / 3), C.hTb], spMt:[mix(M, L, 2 / 3), C.hMt], spMw:[mix(M, K, 2 / 3), C.hMw], spWb:[mix(W, K, 2 / 3), C.hWb] };
+    o.h = null; const C = applyShape(addLife(make(o), 0, 0, true)).skel.ctl, t = t0, mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    const Q = [0, 1].map(i => (M0[i] - (1 - t) ** 2 * T[i] - t * t * W[i]) / (2 * t * (1 - t))), A1 = mix(T, Q, 2 / 3).map((v, i) => v + nn[i] * cb), A2 = mix(W, Q, 2 / 3).map((v, i) => v + nn[i] * cf), p1 = mix(T, A1, t), pm = mix(A1, A2, t), p3 = mix(A2, W, t), want = { spTb:[p1, C.hTb], spMt:[mix(p1, pm, t), C.hMt], spMw:[mix(pm, p3, t), C.hMw], spWb:[p3, C.hWb] };
     // (through the withers, the front legs' point 1, and the tail point the line goes on in one direction, back into neck and into tail: never a corner)
     const dirU = (a, b) => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, thro = (q, inn, out, k) => { const a = dirU(inn, q), b = dirU(q, out), x = a[0] * k + b[0] * (1 - k), y = a[1] * k + b[1] * (1 - k), l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
     const w = thro(W, want.spWb[0], C.hWn, 0.5), lb = dist(W, want.spWb[0]), ln = dist(W, C.hWn); want.spWb[0] = [W[0] - w[0] * lb, W[1] - w[1] * lb]; want.spWn = [[W[0] + w[0] * ln, W[1] + w[1] * ln], C.hWn];
@@ -9687,6 +9733,7 @@ function pupStep(dt){
   const X = pupOut(A.W)[0] - Wl[0], fix = q => { const u = lev(out(q)); return [u[0] + X, u[1]]; }, base = pupBase(fix(s.T), fix(s.M), fix(s.W));
   const p = solveLegs(applyShape(addLife(base, life, 0))), C = p.skel.ctl, H0 = [p.head.x, p.head.y + HEAD_DROP];
   for (const [l, n] of [['bn', 'back'], ['bf', 'backFar'], ['fn', 'front'], ['ff', 'frontFar']]) p.legs[l] = P.legs[n].x.slice(1).map(fix);
+  for (const l of ['bn', 'bf']) p.legs[l][0] = [p.legs[l][0][0] + PUP.hipD[0], p.legs[l][0][1] + PUP.hipD[1]];
   p.pawTurn = {}; p.hipAt = C.T; p.bodyGap = PUP.gap;
   p.shape = { ...p.shape, zfn: up < 0.2 ? (p.shape.zhead ?? 4.5) + 0.5 : p.shape.zfn };   // (his near front leg over his neck: held up, the neck's corner showed on it as a pale V. On his back his face is over it)
   // the tail, turned at its point as the solver's spine has it, and laid along the floor where it would go into it
@@ -9705,13 +9752,15 @@ function pupStep(dt){
   const f = screenFacing(1), k = catScale(), px = clamp(PUP.at ?? (PUP.at = worldX), 0.1, 0.9) * stageW - k * f * X;
   return { p, roll: a * 180 / Math.PI, ht, at: [Wl[0] + X, Wl[1]], px };
 }
+// a leg's points on the stage, a back one's point 1 on the back's curve as drawn
+const pupLegAt = n => { const Q = PUP.P.legs[n].x.map(pupOut); if (n[0] === 'b' && PUP.hipD){ const d = pupTurn(PUP.hipD, [0, 0], PUP.a); Q[1] = [Q[1][0] + d[0], Q[1][1] + d[1]]; } return Q; };
 // ---- his dots: in a drawing of their own over the fur, shown while the cursor is near him
 function pupDots(H){
   if (!PUP.G){
     const root = svgEl('svg', { style:'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible' }, $('stage')), g = svgEl('g', {}, root), L = svgEl('g', { fill:'none', stroke:'#fff', 'stroke-opacity':0.75, 'stroke-width':1, 'stroke-linecap':'round' }, g), D = [];
     const dot = (id, get, o = {}) => { const e = svgEl('circle', { r: o.r || 3.1, fill: o.fill || '#d068b8', stroke:'#fff', 'stroke-width':0.8 }, g), h = svgEl('circle', { r:6.5, fill:'transparent', style:'cursor:grab;pointer-events:all' }, g); D.push({ e, h, get });
       h.addEventListener('pointerdown', ev => pupGrab(ev, id, get)); };
-    const leg = (n, far) => { for (let i = 6 - (n[0] === 'f' ? 1 : 0); i >= 1; i--) dot({ leg:n, i }, () => pupOut(PUP.P.legs[n].x[i]), far ? { r:2.3, fill:'#e3a9d5' } : {}); };
+    const leg = (n, far) => { for (let i = 6 - (n[0] === 'f' ? 1 : 0); i >= 1; i--) dot({ leg:n, i }, () => pupLegAt(n)[i], far ? { r:2.3, fill:'#e3a9d5' } : {}); };
     const lines = { backFar: svgEl('path', { opacity:0.6 }, L), frontFar: svgEl('path', { opacity:0.6 }, L), back: svgEl('path', {}, L), front: svgEl('path', {}, L), spine: svgEl('path', { 'stroke-width':1.6 }, L), tail: svgEl('path', { 'stroke-dasharray':'2 2' }, L) };
     // (the spine's line moves the whole of him. Its middle had a dot, which put humps in the back: the user, 2026-12-31)
     lines.grab = svgEl('path', { fill:'none', stroke:'transparent', 'stroke-width':9, style:'cursor:move;pointer-events:stroke' }, g); lines.grab.addEventListener('pointerdown', ev => pupGrab(ev, { spine:'M' }, () => pupOut(PUP.P.spine.M)));
@@ -9719,22 +9768,23 @@ function pupDots(H){
     for (const k of ['T', 'W']) dot({ spine:k }, () => pupOut(PUP.P.spine[k]));
     dot({ spine:'H' }, () => PUP.real([lastShown.head.x, lastShown.head.y + HEAD_DROP]));
     for (const [n, k] of [['spTt', 'hTt'], ['spEt', 'hEt'], ['spE', 'E']]) dot({ tail:n }, () => PUP.real(PUP.ctl[k]), n === 'spE' ? {} : { r:2.3, fill:'#7fb2e5' });
-    PUP.G = { root, g, lines, D };
+    PUP.G = { root, g, L, lines, D };
     addEventListener('pointermove', e => { const m = PUP.drag; if (m && e.pointerId === m.id){ pupDrag(e); return; } PUP.mouse = [e.clientX, e.clientY]; }, { passive:true });
     const end = e => { if (PUP.drag && e.pointerId === PUP.drag.id){ if (PUP.drag.tail && PUP.frame === null) pupSave(); PUP.drag = null; PUP.P.drop(); PUP.due = performance.now() + 250; } }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
     document.documentElement.addEventListener('pointerleave', () => { PUP.mouse = null; });
   }
   const G = PUP.G, A = G.root.getScreenCTM(), C = cat.getScreenCTM(); if (!A || !C) return; G.root.style.display = '';
   const m = A.inverse().multiply(C); G.g.setAttribute('transform', `matrix(${[m.a, m.b, m.c, m.d, m.e + m.a * PUP.X, m.f + m.b * PUP.X].map(v => v.toFixed(4)).join(' ')})`); PUP.M = C;
-  const at = G.D.map(d => d.get()), q = PUP.mouse && pupAt(PUP.mouse), near = PUP.drag ? !PUP.drag.body : !PUP.P.fall && !PUP.P.film && q && at.some(b => dist(b, q) < 45); PUP.near += ((near ? 1 : 0) - PUP.near) * 0.2;
+  const at = G.D.map(d => d.get()), q = PUP.mouse && pupAt(PUP.mouse), near = PUP.drag ? !PUP.drag.body : pupAnim() ? !PUP.P.fall && !PUP.P.film : !PUP.P.fall && !PUP.P.film && q && at.some(b => dist(b, q) < 45); PUP.near += ((near ? 1 : 0) - PUP.near) * 0.2;
+  { const v = pupAnim() ? (S.showSkel ? 'L' : '') + (UI.ctlOff ? '' : 'D') : 'LD'; if (G.view !== v){ G.view = v; G.L.style.display = v.includes('L') ? '' : 'none'; for (const e of [G.lines.grab, ...G.D.flatMap(d => [d.e, d.h])]) e.style.display = v.includes('D') ? '' : 'none'; } }
   G.g.setAttribute('opacity', PUP.near.toFixed(2)); G.D.forEach((d, i) => { for (const e of [d.e, d.h]){ e.setAttribute('cx', at[i][0].toFixed(2)); e.setAttribute('cy', at[i][1].toFixed(2)); } });
-  const path = Q => 'M' + Q.map(fmt).join('L'), s = PUP.P.spine; for (const n of ['back', 'front', 'backFar', 'frontFar']) G.lines[n].setAttribute('d', path(PUP.P.legs[n].x.map(pupOut)));
+  const path = Q => 'M' + Q.map(fmt).join('L'), s = PUP.P.spine; for (const n of ['back', 'front', 'backFar', 'frontFar']) G.lines[n].setAttribute('d', path(pupLegAt(n)));
   const c = PUP.ctl, bow = 'M' + fmt(PUP.real(c.T)) + 'C' + [c.hTb, c.hMt, c.M].map(q => fmt(PUP.real(q))).join(' ') + 'C' + [c.hMw, c.hWb, c.W].map(q => fmt(PUP.real(q))).join(' '); G.lines.spine.setAttribute('d', bow); G.lines.grab.setAttribute('d', bow);
   G.lines.tail.setAttribute('d', path([pupOut(s.T), PUP.real(c.hTt)]) + path([PUP.real(c.E), PUP.real(c.hEt)]));
 }
 const pupAt = c => { const M = PUP.M; if (!M) return null; const q = new DOMPoint(c[0], c[1]).matrixTransform(M.inverse()); return [q.x - PUP.X, q.y]; };   // the cursor, where he is on the stage
 function pupGrab(e, id, get){
-  if (e.button > 0 || PUP.drag || !pupOn()) return; e.preventDefault(); e.stopPropagation(); const q = pupAt([e.clientX, e.clientY]), o = get(); if (!q) return;
+  if (e.button > 0 || PUP.drag || !pupOn()) return; e.preventDefault(); e.stopPropagation(); const q = pupAt([e.clientX, e.clientY]), o = id.leg ? pupOut(PUP.P.legs[id.leg].x[id.i]) : get(); if (!q) return;
   PUP.drag = { id: e.pointerId, off: [o[0] - q[0], o[1] - q[1]], tail: id.tail, from: q, was: { ...PUP.tail } };
   if (!id.tail) PUP.P.grab(id, pupIn(o)); if (id.spine === 'H'){ const W = pupOut(PUP.P.spine.W), h = PUP.P.spine.H, L = dist(pupOut(h), W), ho = pupOut(h); PUP.drag.off = [ho[0] - q[0], ho[1] - q[1]]; PUP.P.dragTo(h); }
 }
@@ -10464,12 +10514,12 @@ function frame(now){
   tgView += ((tgEditing ? 1 : 0) - tgView) * Math.min(1, dt * 6);
   if (tgEditing) tgLight(shown);
   if (!FURPAGE && shapeWanted() !== shapeOpen) syncSkel();
-  editView += ((FURPAGE || shapeOpen && (holding || gv && ghostOn.length) ? 1 : 0) - editView) * Math.min(1, dt * 6);   // a move played with its ghosts stays zoomed in
+  editView += ((FURPAGE || pupAnim() || shapeOpen && (holding || gv && ghostOn.length) ? 1 : 0) - editView) * Math.min(1, dt * 6);   // a move played with its ghosts stays zoomed in
   if (FURPAGE && furStill(shown, lifted, r.x)) return;
   if (pup) pupPanelFrame(now);
   trPrevFrame(now);   // (drawn on the stage and copied, before the cat is drawn over it)
   floorFrame(r);
-  if (pup){ facing = 1; ROLL_AT = pup.at; lastLift = Math.max(0, pup.ht); applyTransform(0.5, pup.ht, pup.px); draw(shown, pup.ht, playing ? dt : 0, pup.roll); ROLL_AT = null; lastShown = shown; pupDots(); }
+  if (pup){ facing = 1; ROLL_AT = pup.at; lastLift = Math.max(0, pup.ht); pupX = PUP.X; applyTransform(0.5, editView > 0.001 ? 0 : pup.ht, pup.px); pupX = 0; draw(shown, pup.ht, playing ? dt : 0, pup.roll); ROLL_AT = null; lastShown = shown; pupDots(); }
   else if (PUP.G && PUP.G.root.style.display !== 'none') PUP.G.root.style.display = 'none';
   if (pup);
   else if (scruff){ const H = scruffStep(shown, dt); ROLL_AT = H.at; lastLift = H.ht; applyTransform(r.x, H.ht, H.px); draw(shown, H.ht, playing ? dt : 0, H.roll); ROLL_AT = null; }
@@ -10751,7 +10801,7 @@ function showTab(t){
   }
   UI.tab = t; saveUI(); syncSkel(); livePanel();
   if (PUP.on) pupPane();
-  if (t !== 'shape' && PUP.move) pupMoveClose();
+  if (t !== 'shape' && PUP.on && !$('statesPanel').hidden) pupMoveClose();
   if (t !== 'shape' && mainPose) setMainPose(null);
   if (t !== 'shape' && stateTr && typeof closeTransition === 'function') closeTransition();   // the states panel belongs to the Animation tab
   const wasEditing = eyeEditing; eyeEditing = t === 'eyes'; tgEditing = t === 'tongue';
@@ -10766,6 +10816,7 @@ function showTab(t){
   }
   if (eyeEditing && typeof edSelect === 'function') edSelect(edId);
   else if (wasEditing) setLook('round', Infinity);
+  if (t === 'shape') setTimeout(animReopen);
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 let editGroup = SHAPE_GROUPS.includes(UI.shapeGroup) ? UI.shapeGroup : 'stand', holding = false;
@@ -11332,7 +11383,7 @@ function drawGhosts(){
   }
 }
 function openTransition(id){
-  setMainPose(null);
+  setMainPose(null); UI.animLast = { tr: id, i: 1 }; saveUI();
   leaveState(); holdPosition(false); stateTr = id; snapGhost = []; TP.P = null; trX0 = worldX;
   const T = TRANSITIONS[id], last = T.states.length - 1, loop = T.states[0][0] === T.states[last][0];
   $('ghost0Name').textContent = loop ? 'Previous' : 'Start'; $('ghost1Name').textContent = loop ? 'Next' : 'Finish';
@@ -11461,6 +11512,7 @@ function trFirstShift(m){
   return A.paw !== null && B.paw !== null ? (A.paw - B.paw) / k : null;
 }
 function selectState(i){
+  if (mainPose) setMainPose(null);
   const way = facing;
   const [name, label] = TRANSITIONS[stateTr].states[i];
   if (!S.showSkel){ S.showSkel = true; $('showSkel').checked = true; syncSkel(); }
@@ -11484,7 +11536,7 @@ function selectState(i){
   document.querySelectorAll('#stList .st').forEach(e => e.classList.toggle('on', +e.dataset.i === i));
   if (evalPlan(planT).facing !== way){ plan.startFacing *= -1; plan.endFacing *= -1; }   // (a close jump may start by turning round: he faces the same way in every frame here)
   facing = way;
-  stateSel = i; placeMaskBox(); drawGhosts(); drawJumpCurve(); frameMode(); syncSkel();
+  stateSel = i; UI.animLast = { tr: stateTr, i }; saveUI(); placeMaskBox(); drawGhosts(); drawJumpCurve(); frameMode(); syncSkel();
   if (shapeOpen) editView = 1;   // (and the stage zoomed in already)
 }
 $('trBtns').innerHTML = Object.entries(TRANSITIONS).filter(([id]) => id !== 'stand').map(([id, T]) => `<button class="btn" type="button" data-tr="${id}">${T.btn}</button>`).join('');
@@ -11498,15 +11550,22 @@ function setMainPose(g){
   const was = mainPose; mainPose = g; $(g ? 'mpHome' : 'tab-anim').append($('posEdit')); livePanel();
   document.querySelectorAll('[data-mp]').forEach(b => { const on = b.dataset.mp === g; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
   $('trMenu').hidden = !!g;
-  if (g){ if (!S.showSkel){ S.showSkel = true; $('showSkel').checked = true; } selectGroup(g); } else if (was) holdPosition(false);
+  if (g){ UI.animLast = { mp: g }; if (!S.showSkel){ S.showSkel = true; $('showSkel').checked = true; } selectGroup(g); } else if (was) holdPosition(false);
   syncSkel();
 }
-function openMainPose(g){ if (stateTr) closeTransition(); setMainPose(g); }
+// (with the frames of the animation that goes to it on the right)
+function openMainPose(g){
+  const T = Object.entries(TRANSITIONS).filter(([id]) => id !== 'stand'), a = T => T.states[0], z = T => T.states[T.states.length - 1], is = (e, n) => e[0] === n && !e[1];
+  const f = g && (T.find(([, t]) => is(z(t), g) && is(a(t), g === 'stand' ? 'sit' : 'stand')) || T.find(([, t]) => is(z(t), g) && !is(a(t), g)) || T.find(([, t]) => is(a(t), g) || is(z(t), g)));
+  if (!f){ if (stateTr) closeTransition(); setMainPose(g); return; }
+  if (stateTr !== f[0]) openTransition(f[0]); else leaveState();
+  setMainPose(g); const L = f[1].states, i = is(z(f[1]), g) ? L.length - 1 : 0; document.querySelectorAll('#stList .st').forEach(e => e.classList.toggle('on', +e.dataset.i === i));
+}
 document.querySelectorAll('[data-mp]').forEach(b => b.onclick = () => openMainPose(mainPose === b.dataset.mp ? null : b.dataset.mp));
 // a transition's chip opens it, and closes it again when it is the open one (the open one shows pressed)
 const markTr = () => document.querySelectorAll('[data-tr]').forEach(b => { const on = b.dataset.tr === stateTr; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
 document.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { stateTr === b.dataset.tr ? closeTransition() : openTransition(b.dataset.tr); });
-$('stClose').onclick = () => PUP.move ? pupMoveClose() : closeTransition();
+$('stClose').onclick = () => PUP.on ? pupMoveClose() : closeTransition();
 // Stand up's From: which position its frames stand up from
 $('stFrom').innerHTML = Object.entries(STAND_FROM).map(([k, F]) => `<option value="${k}">${F.label}</option>`).join('');
 $('stFrom').addEventListener('change', () => { const T = TRANSITIONS.stand, v = $('stFrom').value; if (!STAND_FROM[v]) return;
