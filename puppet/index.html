@@ -88,6 +88,9 @@ function panel(){
   slider(w, 'Muscles', 0, 3, 0.05, () => cfg.muscle, v => cfg.muscle = v, pct);
   slider(w, 'Muscles, hanging', 0, 1, 0.01, () => cfg.air, v => cfg.air = v, pct);
   slider(w, 'Neck', 0.1, 3, 0.05, () => cfg.neck, v => cfg.neck = v, pct);
+  slider(w, 'Carried: hips’ weight', 0.2, 3, 0.05, () => cfg.carried.hips, v => cfg.carried.hips = v, pct);
+  slider(w, 'Carried: back’s bend', 0.35, 1.3, 0.05, () => cfg.carried.bend, v => cfg.carried.bend = v, pct);
+  slider(w, 'Carried: head drops', 0, 2, 0.05, () => cfg.carried.neck, v => cfg.carried.neck = v, pct);
   slider(w, 'Bones stretch', 0, 0.2, 0.01, () => cfg.stretch, v => cfg.stretch = v, pct);
   const c = document.createElement('label'); c.className = 'chk'; c.innerHTML = '<input type="checkbox">Back point 1 swings on the spine'; c.firstChild.checked = cfg.hipSwings; c.firstChild.onchange = e => { cfg.hipSwings = e.target.checked; P.reset(); save(); }; w.append(c);
   // a joint's limits, as the angle between its two bones (180: straight). way: which way it bends (see puppet.js)

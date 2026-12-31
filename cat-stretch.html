@@ -552,6 +552,7 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
     <div class="moves" id="pupPoses" role="group" aria-label="Put the Puppet in a position"></div>
     <div class="row"><button class="btn" type="button" id="pupKeep">Save this position</button><button class="btn" type="button" id="pupBack">Undo changes</button></div>
     <div class="chips"><label class="chip" title="On: his legs stay as you leave them, in the air too. Off: gravity and his muscles have him, he stands by himself"><input type="checkbox" id="pupHold" checked>Hold what I drag</label></div>
+    <div class="row" title="The Puppet's own, the same in every position and animation; Gav's stays as it is"><label for="pupHead" style="white-space:nowrap">Head size</label><input type="range" id="pupHead" min="0.6" max="1.5" step="0.01"><output for="pupHead"></output></div>
     <p class="toast" id="pupNote" role="status"></p>
     <p class="sub">The Puppet's animations</p>
     <div class="actions" id="pupMoves"></div>
@@ -9537,6 +9538,12 @@ async function pupPosesLoad(){
   const kept = pupKept(); Object.assign(PUP.poses, kept); if (toProject) for (const n in kept) pupSend(n, kept[n]);
 }
 const pupSend = (name, pose) => fetch('puppet/__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name, pose }) }).then(r => { if (!r.ok) return false; const k = pupKept(); if (JSON.stringify(k[name]) === JSON.stringify(pose)){ delete k[name]; pupKeptPut(k); } return true; }).catch(() => false);
+// his head's size, one in every position and frame, apart from Gav's (the user, 2026-12-31): kept with Stand in the same file; until it is set, Gav's standing one
+const pupHeadSize = () => (PUP.poses && PUP.poses.stand && PUP.poses.stand.headSize) || S.shapes.stand.headSize || 1;
+const pupHeadMark = () => { const v = pupHeadSize(); $('pupHead').value = v; document.querySelector('output[for=pupHead]').textContent = (+v).toFixed(2) + '×'; };
+$('pupHead').addEventListener('input', e => { const q = PUP.poses && PUP.poses.stand; if (!q) return; q.headSize = +e.target.value; if (PUP.orig && PUP.orig[0] === 'stand') PUP.orig[1].headSize = q.headSize; pupHeadMark(); });
+$('pupHead').addEventListener('change', async () => { const q = PUP.poses && PUP.poses.stand; if (!q) return; PUP.snap = true; const k = pupKept(); k.stand = q; pupKeptPut(k);
+  $('pupNote').textContent = await pupSend('stand', q) ? 'Head size saved' : 'Head size saved in this browser only: restart tools/edit_server.py and it goes into the project'; });
 function pupPose(name){
   pupCommit(); PUP.frame = null; if (PUP.move) pupMark();
   const q = PUP.poses && PUP.poses[name]; if (!q) return; PUP.pose = name; if (!PUP.orig || PUP.orig[0] !== name) PUP.orig = [name, structuredClone(q)]; PUP.drag = null; PUP.P.pose(q); PUP.tail = { ...(q.tailAt || {}) }; PUP.shape = q.shape || null; $('pupHold').checked = true; pupPaneMark(); $('pupNote').textContent = '';
@@ -9549,9 +9556,9 @@ function pupPane(){
   const box = $('pupPoses'); if (!box.firstChild){
     for (const [n, t] of PUP_POSES){ const b = document.createElement('button'); b.className = 'btn move'; b.type = 'button'; b.dataset.pup = n; b.textContent = t; b.onclick = () => { pupPose(n); if (pupAnim()) pupPoseMove(n); }; box.append(b); }
     $('pupBack').onclick = () => { const n = PUP.pose || 'stand'; PUP.due = 0; if (PUP.orig && PUP.orig[0] === n && JSON.stringify(PUP.orig[1]) !== JSON.stringify(PUP.poses[n])){ PUP.poses[n] = structuredClone(PUP.orig[1]); pupPose(n); $('pupKeep').click(); } else pupPose(n); }; $('pupHold').onchange = e => { PUP.P.setHold(e.target.checked); };
-    $('pupKeep').onclick = async () => { const n = PUP.pose || 'stand', q = { ...PUP.P.taken(), ...(Object.keys(PUP.tail).length ? { tailAt: { ...PUP.tail } } : {}), ...(PUP.shape ? { shape: PUP.shape } : {}) }, t = PUP_POSES.find(x => x[0] === n)[1];
+    $('pupKeep').onclick = async () => { const n = PUP.pose || 'stand', q = { ...PUP.P.taken(), ...(Object.keys(PUP.tail).length ? { tailAt: { ...PUP.tail } } : {}), ...(PUP.shape ? { shape: PUP.shape } : {}), ...(n === 'stand' && PUP.poses.stand && PUP.poses.stand.headSize ? { headSize: PUP.poses.stand.headSize } : {}) }, t = PUP_POSES.find(x => x[0] === n)[1];
       PUP.poses[n] = q; PUP.snap = true; PUP.film = null; const k = pupKept(); k[n] = q; pupKeptPut(k); $('pupNote').textContent = await pupSend(n, q) ? `${t} saved` : `${t} saved in this browser only: restart tools/edit_server.py and it goes into the project`; }; }
-  if (!PUP.pose) pupPose('stand'); else pupPaneMark();
+  pupHeadMark(); if (!PUP.pose) pupPose('stand'); else pupPaneMark();
   pupMovesLoad(); if (PUP.move && PAGES.mode !== 'anim') pupMoveClose();
 }
 const pupPaneMark = () => { for (const b of $('pupPoses').children) b.classList.toggle('primary', b.dataset.pup === PUP.pose); };
@@ -9653,7 +9660,7 @@ function pupAct(a, k){
 const pupOther = () => PUP.P2 = PUP.P2 || PUP.mod.makePuppet(PUP.cfg, { far: PUP.far });
 addEventListener('storage', e => { if (PUP.mod && e.key === PUP.mod.KEY){ PUP.cfg = PUP.mod.loadSettings(); PUP.P2 = null; PUP.film = null; PUP.snap = true; } });
 function pupSnapOf(tag, still){
-  const keep = {}; for (const k of ['P', 'tail', 'shape', 'roll', 'lay', 'fit', 'real', 'lev', 'ctl', 'a', 'X', 'at', 'sole', 'hd']) keep[k] = PUP[k];
+  const keep = {}; for (const k of ['P', 'tail', 'shape', 'roll', 'lay', 'fit', 'real', 'lev', 'ctl', 'a', 'X', 'at', 'sole', 'hd', 'face', 'faceBy']) keep[k] = PUP[k];
   const was = skelShown; try { Object.assign(PUP, { P: PUP.P2, shape: null, roll: 0, fit: PUP.fit2 = PUP.fit2 || { key:'' }, showing: true }); const o = pupStep(0), X = PUP.X; PUP.fit2 = PUP.fit;
     skelShown = false; prevDraw = true; ROLL_AT = o.at; draw(o.p, o.ht, 0, o.roll); const g = mk('g', { transform: `translate(${(-X).toFixed(1)} ${(-o.ht).toFixed(1)})` + drawRoll }); g.appendChild(catSnap(tag)); return g; }
   finally { prevDraw = false; ROLL_AT = null; skelShown = was; Object.assign(PUP, keep, { showing: false }); }
@@ -9685,12 +9692,14 @@ const pupSave = () => { try { localStorage.setItem(PUP.KEY, JSON.stringify(PUP.t
 // as round as it is made and never in a corner). PUP.hd: where they are, and where they would be by themselves (the user, 2026-12-31: "can i just have
 // handles instead of control in menu? on both dots"; two sliders before)
 function pupBase(T, M0, W){
-  const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], t0 = clamp(dist(T, M0) / (dist(T, M0) + dist(M0, W)), 0.25, 0.75), moved = (q, n) => [q[0] + (PUP.tail[n + 'x'] || 0), q[1] + (PUP.tail[n + 'y'] || 0)], has = n => !!(PUP.tail[n + 'x'] || PUP.tail[n + 'y']);
+  // (carried, his own curve lets go: the back bends by itself)
+  const tn = PUP.P.tone, keepK = tn > 0.995 ? 1 : tn, own = keepK === 1 ? PUP.tail : Object.fromEntries(Object.entries(PUP.tail).map(([k, v]) => [k, /^h[ABN]/.test(k) ? v * keepK : v]));
+  const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], t0 = clamp(dist(T, M0) / (dist(T, M0) + dist(M0, W)), 0.25, 0.75), moved = (q, n) => [q[0] + (own[n + 'x'] || 0), q[1] + (own[n + 'y'] || 0)], has = n => !!(own[n + 'x'] || own[n + 'y']);
   const Q = [0, 1].map(i => (M0[i] - (1 - t0) ** 2 * T[i] - t0 * t0 * W[i]) / (2 * t0 * (1 - t0))), A0 = lerp(T, Q, 2 / 3), B0 = lerp(W, Q, 2 / 3), A1 = moved(A0, 'hA'), A2 = moved(B0, 'hB'), p1 = lerp(T, A1, t0), pm = lerp(A1, A2, t0), p3 = lerp(A2, W, t0), pa = lerp(p1, pm, t0), pb = lerp(pm, p3, t0), M = lerp(pa, pb, t0);
-  const S0 = POSES.stand, key = JSON.stringify([T, M, W].map(q => q.map(v => Math.round(v * 20)))) + JSON.stringify([PUP.shape || 0, PUP.tail]) + S0.shape.spTx + S0.shape.spTy + S0.shape.withers;
-  const make = o => { const sh = { ...S0.shape, catX:0, catY:0, spMx:(S0.shape.spMx || 0) + o.M[0], spMy:(S0.shape.spMy || 0) + o.M[1] }, mv = (m, d) => [m[0] + d[0], m[1] + d[1], ...m.slice(2)];
+  const S0 = POSES.stand, key = JSON.stringify([T, M, W].map(q => q.map(v => Math.round(v * 20)))) + JSON.stringify([PUP.shape || 0, own, pupHeadSize()]) + S0.shape.spTx + S0.shape.spTy + S0.shape.withers;
+  const make = o => { const sh = { ...S0.shape, catX:0, catY:0, spMx:(S0.shape.spMx || 0) + o.M[0], spMy:(S0.shape.spMy || 0) + o.M[1], headSize:pupHeadSize() }, mv = (m, d) => [m[0] + d[0], m[1] + d[1], ...m.slice(2)];
     if (o.h) for (const n in o.h){ sh[n + 'x'] = (sh[n + 'x'] || 0) + o.h[n][0]; sh[n + 'y'] = (sh[n + 'y'] || 0) + o.h[n][1]; }
-    for (const n of PUP.TAIL) for (const c of ['x', 'y']) sh[n + c] = (sh[n + c] || 0) + (PUP.tail[n + c] || 0);
+    for (const n of PUP.TAIL) for (const c of ['x', 'y']) sh[n + c] = (sh[n + c] || 0) + (own[n + c] || 0);
     for (const k in PUP.shape) sh[k] = (sh[k] || 0) + PUP.shape[k];   // (a position's own body circles)
     return { ...S0, shape: sh, rib: mv(S0.rib, o.W), pel: mv(S0.pel, o.T), head: { ...S0.head, x: S0.head.x + o.W[0], y: S0.head.y + o.W[1] } }; };
   if (PUP.fit.key !== key){
@@ -9727,17 +9736,22 @@ function pupStep(dt){
   const p = solveLegs(applyShape(addLife(base, life, 0, pupAnim() && !P.film))), C = p.skel.ctl, H0 = [p.head.x, p.head.y + HEAD_DROP];
   for (const [l, n] of [['bn', 'back'], ['bf', 'backFar'], ['fn', 'front'], ['ff', 'frontFar']]) p.legs[l] = P.legs[n].x.slice(1).map(fix);
   p.pawTurn = {}; p.hipAt = C.T; p.bodyGap = PUP.gap;
-  p.shape = { ...p.shape, zfn: up < 0.2 ? (p.shape.zhead ?? 4.5) + 0.5 : p.shape.zfn };   // (his near front leg over his neck: held up, the neck's corner showed on it as a pale V. On his back his face is over it)
+  p.shape = { ...p.shape, zfn: up < 0.2 && P.tone > 0.5 ? (p.shape.zhead ?? 4.5) + 0.5 : p.shape.zfn, ...(P.tone > 0.5 ? {} : { zhead: Math.max(p.shape.zhead ?? 4.5, 4.5) }) };   // (his near front leg over his neck: held up, the neck's corner showed on it as a pale V. On his back his face is over it, and as he is carried: the user, 2026-12-31)
   // the tail, turned at its point as the solver's spine has it, and laid along the floor where it would go into it
   const flT = FLOOR_Y - LIMB.tail[0] * p.shape.tailThick, back = q => [q[0] - X, q[1]], toReal = q => real(back(q)), toLev = q => { const u = lev(q); return [u[0] + X, u[1]]; };
   { const Q = p.tail.map(toReal); for (let i = 1; i < Q.length; i++){ const b = s.tailNow * i / (Q.length - 1); Q[i] = pupTurn(Q[i], Q[0], b); }   // (swinging behind him, the tip the most)
     p.tail = Q.map(toLev); }
+  { const lim = 1 - P.tone; if (lim > 0.005){ const Q = p.tail.map(toReal), D = Math.atan2(s.E[1] - s.T[1], s.E[0] - s.T[0]), O = [Q[0]], dn = smooth(clamp(Math.sin(a + rest) * 1.3, 0, 1)), sp = Math.atan2(s.T[1] - s.M[1], s.T[0] - s.M[0]); let t0 = null;   // (carried, it hangs)
+      for (let i = 1; i < Q.length; i++){ const d = Math.atan2(Q[i][1] - Q[i - 1][1], Q[i][0] - Q[i - 1][0]), l = dist(Q[i], Q[i - 1]); if (t0 === null) t0 = d + wrapPi(sp - d) * dn; const e = t0 + wrapPi(D - t0) * smooth(Math.min(1, i / (Q.length - 1) * (1.6 - 0.8 * dn))), f = d + wrapPi(e - d) * lim; O[i] = [O[i - 1][0] + Math.cos(f) * l, O[i - 1][1] + Math.sin(f) * l]; }
+      p.tail = O.map(toLev); } }
   { const Q = p.tail.map(toReal); for (let i = 1; i < Q.length; i++){ const L = dist(p.tail[i], p.tail[i - 1]), d = [toReal(p.tail[i])[0] - toReal(p.tail[i - 1])[0], toReal(p.tail[i])[1] - toReal(p.tail[i - 1])[1]]; Q[i] = [Q[i - 1][0] + d[0], Q[i - 1][1] + d[1]];
       if (Q[i][1] > flT){ const y = Math.max(-L, Math.min(L, flT - Q[i - 1][1])), sx = Math.sign(d[0]) || -Math.sign(Math.cos(a)); Q[i] = [Q[i - 1][0] + sx * Math.sqrt(Math.max(0, L * L - y * y)), Q[i - 1][1] + y]; } }
     p.tail = Q.map(toLev); p.tailFloor = 1e4; }
   // the head: on its neck, turned with the solver's head point, less than the body, and never in the floor
   { const t = s.headNow - A.head.at * Math.PI / 180, R = 33 * (p.shape.headSize || 1), h = toReal(pupTurn(H0, C.W, t)); h[1] = Math.min(h[1], FLOOR_Y - R);
-    const u = toLev(h), face = 0.45 * Math.sin(a / 2) + 0.5 * t; p.head.x = u[0]; p.head.y = u[1] - HEAD_DROP; p.head.rot = (p.head.rot || 0) + (face - a) * 180 / Math.PI; }
+    const u = toLev(h), was = 0.45 * Math.sin(a / 2) + 0.5 * t, back = lay * P.tone;
+    // (his face stays as upright as standing, however he sits, is carried or hangs: the user, 2026-12-31. Only on his back it goes with him; and as turned by its own dot, PUP.tail.turn, degrees)
+    PUP.faceBy = was * back + clamp(0.3 * was, -0.12, 0.12) * (1 - back); const face = PUP.faceBy + (PUP.tail.turn || 0) * Math.PI / 180 * P.tone; PUP.face = face; p.head.x = u[0]; p.head.y = u[1] - HEAD_DROP; p.head.rot = (p.head.rot || 0) + (face - a) * 180 / Math.PI; }
   // his floor, in his level units: under him when he is level, out of the way as he is turned (his paws' rings rest on it by themselves)
   const tilt = clamp(Math.abs(Math.sin(a)) / 0.04 + (up > 0 ? 1 : 0), 0, 1); p.groundAs = { floor: tilt < 1 ? FLOOR_Y + ht + tilt * 6 : FLOOR_Y + Math.max(0, ht) + 400, flat: p.shape.groundFlat * (1 - tilt), reach: p.shape.groundReach };
   PUP.real = q => toReal(q); PUP.lev = toLev; PUP.ctl = C; PUP.a = a; PUP.X = X;
@@ -9757,7 +9771,8 @@ function pupDots(H){
     leg('backFar', true); leg('frontFar', true); leg('back'); leg('front');
     for (const k of ['T', 'W']) dot({ spine:k }, () => pupOut(PUP.P.spine[k]));
     for (const k of ['A1', 'A2', 'N']) dot({ tail:k, hand:k }, () => PUP.real(PUP.hd[k]), { r:2.3, fill:'#7fb2e5' });
-    dot({ spine:'H' }, () => PUP.real([lastShown.head.x, lastShown.head.y + HEAD_DROP]));
+    dot({ spine:'H' }, pupHeadAt);
+    dot({ tail:'turn', turn:true }, pupHeadTop, { r:2.6, fill:'#7fb2e5' });   // (turns his face)
     for (const [n, k] of [['spTt', 'hTt'], ['spEt', 'hEt'], ['spE', 'E']]) dot({ tail:n }, () => PUP.real(PUP.ctl[k]), n === 'spE' ? {} : { r:2.3, fill:'#7fb2e5' });
     PUP.G = { root, g, L, lines, D };
     addEventListener('pointermove', e => { const m = PUP.drag; if (m && e.pointerId === m.id){ pupDrag(e); return; } PUP.mouse = [e.clientX, e.clientY]; }, { passive:true });
@@ -9771,18 +9786,20 @@ function pupDots(H){
   G.g.setAttribute('opacity', PUP.near.toFixed(2)); G.D.forEach((d, i) => { for (const e of [d.e, d.h]){ e.setAttribute('cx', at[i][0].toFixed(2)); e.setAttribute('cy', at[i][1].toFixed(2)); } });
   const path = Q => 'M' + Q.map(fmt).join('L'), s = PUP.P.spine; for (const n of ['back', 'front', 'backFar', 'frontFar']) G.lines[n].setAttribute('d', path(PUP.P.legs[n].x.map(pupOut)));
   const c = PUP.ctl, bow = 'M' + fmt(PUP.real(c.T)) + 'C' + [c.hTb, c.hMt, c.M].map(q => fmt(PUP.real(q))).join(' ') + 'C' + [c.hMw, c.hWb, c.W].map(q => fmt(PUP.real(q))).join(' '); G.lines.spine.setAttribute('d', bow); G.lines.grab.setAttribute('d', bow);
-  G.lines.tail.setAttribute('d', path([pupOut(s.T), PUP.real(c.hTt)]) + path([PUP.real(c.E), PUP.real(c.hEt)]) + path([pupOut(s.T), PUP.real(PUP.hd.A1)]) + path([PUP.real(PUP.hd.A2), pupOut(s.W), PUP.real(PUP.hd.N)]));
+  G.lines.tail.setAttribute('d', path([pupOut(s.T), PUP.real(c.hTt)]) + path([PUP.real(c.E), PUP.real(c.hEt)]) + path([pupOut(s.T), PUP.real(PUP.hd.A1)]) + path([PUP.real(PUP.hd.A2), pupOut(s.W), PUP.real(PUP.hd.N)]) + path([pupHeadAt(), pupHeadTop()]));
 }
+const pupHeadAt = () => PUP.real([lastShown.head.x, lastShown.head.y + HEAD_DROP]), pupHeadTop = () => { const c = pupHeadAt(), l = 30 * pupHeadSize(); return [c[0] + Math.sin(PUP.face) * l, c[1] - Math.cos(PUP.face) * l]; };
 const pupAt = c => { const M = PUP.M; if (!M) return null; const q = new DOMPoint(c[0], c[1]).matrixTransform(M.inverse()); return [q.x - PUP.X, q.y]; };   // the cursor, where he is on the stage
 function pupGrab(e, id, get){
   if (e.button > 0 || PUP.drag || !pupOn()) return; e.preventDefault(); e.stopPropagation(); const q = pupAt([e.clientX, e.clientY]), o = get(); if (!q) return;
-  PUP.drag = { id: e.pointerId, off: [o[0] - q[0], o[1] - q[1]], tail: id.tail, hand: id.hand, from: q, was: { ...PUP.tail } };
+  PUP.drag = { id: e.pointerId, off: [o[0] - q[0], o[1] - q[1]], tail: id.tail, hand: id.hand, turn: id.turn, from: q, was: { ...PUP.tail } };
   if (!id.tail) PUP.P.grab(id, pupIn(o)); if (id.spine === 'H'){ const W = pupOut(PUP.P.spine.W), h = PUP.P.spine.H, L = dist(pupOut(h), W), ho = pupOut(h); PUP.drag.off = [ho[0] - q[0], ho[1] - q[1]]; PUP.P.dragTo(h); }
 }
 function pupDrag(e){
   const D = PUP.drag, q = pupAt([e.clientX, e.clientY]); if (!q) return;
   if (D.body){ PUP.P.dragTo(pupIn(q)); return; }
   if (!D.tail){ PUP.P.dragTo(pupIn([q[0] + D.off[0], q[1] + D.off[1]])); return; }
+  if (D.turn){ const c = pupHeadAt(), t = Math.atan2(q[1] + D.off[1] - c[1], q[0] + D.off[0] - c[0]) + Math.PI / 2 - PUP.faceBy; PUP.tail.turn = +(wrapPi(t) * 180 / Math.PI).toFixed(1); return; }
   if (D.hand) return pupHand(D.hand, PUP.lev([q[0] + D.off[0], q[1] + D.off[1]]));
   const d = pupTurn([q[0] - D.from[0], q[1] - D.from[1]], [0, 0], -PUP.a);   // (turned back into his own level units, where the tail's values are)
   for (const [i, c] of ['x', 'y'].entries()) PUP.tail[D.tail + c] = +((D.was[D.tail + c] || 0) + d[i]).toFixed(2);

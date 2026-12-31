@@ -16,6 +16,7 @@ export const DEFAULTS = {
   muscle: 1,            // on the floor and on his back
   air: 0,               // the muscles of a leg that hangs (0: it hangs straight)
   neck: 1,              // how firmly the neck holds the head: it gives and settles as his body moves, and comes back to where it is held
+  carried: { hips: 1, bend: 1, neck: 1 },   // picked up: how heavy the hips are, how round the back goes, how far the head comes down
   stretch: 0.05,        // the most a bone gives
   damp: 5,
   hipSwings: false,
@@ -68,17 +69,17 @@ const LOW = 14;   // the spine's own dots stay this far over the floor
 // far: the two far legs as well (backFar, frontFar), standing that much further forward
 export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
   const NAMES = far ? ['back', 'front', 'backFar', 'frontFar'] : ['back', 'front'], isFar = n => n.endsWith('Far'), kind = n => n.replace('Far', '');
-  const P = { cfg, spine: { T: SPINE.T.slice(), W: SPINE.W.slice(), M: [0, 0], H: [0, 0], E: [0, 0], head: SPINE.head.at * R, tail: SPINE.tail.at * R }, legs: {}, drag: null, turn: null, time: 0, hold: false, carry: null, fall: null, tone: 1, ease: null, moved: 0, room: null };
+  const P = { cfg, spine: { T: SPINE.T.slice(), W: SPINE.W.slice(), M: [0, 0], H: [0, 0], E: [0, 0], head: SPINE.head.at * R, tail: SPINE.tail.at * R }, legs: {}, drag: null, turn: null, time: 0, hold: false, carry: null, fall: null, tone: 1, nod: 0, hip: 0, ease: null, moved: 0, room: null };
   const S = P.spine;
 
   // ---- the spine: two ends, its middle arched toward the back when they come nearer than it is long
+  const archOf = d => { const all = SPINE.a + SPINE.b, at = SPINE.a / all, h = Math.max(ARCH.least, ARCH.k * Math.sqrt(0.375 * Math.max(0, all - d) * d)); return [d * (at + (0.5 - at) * smooth(clamp((h - ARCH.least) / 50, 0, 1))), h]; };   // [how far along the middle is, how high]
   function placeSpine(){
     // (the back one wide curve, always arched a little: the middle as high as an arc as long as the spine is, and the more arched the nearer halfway.
     // As the corner between two straight halves it stood out as a hump over the hips: the user, 2026-12-31)
-    const d = Math.max(hyp(S.T, S.W), 1), all = SPINE.a + SPINE.b, u = [(S.W[0] - S.T[0]) / d, (S.W[1] - S.T[1]) / d];
-    const h = Math.max(ARCH.least, ARCH.k * Math.sqrt(0.375 * Math.max(0, all - d) * d)), at = SPINE.a / all, x = d * (at + (0.5 - at) * smooth(clamp((h - ARCH.least) / 50, 0, 1)));
+    const d = Math.max(hyp(S.T, S.W), 1), u = [(S.W[0] - S.T[0]) / d, (S.W[1] - S.T[1]) / d], [x, h] = archOf(d);
     S.M = [S.T[0] + u[0] * x + u[1] * h, Math.min(S.T[1] + u[1] * x - u[0] * h, FLOOR - LOW)];
-    const f = dirOf(S.M, S.W) + S.head, t = dirOf(S.T, S.M) + S.tail;
+    const f = dirOf(S.M, S.W) + S.head + P.nod, t = dirOf(S.T, S.M) + S.tail;
     S.H = [S.W[0] + Math.cos(f) * SPINE.head.len, Math.min(S.W[1] + Math.sin(f) * SPINE.head.len, FLOOR - LOW)];
     S.E = [S.T[0] + Math.cos(t) * SPINE.tail.len, Math.min(S.T[1] + Math.sin(t) * SPINE.tail.len, FLOOR - LOW)];
   }
@@ -90,15 +91,15 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
   // (and the tail the same way, looser, hanging as he is carried. S.tailNow: how far round it is from where it is held)
   const TAIL = { w: 11, damp: 0.4, with: 0.7, most: 1.1 };
   function tailStep(h){
-    const N = S.tl, w = TAIL.w * (0.45 + 0.55 * P.tone), c = 2 * TAIL.damp * w, E = [S.T[0] + Math.cos(dirOf(S.T, S.M) + S.tail) * SPINE.tail.len, S.T[1] + Math.sin(dirOf(S.T, S.M) + S.tail) * SPINE.tail.len];
-    for (const i of [0, 1]){ const u = clamp((E[i] - N.to[i]) / h, -6000, 6000); N.v[i] += (w * w * (E[i] - N.x[i]) - c * (N.v[i] - u * TAIL.with) + (i ? 2600 * (1 - P.tone) : 0)) * h; N.x[i] += N.v[i] * h; N.to[i] = E[i]; }
-    const base = dirOf(S.T, E), off = wrap(dirOf(S.T, N.x) - base), a = clamp(off, -TAIL.most, TAIL.most), L = SPINE.tail.len; S.tailNow = a; if (a !== off) N.v = N.v.map(v => v * 0.8);
+    const N = S.tl, w = TAIL.w * (0.2 + 0.8 * P.tone), most = TAIL.most + 1.3 * (1 - P.tone), c = 2 * TAIL.damp * w + 6 * (1 - P.tone), E = [S.T[0] + Math.cos(dirOf(S.T, S.M) + S.tail) * SPINE.tail.len, S.T[1] + Math.sin(dirOf(S.T, S.M) + S.tail) * SPINE.tail.len];
+    for (const i of [0, 1]){ const u = clamp((E[i] - N.to[i]) / h, -6000, 6000); N.v[i] += (w * w * (E[i] - N.x[i]) - c * (N.v[i] - u * TAIL.with) + (i ? 9500 * (1 - P.tone) : 0)) * h; N.x[i] += N.v[i] * h; N.to[i] = E[i]; }
+    const base = dirOf(S.T, E), off = wrap(dirOf(S.T, N.x) - base), a = clamp(off, -most, most), L = SPINE.tail.len; S.tailNow = a; if (a !== off) N.v = N.v.map(v => v * 0.8);
     N.x = [S.T[0] + Math.cos(base + a) * L, S.T[1] + Math.sin(base + a) * L]; S.E = [N.x[0], Math.min(N.x[1], FLOOR - LOW)];
   }
   function neckStep(h){
     const N = S.neck, k = Math.max(cfg.neck, 0.05), w = NECK.w * Math.sqrt(k), c = 2 * NECK.damp * w, base = dirOf(S.M, S.W);
     for (const i of [0, 1]){ const u = clamp((S.H[i] - N.to[i]) / h, -6000, 6000); N.v[i] += (w * w * (S.H[i] - N.x[i]) - c * (N.v[i] - u * NECK.with)) * h; N.x[i] += N.v[i] * h; N.to[i] = S.H[i]; }
-    const off = wrap(dirOf(S.W, N.x) - base - S.head), a = clamp(off, -NECK.most, NECK.most); S.headNow = S.head + a;
+    const off = wrap(dirOf(S.W, N.x) - base - S.head - P.nod), a = clamp(off, -NECK.most, NECK.most); S.headNow = S.head + P.nod + a;
     const f = base + S.headNow, q = [S.W[0] + Math.cos(f) * SPINE.head.len, Math.min(S.W[1] + Math.sin(f) * SPINE.head.len, FLOOR - LOW)];
     for (const i of [0, 1]) if (a !== off) N.v[i] *= 0.8; N.x = q; S.H = q.slice();
   }
@@ -133,22 +134,48 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
   }
   const lowest = (L, i) => i < pawI(L) - 1 ? FLOOR - THICK : FLOOR;   // (the knee, the hock, the elbow: thicker than a paw)
   // ---- picked up by his body (the user, 2026-12-31: "the dragging of the cat now can be free since muscle will bend the parts"): the spot taken stays
-  // under the hand and he swings from it by his own weight, his back muscles holding him up a little; his legs, neck and tail hang from him with
-  // hardly any muscle (tone). Let go, he falls, turning the right way up, his legs give as he lands, and he is back in the position he was in
-  const CARRY = { weight: [0.45, 70], gyr: 230, damp: 5, level: 3.5, bend: 0.93, limp: 0.02, g: 3600, up: 15, legs: 19, give: 0.62 };
-  const free0 = () => { P.carry = P.fall = P.ease = null; P.tone = 1; };
+  // under the hand and the rest hangs from it by its own weight, the hips the heaviest ("the tail and hips need to be heavier than grabbed area ... the
+  // spine should bend but not like this, the opposite direction", with a cat hung by its scruff as the picture). Two things move: how he is turned (a),
+  // and how round his back is (b: its ends nearer by b² of its length), always outward, never hollow. His neck lets the head come forward and down, not
+  // all the way (nod), his legs and tail hang with hardly any muscle (tone). Let go, he falls, turning the right way up, his legs give as he lands, and
+  // he is back in the position he was in
+  // on him: [mass, how far along from its point, how far to the belly]; round: the back's own roundness, firm how it keeps it; nod: the head's turn level, and what
+  // being upright adds; curl: held by the shoulders he rolls up a bit, the hips under them and this many degrees past, the back rounder, the head as much further round, the hind legs' 1 up to the spine's own hip point, the two one (and 3 never lower than it); g0: his weight's pull (a swing is over soon,
+  // and ends softly: "right now cat feels a bit as if in the water"); hang: a hind leg from the spine, a front one how far forward of straight down, then the joints (low: a front one's, held by
+  // the hips; tuck: held by the shoulders, from the spine too: 3 only a little away from the head, 4 and 5 toward it, only 6 away; paws: the hind
+  // legs then, their 6 away as well, for which the toes may bend past their limit while he hangs so; under: the hind legs held
+  // by the hips, 2 and 4 nearer the head; far: how much further round the far leg goes, so it shows by the near one: a hind one and its next joints (behind the body when held by the hips), a front one's held by the shoulders, by the hips) (the hind legs
+  // folded nearly all the way, 2 toward the head, 3 back by the tail's start, 4 to 6 toward the head again, the cat hung by its scruff in the user's picture); fold: how firmly
+  const CARRY = { hips: [5, 10, 90], mid: [1.6, 0, 80], chest: [2.6, -30, 80], head: 1.1, own: 90, g0: 8200, curl: { past: 9, round: 0.08, nod: 18, pull: 30, hip: 0.99 }, damp: 7.6, level: 1.8, round: 0.4, least: 0.14, most: 0.52, firm: 170, nod: [26, 46, 16], limp: 0.3,
+    hang: { back: [50, 140, -138, -18, -30], front: [24, 58, -78, 12, -55], low: [2, 14, -24, 6, -35], tuck: [106, 26, -84, 6, 70], paws: [62, 85, -36, -12, 70], under: [14, 100, -84, 0, -4], far: { back: [10, -9, 32], front: [-18, 26] } }, fold: { back: 2.5, front: 1 }, g: 3600, up: 15, legs: 19, give: 0.62 };
+  const free0 = () => { P.carry = P.fall = P.ease = null; P.tone = 1; P.nod = P.hip = 0; };
   const spin = (d, a) => { const c = Math.cos(a), z = Math.sin(a); return [d[0] * c - d[1] * z, d[0] * z + d[1] * c]; };   // (along the back and toward the belly → the world)
   const homeNow = () => P.fall ? P.fall.home : P.hold || bellyUp() > 0 && !P.turn ? { T: S.T.slice(), W: S.W.slice() } : { T: [SPINE.T[0] + P.moved, SPINE.T[1]], W: [SPINE.W[0] + P.moved, SPINE.W[1]] };
-  function pickUp(at){ const a = dirOf(S.T, S.W), q = spin([at[0] - S.T[0], at[1] - S.T[1]], -a); P.carry = { home: homeNow(), on: q, was: hyp(S.T, S.W), a, w: 0, hand: at.slice(), v: [0, 0], acc: [0, 0] }; P.fall = P.turn = null; }
+  // the back for a roundness b, along and toward the belly from the tail point: its curve (a parabola by its two ends and its middle), a spot on it, and past an end straight on
+  function backOf(b){ const d = total * (1 - b * b), [x, h] = archOf(d), t = clamp(x / d, 0.25, 0.75), Q = [(x - t * t * d) / (2 * t * (1 - t)), -h / (2 * t * (1 - t))];
+    const on = (u, n) => { const v = clamp(u, 0, 1), g = [2 * (1 - v) * Q[0] + 2 * v * (d - Q[0]), 2 * (1 - 2 * v) * Q[1]], l = Math.hypot(...g), e = [g[0] / l, g[1] / l], o = (u - v) * total; return [2 * v * (1 - v) * Q[0] + v * v * d + e[0] * o - e[1] * n, 2 * v * (1 - v) * Q[1] + e[1] * o + e[0] * n]; };
+    return { d, on, mid: t }; }
+  function pickUp(at){ const a = dirOf(S.T, S.W), q = spin([at[0] - S.T[0], at[1] - S.T[1]], -a), b = Math.sqrt(Math.max(0.0004, 1 - hyp(S.T, S.W) / total)), B = backOf(b); let u = 0, n = 0, best = 1e9;
+    for (let i = -80; i <= 180; i++){ const p = B.on(i / 100, 0), e = B.on(i / 100, 1), k = (q[0] - p[0]) * (e[0] - p[0]) + (q[1] - p[1]) * (e[1] - p[1]), m = Math.hypot(p[0] + (e[0] - p[0]) * k - q[0], p[1] + (e[1] - p[1]) * k - q[1]) + Math.abs(k) * 0.01; if (m < best){ best = m; u = i / 100; n = k; } }
+    P.carry = { home: homeNow(), u, n, a, b, w: 0, wb: 0, hand: at.slice(), v: [0, 0], acc: [0, 0] }; P.fall = P.turn = null; }
   function letGo(){ const C = P.carry, h = C.home, m = [(S.T[0] + S.W[0]) / 2, (S.T[1] + S.W[1]) / 2], k = Math.min(1, 2200 / (Math.hypot(...C.v) || 1)); P.carry = null;
     P.fall = { home: h, at: m, v: C.v.map(v => v * k), a: dirOf(S.T, S.W), w: clamp(C.w, -9, 9), t: 0 }; }
   function put(m, a, d){ const u = [Math.cos(a) * d / 2, Math.sin(a) * d / 2]; S.T = [m[0] - u[0], m[1] - u[1]]; S.W = [m[0] + u[0], m[1] + u[1]]; const o = Math.max(S.T[1], S.W[1]) - (FLOOR - LOW); if (o > 0){ S.T[1] -= o; S.W[1] -= o; } }
   function carryStep(h){
-    const C = P.carry, to = P.drag.at, v0 = C.v.slice(), k = 1 - Math.exp(-h * 28);
-    for (const i of [0, 1]){ const d = (to[i] - C.hand[i]) * k; C.hand[i] += d; C.v[i] = clamp(d / h, -6000, 6000); C.acc[i] += (clamp((C.v[i] - v0[i]) / h, -9000, 9000) - C.acc[i]) * Math.min(1, h * 30); }
-    const d0 = hyp(S.T, S.W), d = d0 + (total * CARRY.bend - d0) * Math.min(1, h * 5), on = [C.on[0] * d / C.was, C.on[1]], r = spin([CARRY.weight[0] * d - on[0], CARRY.weight[1] - on[1]], C.a), f = [-C.acc[0], 3000 - C.acc[1]];
-    C.w += ((r[0] * f[1] - r[1] * f[0]) / (r[0] * r[0] + r[1] * r[1] + CARRY.gyr ** 2) - CARRY.damp * C.w + CARRY.level * cfg.muscle * clamp(wrap(SPINE_A - C.a), -1.5, 1.5)) * h; C.w = clamp(C.w, -7, 7); C.a = wrap(C.a + C.w * h);
-    const g = spin(on, C.a), T = [C.hand[0] - g[0], C.hand[1] - g[1]]; put([T[0] + Math.cos(C.a) * d / 2, T[1] + Math.sin(C.a) * d / 2], C.a, d);
+    const C = P.carry, to = P.drag.at, k = 1 - Math.exp(-h * 45);
+    for (const i of [0, 1]){ const d = (to[i] - C.hand[i]) * k; C.hand[i] += d; const a = (clamp(d / h, -6000, 6000) - C.v[i]) * 22; C.v[i] += a * h; C.acc[i] = clamp(a, -7000, 7000); }   // (the hand comes once a frame: its speed evened out first, or a steady lift read as a hard pull)
+    // (taken by the head or a leg, the hand slides to the scruff or the belly: they hang their own way)
+    const K = cfg.carried, slide = 1 - Math.exp(-h * 14), near = (v, lo, hi) => v + (clamp(v, lo, hi) - v) * slide; C.u = near(C.u, -0.04, 1.04); C.n = near(C.n, -20, 105);
+    const deep = Math.max(0, C.n - 45), at = (b, a) => { const B = backOf(b), o = B.on(C.u, C.n), W = B.on(1, 0), W1 = B.on(1.01, 0), e = Math.atan2(W1[1] - W[1], W1[0] - W[0]) + S.head + P.nod;
+      return [B.on(CARRY.hips[1] / total, CARRY.hips[2]), B.on(B.mid, CARRY.mid[2]), B.on(1 + CARRY.chest[1] / total, CARRY.chest[2]), [W[0] + Math.cos(e) * SPINE.head.len, W[1] + Math.sin(e) * SPINE.head.len]].map(q => spin([q[0] - o[0], q[1] - o[1] + deep], a)); };
+    const m = [CARRY.hips[0] * K.hips, CARRY.mid[0], CARRY.chest[0], CARRY.head], p = at(C.b, C.a), p2 = at(C.b + 0.01, C.a), f = [-C.acc[0], CARRY.g0 - C.acc[1]];
+    let A = 0, B = 0, qa = 0, qb = 0; m.forEach((w, i) => { const r = p[i], g = [(p2[i][0] - r[0]) * 100, (p2[i][1] - r[1]) * 100]; A += w * (r[0] ** 2 + r[1] ** 2 + CARRY.own ** 2); B += w * (g[0] ** 2 + g[1] ** 2 + CARRY.own ** 2); qa += w * (r[0] * f[1] - r[1] * f[0]); qb += w * (g[0] * f[0] + g[1] * f[1]); });
+    const by = C.by = smooth(clamp((C.u - 0.5) / 0.25, 0, 1)), to1 = clamp((CARRY.round + CARRY.curl.round * by) * K.bend, CARRY.least, CARRY.most), hard = clamp(C.b, CARRY.least, CARRY.most) - C.b;
+    // (the turn and the bend each by itself: tied together, the back's first bend threw him right round)
+    const hang = CARRY.curl.pull * Math.min(2, Math.hypot(...f) / CARRY.g0) * Math.sin(Math.atan2(f[1], f[0]) - Math.PI - CARRY.curl.past * R - C.a), own = qa / A + CARRY.level * cfg.muscle * clamp(wrap(SPINE_A - C.a), -1.5, 1.5);
+    C.w += (own + (hang - own) * by - CARRY.damp * C.w) * h; C.w = clamp(C.w, -11, 11); C.a = wrap(C.a + C.w * h);
+    C.wb += (clamp(qb / B * 0.45, -50, 50) + CARRY.firm * (to1 - C.b) + 500 * hard - 21 * C.wb) * h; C.wb = clamp(C.wb, -6, 6); C.b = clamp(C.b + C.wb * h, 0.02, 0.6);
+    const E = backOf(C.b), g = spin(E.on(C.u, C.n), C.a), T = [C.hand[0] - g[0], C.hand[1] - g[1]]; put([T[0] + Math.cos(C.a) * E.d / 2, T[1] + Math.sin(C.a) * E.d / 2], C.a, E.d);
   }
   function fallStep(h){
     const Fl = P.fall, H = Fl.home, y = (H.T[1] + H.W[1]) / 2, a1 = dirOf(H.T, H.W), d0 = hyp(S.T, S.W), d = d0 + (hyp(H.T, H.W) - d0) * Math.min(1, h * 8), down = Object.values(P.legs).some(L => L.plant !== null); Fl.t += h;
@@ -162,7 +189,7 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
   const pawI = L => L.x.length - 2, hipFixed = L => L.def.back && !cfg.hipSwings;
   function holdTop(L){
     L.x[0] = rootOf(L).slice(); L.w[0] = 0;
-    if (hipFixed(L)){ const to = (P.hold && !P.carry ? L.rest : L.def.stand)[0][1]; L.hip = L.hip === undefined ? to : L.hip + (to - L.hip) * 0.02; const a = spineDir(true) + L.hip; L.x[1] = [L.x[0][0] + Math.cos(a) * L.def.len[0], Math.min(L.x[0][1] + Math.sin(a) * L.def.len[0], FLOOR)]; L.w[1] = 0; }
+    if (hipFixed(L)){ const to = (P.hold && !P.carry ? L.rest : L.def.stand)[0][1]; L.hip = L.hip === undefined ? to : L.hip + (to - L.hip) * 0.02; const a = spineDir(true) + L.hip; L.x[1] = [L.x[0][0] + Math.cos(a) * L.def.len[0] * (1 - P.hip), Math.min(L.x[0][1] + Math.sin(a) * L.def.len[0] * (1 - P.hip), FLOOR)]; L.w[1] = 0; }
     else L.w[1] = 1;
   }
 
@@ -190,7 +217,9 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
   // ---- one small step
   function sub(h){
     const before = P.turn && { back: [S.T.slice(), spineDir(true)], front: [S.W.slice(), spineDir(false)] };
-    moveSpine(h); neckStep(h); tailStep(h); P.tone += ((P.carry ? 0 : 1) - P.tone) * Math.min(1, h * (P.carry ? 12 : 7));
+    moveSpine(h); neckStep(h); tailStep(h); P.tone += ((P.carry ? 0 : 1) - P.tone) * Math.min(1, h * (P.carry ? 20 : 8));
+    { const to = P.carry ? CARRY.curl.hip * (P.carry.by || 0) : 0; P.hip += (to - P.hip) * Math.min(1, h * (P.carry ? 11 : 16)); if (!P.carry && P.hip < 1e-3) P.hip = 0; }
+    { const up = -Math.sin(dirOf(S.T, S.W)), [n0, n1, n2] = CARRY.nod, to = P.carry ? (n0 + n1 * up + n2 * up * up + CARRY.curl.nod * (P.carry.by || 0) * clamp(up, 0, 1)) * cfg.carried.neck * R : 0; P.nod += (to - P.nod) * Math.min(1, h * (P.carry ? 11 : 10)); if (!P.carry && !P.fall && Math.abs(P.nod) < 1e-4) P.nod = 0; }
     // (down again: his legs go the rest of the way into the position, joint by joint, however they came down)
     if (P.ease){ const E = P.ease, u = smooth(Math.min(1, (E.t += h) / 0.4)); for (const n in P.legs){ const L = P.legs[n]; L.hip = undefined; shape(L, E.to[n].map(([sp, v], i) => [sp, E.from[n][i] + (v - E.from[n][i]) * u])); for (const q of L.x) q[1] = Math.min(q[1], FLOOR); L.v = L.x.map(() => [0, 0]); if (u >= 1) stood(L); else L.plant = L.step = null; }
       if (u >= 1) P.ease = null; return; }
@@ -216,15 +245,19 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
       // the muscles: all there on the floor and on his back, hardly any while the leg hangs
       const on = P.hold || P.turn || L.plant !== null || L.step || Math.max(L.x[N - 1][1], L.x[pw][1]) > FLOOR - 1.5 && inReach(L, L.x[pw][0], 0.96) ? 1 : 0;   // (turned over, he keeps them drawn up)
       L.on += (on - L.on) * Math.min(1, h * (on ? 9 : 14));
-      const m = cfg.muscle * ((P.hold ? P.tone ** 2 : Math.max(L.on * (1 - over), over)) + CARRY.limp * (1 - P.tone)) + cfg.air + (held > 0 ? 0.04 * cfg.muscle : 0), rest = P.hold ? L.rest : over > 0.5 ? L.def.onBack : L.def.stand;
+      const m = cfg.muscle * ((P.hold ? P.tone ** 2 : Math.max(L.on * (1 - over), over)) + (P.carry || P.fall ? 0 : CARRY.limp * (1 - P.tone))) + cfg.air + (held > 0 ? 0.04 * cfg.muscle : 0), rest = P.hold ? L.rest : over > 0.5 ? L.def.onBack : L.def.stand;
       if (m > 0.001) for (let i = hipFixed(L) ? 1 : 0; i < N - 1; i++) joint(L, i, rest[i][0], rest[i][1], rest[i][1], 1 / (m * 6e7 * h * h * (L.plant !== null && i >= N - 3 ? 0.15 : 1)));
+      L.loose = 0;
+      // (carried: a little drawn up as they hang, so none stays folded up in his face after a swing)
+      if ((P.carry || P.fall) && held < 0 && L.plant === null){ const sn = Math.sin(dirOf(S.T, S.W)), dn = smooth(clamp(sn * 1.3, 0, 1)), up = smooth(clamp(-sn * 1.6 - 0.15, 0, 1)), c = L.def.back ? CARRY.hang.back.map((v, i) => v + (CARRY.hang.paws[i] - v) * up + (CARRY.hang.under[i] - v) * dn + (isFar(n) && CARRY.hang.far.back[i] * (1 - dn) || 0)) : CARRY.hang.front.map((v, i) => v + (CARRY.hang.low[i] - v) * dn + (i ? (CARRY.hang.tuck[i] - v) * up : 0)), q = 1 / (CARRY.limp * (CARRY.fold[kind(n)] + (L.def.back ? 0 : 1.5 * up)) * (1 - P.tone) * 6e7 * h * h + 1e-9), i0 = hipFixed(L) ? 1 : 0, lm = L.def.lim[i0][1], down = clamp(L.def.back ? c[0] * R : wrap(Math.PI / 2 - c[0] * R - spineDir(false), Math.PI / 2), Math.max(lm[0], 0.05), Math.min(lm[1], 2.8)), aside = isFar(n) && !L.def.back ? (CARRY.hang.far.front[0] + (CARRY.hang.far.front[1] - CARRY.hang.far.front[0]) * dn) * R : 0, root = L.def.back ? down : clamp(down + (CARRY.hang.tuck[0] * R - down) * up + aside, 0.05, 2.8); L.loose = 45 * R * up;
+        for (let i = i0; i < N - 1; i++) joint(L, i, i === i0, i === i0 ? root : c[i - i0] * R, i === i0 ? root : c[i - i0] * R, q); }
       if (L.plant !== null) L.x[N - 1][1] += (FLOOR - L.x[N - 1][1]) * 0.3;   // (the toe down flat, the ankle giving way)
       // (a far leg folds the way its near one does while both stand: pressed low, the two found different folds, one hock out behind him)
       if (isFar(n) && !P.hold){ const O = P.legs[kind(n)], hand = P.drag && P.drag.leg && kind(P.drag.leg) === kind(n);
         if (!hand && O.plant !== null && L.plant !== null && Math.abs(L.plant - O.plant) < 2.5 * far) for (let i = 2; i < pw; i++) if (L.w[i]){ const t = i / pw * (L.plant - O.plant); L.x[i][0] += (O.x[i][0] + t - L.x[i][0]) * 0.15; L.x[i][1] += (O.x[i][1] - L.x[i][1]) * 0.15; } }
       for (let it = 0; it < ITER; it++){
         for (let i = 0; i < N - 1; i++) bone(L, i);
-        for (let i = N - 2; i >= (hipFixed(L) ? 1 : 0); i--) joint(L, i, L.def.lim[i][0], L.def.lim[i][1][0], L.def.lim[i][1][1], 0);
+        for (let i = N - 2; i >= (hipFixed(L) ? 1 : 0); i--) joint(L, i, L.def.lim[i][0], L.def.lim[i][1][0], L.def.lim[i][1][1] + (i === N - 2 ? L.loose : 0), 0);
         for (let i = N - 2; i >= 0; i--) bone(L, i);
         for (let i = 1; i < N; i++) if (L.x[i][1] > lowest(L, i)){ L.x[i][1] = lowest(L, i); if (it === 0 && L.w[i] && i !== held) L.x[i][0] = was[i][0] + (L.x[i][0] - was[i][0]) * 0.4; }
       }
@@ -232,7 +265,7 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
         const v = [(L.x[i][0] - was[i][0]) / h, (L.x[i][1] - was[i][1]) / h], s = Math.hypot(...v), k = i === held ? 0 : Math.min(1, 2600 / (s || 1)); L.v[i] = [v[0] * k, v[1] * k]; }
       // what is left over: pull, a bone longer than it may be; push, one shorter, or a joint past its limit
       L.pull = 0; L.push = 0;
-      for (let i = 0; i < N - 1; i++){ const r = hyp(L.x[i], L.x[i + 1]) / L.def.len[i]; L.pull = Math.max(L.pull, r - 1 - cfg.stretch); L.push = Math.max(L.push, 1 - r);
+      for (let i = hipFixed(L) ? 1 : 0; i < N - 1; i++){ const r = hyp(L.x[i], L.x[i + 1]) / L.def.len[i]; L.pull = Math.max(L.pull, r - 1 - cfg.stretch); L.push = Math.max(L.push, 1 - r);
         if (i || !hipFixed(L)){ const [sp, [lo, hi]] = L.def.lim[i], t = jointAt(L, i, sp, (lo + hi) / 2); L.push = Math.max(L.push, Math.abs(t - clamp(t, lo, hi)) * 0.35); } }
       // the paw lets go of the floor once the leg is as long as it gets: it steps if its place on the floor is in reach, or hangs. Left behind as he
       // is moved along (or crooked once he is still), it steps to its place too, one paw at a time
@@ -261,7 +294,7 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
     if (P.turn){ turnStep(h); }
     else if (P.carry || P.fall){
       if (P.carry) carryStep(h); else fallStep(h);
-      if (Math.max(...Object.values(P.legs).map(L => L.push)) > 0.035 && P.carry && Math.max(S.T[1] - keep[0][1], S.W[1] - keep[1][1]) > 0){ S.T = keep[0]; S.W = keep[1]; P.carry.w *= 0.9; }
+      if (Math.max(...Object.values(P.legs).map(L => L.push)) > 0.035 && P.carry && Object.values(P.legs).some(L => L.x.some(q => q[1] > FLOOR - THICK - 2)) && Math.max(S.T[1] - keep[0][1], S.W[1] - keep[1][1]) > 0){ S.T = keep[0]; S.W = keep[1]; P.carry.w *= 0.9; P.carry.wb *= 0.9; }
     }
     else if (D && D.spine){
       const push = Math.max(...Object.values(P.legs).map(L => L.push));
