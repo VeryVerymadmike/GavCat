@@ -41,8 +41,9 @@ leave a line here only if every session needs it.
   `TRANSITIONS` (the in-between states each move plays through), `GROUP_OF` (each pose's shape group: Leap, Scared and Run have their own), `DAY` / `ACTS` (the daily
   routine), and `DEFAULTS` / `SHAPE_PRESET` (the tuned values).
 - **Skeleton:** each leg has points 1–4 (back legs a toe 5). The spine is one Bézier line
-  head → withers → middle → tail point → tail tip, and the tail is its last curve. Shoulder
-  blades and haunches are traced shapes that hang on the spine. There are two coats, Siamese and
+  head → withers → middle → tail point → tail tip, and the tail is its last curve. The legs
+  hang on it by their line 1 → 2 (no shoulder or hip shape); the body is drawn round two circles, the
+  chest's (by default the closer front leg's circle at 2, `chestOnLeg`) and the back's. There are two coats, Siamese and
   black.
 - **Footing** (`footing`, `footRange`): a move is tried out in advance so the hind paws hold their spot (the cat's x moves
   instead) and other paws step rather than slide. Positions and frames keep their numbers; a frame held to be edited is
