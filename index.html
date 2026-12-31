@@ -275,14 +275,7 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
 }
 </style>
 
-<div id="phoneBar" role="group" aria-label="Do a move now">
-  <button type="button" data-kind="stand">Stand</button><button type="button" data-kind="sit">Sit</button><button type="button" data-kind="lie">Lie</button>
-  <button type="button" data-kind="walk">Walk</button><button type="button" data-kind="run">Run</button><button type="button" data-kind="walkrun">Walk, run</button>
-  <button type="button" data-kind="jumpFar">Jump</button><button type="button" data-kind="scare">Scared</button><button type="button" data-kind="turn">Turn</button>
-  <button type="button" data-kind="stretch">Stretch</button><button type="button" data-kind="watch">Watch</button><button type="button" data-kind="groom">Lick paw</button><button type="button" data-kind="nap">Nap</button>
-  <button type="button" data-kind="face">Face me</button><button type="button" data-kind="spine">On spine</button>
-  <select id="phoneCat" aria-label="Which cat"><option value="siamese">Siamese</option><option value="black">Black</option></select>
-</div>
+<div id="phoneBar" role="group" aria-label="Do a move now"></div>
 <div id="boxBand"></div>
 <div id="stage">
   <!-- the picture behind Gav (see refShow): under everything on the stage, the fur layer (z-index -1) too; placed in Gav's frame like it -->
@@ -3880,7 +3873,7 @@ let stageX = 0, stageY = 0, stageW = window.innerWidth, stageH = window.innerHei
 function catScale(){
   const above = stageH * (1 - S.ground / 100) - REACH.pad;
   // the phone: as big as fits a short jump above him (its room, REACH.fly), and at most a third of the screen's width
-  if (PHONE) return Math.min(stageW / 3 / CAT_BOX.w, above / (REACH.fly + REACH.hop));
+  if (PHONE) return 0.65 * Math.min(stageW / 3 / CAT_BOX.w, above / (REACH.fly + REACH.hop));   // (smaller: the user, 2026-12-31)
   return Math.min((S.size/100) * stageH / CAT_BOX.h, (stageW - 2 * REACH.pad) / (REACH.left + REACH.right), above / (REACH.jump + REACH.hop));
 }
 // how high a jump may fly (cat units): the room above the floor less the most the drawn cat reaches above its own lift in
@@ -9496,7 +9489,7 @@ addEventListener('pointerdown', e => {
    gap: how far his belly stays off the floor, lying or pressed low (units; his legs lie on it).
    k: units of the cat for one of the puppet's. far: how much further forward the far legs stand (the puppet's units) */
 const PUP = { on:false, ready:false, mod:null, P:null, k:0.262, far:44, x0:161, tail:{}, roll:0, sole:9.5, gap:6, lay:0, fit:{ key:'' }, drag:null, move:null, frame:null, due:0, undo:[], near:0, G:null, KEY:'gav-puppet-cat', TAIL:['spE', 'spTt', 'spEt'] };
-const pupCan = () => location.protocol.startsWith('http') && !WALL && !FURPAGE && !ANIMPAGE;
+const pupCan = () => location.protocol.startsWith('http') && (PHONE || !WALL) && !FURPAGE && !ANIMPAGE;   // (the phone shows only him: the user, 2026-12-31)
 const pupOn = () => PUP.on && PUP.ready && !shapeOpen && !tgEditing && (PAGES.mode !== 'anim' || !$('tab-shape').hidden);
 const pupSpine = () => [(PUP.mod.SPINE.T[0] + PUP.mod.SPINE.W[0]) / 2, PUP.mod.FLOOR];   // what of the puppet's stands at x0 on the floor
 const pupOut = q => { const o = pupSpine(); return [PUP.x0 + (q[0] - o[0]) * PUP.k, CAT_BOX.floor - 0.5 - PUP.sole + (q[1] - o[1]) * PUP.k + PUP.lay]; };   // the puppet's point in the cat's units, on the stage
@@ -9508,7 +9501,7 @@ async function pupShow(on){
     catch (e) { console.warn('puppet: not loaded', e); on = false; }
   }
   if (!on && PUP.move) pupMoveClose();
-  PUP.on = on; UI.puppet = on; if (on) await pupPosesLoad(); saveUI(); if (on && stateTr) closeTransition(); if (on && mainPose) setMainPose(null); pupPane(); PUP.was = null; coatPickMark(); if (PUP.G) PUP.G.root.style.display = 'none';
+  PUP.on = on; UI.puppet = on; if (on) await pupPosesLoad(); if (!PHONE) saveUI(); if (on && stateTr) closeTransition(); if (on && mainPose) setMainPose(null); pupPane(); PUP.was = null; coatPickMark(); if (PUP.G) PUP.G.root.style.display = 'none';
 }
 // (its page, open in another tab, changed a setting: he stands by it at once)
 addEventListener('storage', e => { if (PUP.P && e.key === PUP.mod.KEY){ PUP.P = PUP.mod.makePuppet(PUP.mod.loadSettings(), { far: PUP.far }); if (PUP.pose) pupPose(PUP.pose); } });
@@ -9521,7 +9514,7 @@ const pupKept = () => { try { return JSON.parse(localStorage.getItem('gav-puppet
 const pupKeptPut = o => { try { if (Object.keys(o).length) localStorage.setItem('gav-puppet-poses', JSON.stringify(o)); else localStorage.removeItem('gav-puppet-poses'); } catch (e) {} };
 async function pupPosesLoad(){
   if (PUP.poses) return; try { PUP.poses = await (await fetch('puppet/poses.json', { cache:'no-store' })).json(); } catch (e) { PUP.poses = {}; }
-  const kept = pupKept(); Object.assign(PUP.poses, kept); if (toProject) for (const n in kept) pupSend(n, kept[n]);
+  const kept = PHONE ? {} : pupKept(); Object.assign(PUP.poses, kept); if (toProject && !PHONE) for (const n in kept) pupSend(n, kept[n]);
 }
 const pupSend = (name, pose) => fetch('puppet/__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name, pose }) }).then(r => { if (!r.ok) return false; const k = pupKept(); if (JSON.stringify(k[name]) === JSON.stringify(pose)){ delete k[name]; pupKeptPut(k); } return true; }).catch(() => false);
 function pupPose(name){
@@ -9552,7 +9545,7 @@ async function pupMvSend(id){ const move = PUP.moves[id], was = JSON.stringify(m
   try { const r = await fetch('puppet/__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name: id, move }) }); if (!r.ok) return false; const k = pupMvKept(); if (JSON.stringify(k[id]) === was){ delete k[id]; pupMvPut(k); } return true; } catch (e) { return false; } }
 async function pupMovesLoad(){
   if (PUP.moves) return; PUP.moves = {}; try { PUP.moves = await (await fetch('puppet/moves.json', { cache:'no-store' })).json(); } catch (e) {}
-  const kept = pupMvKept(); Object.assign(PUP.moves, kept); if (toProject) for (const id in kept) pupMvSend(id);
+  const kept = PHONE ? {} : pupMvKept(); Object.assign(PUP.moves, kept); if (toProject && !PHONE) for (const id in kept) pupMvSend(id);
   $('pupMoves').innerHTML = Object.entries(PUP.moves).map(([id, m]) => `<button class="btn" type="button" data-pmv="${id}">${m.label}</button>`).join('');
   document.querySelectorAll('[data-pmv]').forEach(b => b.onclick = () => PAGES.mode !== 'anim' ? pupPlay(b.dataset.pmv) : PUP.move === b.dataset.pmv ? pupMoveClose() : pupMoveOpen(b.dataset.pmv));
 }
@@ -9749,7 +9742,7 @@ function pupDrag(e){
 const pupHit = q => { const P = PUP.P, out = pupOut, s = P.spine, a = Math.atan2(s.W[1] - s.T[1], s.W[0] - s.T[0]), n = [-Math.sin(a) * 20, Math.cos(a) * 20], T = out(s.T), W = out(s.W);
   const seg = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = clamp(((q[0] - a[0]) * x + (q[1] - a[1]) * y) / (x * x + y * y || 1), 0, 1); return Math.hypot(q[0] - a[0] - x * t, q[1] - a[1] - y * t); };
   return seg([T[0] + n[0], T[1] + n[1]], [W[0] + n[0], W[1] + n[1]]) < 28 || dist(q, PUP.real([lastShown.head.x, lastShown.head.y + HEAD_DROP])) < 34 || ['back', 'front', 'backFar', 'frontFar'].some(l => { const X = P.legs[l].x.map(out); return X.some((b, i) => i && seg(X[i - 1], b) < 11); }); };
-const pupOver = e => { if (!pupOn() || !PUP.M || !lastShown || PUP.drag || !e.target || !e.target.closest || e.target.closest('.panel, #showBtn, #colEdge, #pages, .subPage') || PUP.G && PUP.G.root.contains(e.target)) return null; const q = pupAt([e.clientX, e.clientY]); return q && pupHit(q) ? q : null; };
+const pupOver = e => { if (PHONE || !pupOn() || !PUP.M || !lastShown || PUP.drag || !e.target || !e.target.closest || e.target.closest('.panel, #showBtn, #colEdge, #pages, .subPage') || PUP.G && PUP.G.root.contains(e.target)) return null; const q = pupAt([e.clientX, e.clientY]); return q && pupHit(q) ? q : null; };
 addEventListener('pointerdown', e => {
   const q = e.button > 0 ? null : pupOver(e); if (!q) return; e.stopImmediatePropagation(); e.preventDefault();
   const edge = x => pupIn(pupAt([x, 0]))[0], w = catScale() * 90, R = $('stage').getBoundingClientRect(); PUP.P.room = [edge(R.left + w), edge(R.right - w)].sort((a, b) => a - b);
@@ -10469,7 +10462,7 @@ function frame(now){
   if (pup) pupPanelFrame(now);
   trPrevFrame(now);   // (drawn on the stage and copied, before the cat is drawn over it)
   floorFrame(r);
-  if (pup){ facing = 1; ROLL_AT = pup.at; lastLift = Math.max(0, pup.ht); applyTransform(0.5, pup.ht, pup.px); draw(shown, pup.ht, playing ? dt : 0, pup.roll); ROLL_AT = null; lastShown = shown; pupDots(); }
+  if (pup){ facing = 1; ROLL_AT = pup.at; lastLift = Math.max(0, pup.ht); applyTransform(0.5, pup.ht, pup.px); draw(shown, pup.ht, playing ? dt : 0, pup.roll); ROLL_AT = null; lastShown = shown; if (!PHONE) pupDots(); }
   else if (PUP.G && PUP.G.root.style.display !== 'none') PUP.G.root.style.display = 'none';
   if (pup);
   else if (scruff){ const H = scruffStep(shown, dt); ROLL_AT = H.at; lastLift = H.ht; applyTransform(r.x, H.ht, H.px); draw(shown, H.ht, playing ? dt : 0, H.roll); ROLL_AT = null; }
@@ -10570,7 +10563,7 @@ function doMove(kind, extra){
   worldX = evalPlan(planT).x;          // start from wherever the cat is right now
   holding = false; startMove(kind, true, extra); if (!playing) setPlaying(true);
 }
-document.querySelectorAll('.move, #phoneBar button').forEach(b => b.onclick = () => doMove(b.dataset.kind, { hold:true }));   // (a position's button: he stays in it)
+document.querySelectorAll('.move').forEach(b => b.onclick = () => doMove(b.dataset.kind, { hold:true }));   // (a position's button: he stays in it)
 // the daily routine's clock (not saved): set the time, speed it up, back to the real one
 $('dayHour').addEventListener('input', e => { setDayClock(+e.target.value); dayTick = -1e9; if (S.routine) routineStart(false); });
 $('daySpeed').value = String(dayClock.rate);
@@ -12594,14 +12587,16 @@ if (location.protocol.startsWith('http')){
   }).catch(() => {});
 }
 
-// the phone's cat: picked in the bar (#phoneCat), or by ?cat=siamese|black|3d in the address; never saved (the user, 2026-12-30: "make sure
-// I have a view of a 3D cat there as well")
-if (PHONE){
-  const pick = $('phoneCat'), q = new URLSearchParams(location.search).get('cat');
-  if (COATS.includes(q)){ coatSwitch(q); furWake(); }
-  pick.value = S.coat;
-  pick.onchange = () => { coatSwitch(pick.value); furWake(); };
-}
+// the phone: only the Puppet (the user, 2026-12-31: "update the phone with latest code for puppet, no need other cats"). The bar has his
+// positions; one with an animation from where he is plays it, the others he is put in. Never saved
+if (PHONE) (async () => {
+  if (!pupCan()) return; await pupShow(true); if (!PUP.on) return; await pupMovesLoad();
+  const bar = $('phoneBar'), mark = (n = PUP.pose) => { for (const b of bar.children) b.classList.toggle('active', b.dataset.pup === n); };
+  for (const [n, t] of PUP_POSES){ if (!PUP.poses[n]) continue; const b = document.createElement('button'); b.type = 'button'; b.dataset.pup = n; b.textContent = t; bar.append(b);
+    b.onclick = () => { const id = Object.keys(PUP.moves).find(k => PUP.moves[k].from === PUP.pose && PUP.moves[k].to === n); if (!playing) setPlaying(true);
+      if (id && !PUP.P.film) pupPlay(id); else pupPose(n); mark(n); }; }
+  mark(); fitStage();
+})();
 
 // test hook: catDebug.pose('lie') freezes on a named pose
 if (setAside && !WALL && !NOSAVE) setTimeout(() => toast('Newer built-in settings: this browser’s older changes were set aside'), 1500);
