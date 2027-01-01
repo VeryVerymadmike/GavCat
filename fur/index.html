@@ -33,7 +33,7 @@ else if (!location.search.includes('alone')) fetch('__edit', { cache: 'no-store'
   details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
   summary{cursor:pointer;font-weight:600;padding:2px 0}
   .ctl[hidden]{display:none}
-  .ctl{display:grid;grid-template-columns:1fr 215px;gap:10px;align-items:center;margin:8px 0;font-size:13px}
+  .ctl{display:grid;grid-template-columns:minmax(64px,1fr) minmax(0,215px);gap:10px;align-items:center;margin:8px 0;font-size:13px}
   .ends{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--dim);margin-top:-2px} .ends i{font-style:normal}
   input[type=range]{width:100%;accent-color:var(--accent)}
   .bar{display:flex;align-items:center;gap:4px} .bar input{flex:1;min-width:0;pointer-events:none}
@@ -101,9 +101,9 @@ const $ = id => document.getElementById(id);
 
 /* ---------- the whole cat: Gav in the frame is what the cat page shows (the same page, drawing, values and fur), held in a pose.
    What is set here is kept in settings.json, a set a coat: the fur's own (rimSiamese, rimBlack: see RIM_DEFAULTS in rim-fur.js), and
-   what is the drawing's: the back legs' socks (legs…: backSock) and the inner ears' gradients (innerEars…: see ear-glow.js) ---------- */
+   what is the drawing's: the inner ears' gradients (innerEars…: see ear-glow.js) ---------- */
 $('cat').src = '../?wallpaper&furpage';
-const TARGETS = { Cat: 'rim', 'Inner ears': 'innerEars' }, PARTS = ['rim', 'legs', 'innerEars'];
+const TARGETS = { Cat: 'rim', 'Inner ears': 'innerEars' }, PARTS = ['rim', 'innerEars'];
 let target = 'Cat';
 const COATS = { Siamese: 'siamese', Black: 'black' };
 const all = await fetch('settings.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
@@ -113,7 +113,7 @@ const valuesOf = part => ({ ...(part === 'rim' ? RIM_DEFAULTS : {}), ...(all[par
 /* ---------- a value changed: on every open cat page at once (the one here too), into fur/settings.json (the edit server) a moment after ---------- */
 const chan = new BroadcastChannel('gav-fur');
 // (and what the cat page sets of these, its panel's Inner ear colours: here too, so a change made here next doesn't put the old ones back)
-chan.onmessage = e => { const k = e.data && e.data.part; if (/^(rim|legs|innerEars)(Siamese|Black)$/.test(k || '')) { all[k] = e.data.settings; try { syncControls(); } catch (err) {} } };
+chan.onmessage = e => { const k = e.data && e.data.part; if (/^(rim|innerEars)(Siamese|Black)$/.test(k || '')) { all[k] = e.data.settings; try { syncControls(); } catch (err) {} } };
 // how the saving goes, in the corner's note on the cat page this is in (Saving… from the first change until it is written)
 let saving = 0, failed = false, waitT = null; const waiting = new Set();
 const note = () => { try { if (parent !== window) parent.savedNote('fur', failed ? 'err' : waiting.size || saving ? 'busy' : '', failed ? 'Could not write fur/settings.json. Is tools/edit_server.py still running?' : 'The fur is in fur/settings.json, and on the cat'); } catch (e) {} };
@@ -124,6 +124,7 @@ function save(key) {
 }
 function put(part, patch, c = coat) {
   const key = part + c; all[key] = c === coat ? { ...valuesOf(part), ...patch } : { ...(all[key] || {}), ...patch };
+  if (part === 'rim') for (const k of Object.keys(all[key])) if (!(k in RIM_DEFAULTS)) delete all[key][k];   // (an older fur's values, which nothing reads any more: soft, depth, blend, tile, tileSize, tileDir)
   chan.postMessage({ part: key, settings: all[key] });
   waiting.add(key); note(); clearTimeout(waitT); waitT = setTimeout(() => { const K = [...waiting]; waiting.clear(); K.forEach(save); }, 400);
 }
@@ -135,14 +136,20 @@ const RIM_GROUPS = {
   'Fur': [   // (the edge's hairs; the fur inside is made of the same ones, see rim-fur.js)
     ['len', 'Fur behind', 2, 24, 'shorter', 'longer', 1, true], ['lenOver', 'Fur over the edge', 0.4, 1.6, 'shorter', 'longer', 2, true], ['lenTail', 'Tail', 0.2, 2.2, 'shorter', 'longer', 2, true],
     ['lenIn', 'Inside hairs', 0.2, 1.2, 'shorter', 'longer', 2, true],
-    ['lenHead', 'Head', 0.2, 1.6, 'shorter', 'longer', 2, true], ['lenTop', 'Top of the head', 0.1, 1.1, 'shorter', 'longer', 2, true], ['lenChin', 'Chin', 0.05, 0.6, 'shorter', 'longer', 2, true],
-    ['lenLegs', 'Lower legs & paws', 0.1, 1.6, 'shorter', 'longer', 2, true], ['lenEars', 'Ears', 0.1, 1.4, 'shorter', 'longer', 2, true],
-    ['reach', 'Edge fade', 0.1, 1, 'edge only', 'from the middle', 2, true],
-    ['per', 'Density', 2, 16, 'thinner', 'thicker', 1, true], ['width', 'Hair thickness', 0.15, 1.2, 'finer', 'thicker', 2, true],
-    ['out', 'Stands out', 0, 2, 'lies flat', 'stands out', 2, true], ['variation', 'Strand variation', 0, 0.5, 'even colour', 'streaky', 3, true],
+    ['lenEars', 'Ears', 0.1, 1.4, 'shorter', 'longer', 2, true],
+    ['reach', 'Edge fade', 0.02, 1, 'edge only', 'from the middle', 2, true],
+    ['per', 'Density', 2, 24, 'thinner', 'thicker', 1, true], ['width', 'Hair thickness', 0.15, 2, 'finer', 'thicker', 2, true],
+    ['out', 'Stands out', 0, 3, 'lies flat', 'stands out', 2, true], ['variation', 'Strand variation', 0, 0.5, 'even colour', 'streaky', 3, true],
     ['rim', 'Top edge brightness', 0, 0.8, 'none', 'glowing top', 2, true], ['shade', 'Underside shade', 0, 0.5, 'none', 'darker', 3, true],
   ],
-  'Dark parts': [['fade', 'Fade from pale to dark', 0.6, 2.6, 'short', 'long', 2, true], ['streak', 'Strands on dark fur', 0, 1, 'solid dark', 'lighter strands', 2, true], ['backSock', 'Back leg socks', 0, 1, 'none', 'up the leg', 2, false]],
+  'Head': [
+    ['lenHead', 'All of it', 0.2, 3, 'shorter', 'longer', 2, true], ['lenCheek', 'Cheeks', 0.1, 2.5, 'shorter', 'longer', 2, true], ['lenTop', 'Top of the head', 0.1, 2.5, 'shorter', 'longer', 2, true], ['lenChin', 'Chin', 0.05, 2.5, 'shorter', 'longer', 2, true],
+    ['lenFace', 'Inside the face', 0.2, 1.6, 'shorter', 'longer', 2, true], ['faceWide', 'Hair thickness', 0.2, 1.2, 'finer', 'thicker', 2, true], ['faceHang', 'Falls down', 0, 1.5, 'stands out', 'hangs', 2, false],
+  ],
+  'Legs': [
+    ['lenLegs', 'Paws', 0.05, 1.6, 'shorter', 'longer', 2, true], ['legCurve', 'Shortens', -1, 1, 'near the paw', 'near the body', 2, false], ['legFrom', 'Starts', 0, 1, 'at elbow & hock', 'top of the leg', 2, false],
+  ],
+  'Dark parts': [['fade', 'Fade from pale to dark', 0.6, 4, 'short', 'long', 2, true], ['darkFront', 'Front legs darkest at', 3, 6, 'point 3', 'point 6', 1, false], ['darkBack', 'Back legs darkest at', 3, 6, 'point 3', 'point 6', 1, false], ['streak', 'Light hairs in dark fur', 0, 4, 'none', 'strong', 2, true]],
 };
 const INNER = [['glowMid', 'Middle colour reaches', 0.05, 0.95, 'less', 'further', 2, true]];   // (where, how big, how long and which way: on the ear itself)
 const MID = { ...RIM_DEFAULTS, glowMid: GLOW.glowMid };
@@ -173,8 +180,8 @@ function slider(box, d, part) {
 }
 for (const [name, list] of Object.entries(RIM_GROUPS)) {
   const det = document.createElement('details'); det.open = true; det.innerHTML = `<summary>${name}</summary>`;
-  for (const d of list) slider(det, d, d[0] === 'backSock' ? 'legs' : 'rim');
-  if (name === 'Dark parts') { det.insertAdjacentHTML('beforeend', '<div class="row"><label class="sw"><input type="color" id="sheen">Light strands</label></div>'); }
+  for (const d of list) slider(det, d, 'rim');
+  if (name === 'Dark parts') { det.insertAdjacentHTML('beforeend', '<div class="row"><label class="sw"><input type="color" id="sheen">Color of the light hairs</label></div>'); }
   $('rim').appendChild(det);
 }
 $('sheen').oninput = () => put('rim', { sheen: $('sheen').value });
@@ -186,7 +193,7 @@ const innerColors = () => valuesOf('innerEars').glowColors || (() => { try { ret
 function syncControls() {
   const ears = target === 'Inner ears';
   $('rim').hidden = ears; $('inner').hidden = $('ctlRow').hidden = !ears;
-  for (const [k, { inp, d, part }] of Object.entries(inputs)) inp.value = toScale(d, { backSock: 0, ...(part === 'innerEars' ? GLOW : {}), ...valuesOf(part) }[k]);
+  for (const [k, { inp, d, part }] of Object.entries(inputs)) inp.value = toScale(d, { ...(part === 'innerEars' ? GLOW : {}), ...valuesOf(part) }[k]);
   $('sheen').value = valuesOf('rim').sheen;
   innerColors().forEach((c, k) => { if (c) $('gc' + k).value = c; });
   showCtl(); wake();
@@ -275,7 +282,7 @@ $('copy').onclick = async () => {
   catch { $('json').select(); $('copyMsg').textContent = 'Select & copy from the box'; }
 };
 $('load').onclick = () => {
-  try { const j = JSON.parse($('json').value); for (const [k, v] of Object.entries(j)) { const m = /^(rim|legs|innerEars)(Siamese|Black)$/.exec(k); if (m) put(m[1], v, m[2]); } syncControls(); $('copyMsg').textContent = 'Loaded'; }
+  try { const j = JSON.parse($('json').value); for (const [k, v] of Object.entries(j)) { const m = /^(rim|innerEars)(Siamese|Black)$/.exec(k); if (m) put(m[1], v, m[2]); } syncControls(); $('copyMsg').textContent = 'Loaded'; }
   catch (e) { $('copyMsg').textContent = 'Invalid JSON'; }
 };
 

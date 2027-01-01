@@ -151,6 +151,7 @@ html.dockR .panel.states{left:0;right:auto;border-left-width:0;border-right-widt
 .paused .dot{background:var(--muted)}
 .moves{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .moves .btn{padding:9px 4px;white-space:nowrap}
+#pupPoses{grid-template-columns:repeat(3,minmax(0,1fr))} #pupPoses .btn{white-space:normal;padding:7px 2px;line-height:1.15;min-height:33px} #pupKeepRow{display:flex;flex-wrap:wrap;gap:6px} #pupKeepRow .btn{flex:1 1 auto}   /* (all of them in sight in a narrow panel too) */
 .moves .btn.posture{background:transparent}
 .moves .btn.look,.moves .btn.edb{background:transparent}
 .moves.looks{grid-template-columns:repeat(4,1fr);gap:5px}
@@ -554,8 +555,8 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
   <div id="pupPane" hidden>
     <p class="sub">The Puppet's positions</p>
     <div class="moves" id="pupPoses" role="group" aria-label="Put the Puppet in a position"></div>
-    <div class="row"><button class="btn" type="button" id="pupKeep">Save this position</button><button class="btn" type="button" id="pupBack">Undo changes</button></div>
-    <div class="chips"><label class="chip" title="On: his legs stay as you leave them, in the air too. Off: gravity and his muscles have him, he stands by himself"><input type="checkbox" id="pupHold" checked>Hold what I drag</label></div>
+    <div class="row" id="pupKeepRow"><button class="btn" type="button" id="pupKeep">Save this position</button><button class="btn" type="button" id="pupBack">Undo changes</button></div>
+    <div class="chips"><label class="chip" title="On: his dots show near the cursor and change his position. Off: taken anywhere he is picked up, and let go he drops back down. (Under Animation the dots are always there)"><input type="checkbox" id="pupEdit">Edit with dots</label></div>
     <div class="row" title="The Puppet's own, the same in every position and animation; Gav's stays as it is"><label for="pupHead" style="white-space:nowrap">Head size</label><input type="range" id="pupHead" min="0.6" max="1.5" step="0.01"><output for="pupHead"></output></div>
     <p class="toast" id="pupNote" role="status"></p>
     <p class="sub">The Puppet's animations</p>
@@ -7412,29 +7413,28 @@ function along(C, L, s){
   const a = C[i-1], b = C[i], d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...d) || 1, t = clamp((s - L[i-1]) / l, 0, 1);
   return { q:[a[0] + d[0]*t, a[1] + d[1]*t], u:[d[0] / l, d[1] / l], i };
 }
-// a sock's fade (the user, 2026-12-28: "the dark gradient on legs up to point 4 and not reaching point 3"): from just past the ring at 3
-// (the elbow, the hock: SOCK_GAP past its edge) it darkens, full by 4 (the wrist, the ball of the foot), the paw all dark. Its ramp
-// (COAT.ramp each way round O) is squeezed (long < 1) where the lower leg is too short for it. A: point 3, B: point 4, r3: 3's ring
-const SOCK_GAP = 2;
-function sockFade(A, B, r3){
-  const l = dist(A, B) || 1, u = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], a = Math.min(0.5 * l, r3 + SOCK_GAP), r = COAT.ramp;
-  const long = clamp((l - a) / (2 * r), 0.15, 1), from = l - r * long;
-  return { O: [A[0] + u[0] * from, A[1] + u[1] * from], u, far: (l - from) + 60, long };
+// a leg's fade from pale to dark: full at the place on its line 3 → 6 the fur page's "Darkest at" says (3 the elbow or the hock, 4 the wrist or the
+// ball, 5, 6 the toe; the front legs' and the back legs' apart), and above that as long as Fade from pale to dark says, but never from higher than 3:
+// the lower leg begins there, and a fade still on its way ended in a round grey edge (the user, 2027-01-01: "the position of maximum color on leg is not
+// controlled"; until then it was full by 4, and a longer fade moved that down past the paw). → O: its middle, u: the way down it, far: how far past O it
+// must reach, long: half its length, × COAT.ramp. The drawing's and the rim fur's alike
+const SOCK_FULL = 0.4, SOCK_PALE = 0.8, SOCK_UP = 8;   // (where it looks fully dark and where all pale: that far past and before its middle, in halves; how far above 3 it may begin: still pale at the lower leg's round end)
+function sockFade(L, at){
+  const V = RIM_FUR.vals || {}, Q = L.slice(-4), v = clamp((V[at] ?? 4.5) - 3, 0, 3), i = Math.min(2, Math.floor(v)), on = (k, t) => [Q[k][0] + (Q[k + 1][0] - Q[k][0]) * t, Q[k][1] + (Q[k + 1][1] - Q[k][1]) * t];
+  const A = Q[0], B = v < 1 ? Q[1] : on(i, v - i), l = dist(A, B) || 1, u = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], full = v < 1 ? l * v : l, most = full + SOCK_UP;
+  const len = most * (1 - Math.exp(-28 * (V.fade ?? 1) / most)), half = len / (SOCK_PALE + SOCK_FULL), mid = full - SOCK_FULL * half;
+  return { O: [A[0] + u[0] * mid, A[1] + u[1] * mid], u, far: 120, long: half / COAT.ramp };
 }
-// where a back leg's sock starts: O on its lower leg (hock, 3 → ball, 4), the way down it (u), how far past O it must reach and how much of
-// its ramp it keeps (long); null: none (Back leg socks 0). (Till 2026-12-28 Back leg socks set its height, BACK_SOCK_TOP of the way up)
-function backSockAt(p, k, s = furCatValue('backSock', 0)){
-  const L = p.legs[k]; if (!L || k[0] !== 'b' || !(s > 0)) return null;
-  return sockFade(L[2], L[3], hockR(p));
-}
-// where a front leg's sock starts: the same, on its lower leg (elbow, 3 → wrist, 4). The drawing's and the rim fur's hairs alike
-function frontSockAt(p, k){ const L = p.legs[k]; return sockFade(L[1], L[2], foldR(p, k)); }
+// a back leg's (always there: its Back leg socks slider went, the user 2027-01-01: "no need for this")
+function backSockAt(p, k){ const L = p.legs[k]; return L && k[0] === 'b' ? sockFade(L, 'darkBack') : null; }
+// a front leg's
+function frontSockAt(p, k){ return sockFade(p.legs[k], 'darkFront'); }
 function drawCoat(p, tailC, tailR, drawnC){   // (drawnC: the tail's line as drawn, from the head along the spine: see draw)
   if (!coatSia()) return;
   const r = COAT.ramp, sh = p.shape;
   // front legs: dark on the lower part of the lower leg and the paw; the upper leg (in the soft merge) stays pale
   for (const k of ['ff', 'fn']){ const B = frontSockAt(p, k); putBand($('ptLow-' + k), B.O, B.u, B.far, 1, B.long); }
-  // back legs: dark from as high as Back leg socks (the fur page) says down to the toe; none at 0
+  // back legs: the same
   for (const k of ['bf', 'bn']){ const m = $('ptLow-' + k), B = backSockAt(p, k); if (!m) continue;
     m.parentNode.setAttribute('display', B ? 'inline' : 'none'); if (B) putBand(m, B.O, B.u, B.far, 1, B.long); }
   // tail: point all along, painted pale from the root to the ramp (following its curve)
@@ -7700,12 +7700,11 @@ function headFurAhead(){
   }, H.ahead ? 1500 : 60);
 }
 // the head's picture in the rim fur's hairs (paintHead in fur/rim-fur.js), so head and body are one fur: painted a few milliseconds at a time
-const HEAD_CHEEK = 0.65;   // the cheeks' hair, × the head's length; the top of the head's and the chin's: lenTop and lenChin (the fur page)
 const HEAD_FROM = [0, -2];   // where its fur starts: between the eyes (head units from the middle of the face)
 const HEAD_BLUR = 4.75;   // how soft its markings' edges are before they go into the hairs (body units)
 async function headRimPaint(job){
   const H = HEAD_FUR, { d, sia, stain, cheeks, main, third, eyeLine, pads, rim, fx, turn, unit } = job, o = RIM_FUR.vals, M = RIM_FUR.mod, dpr = Math.min(PHONE ? 1.5 : 2, window.devicePixelRatio || 1);
-  H.probe.setAttribute('d', d); const b = H.probe.getBBox(), k = job.side / Math.max(b.width, b.height) * dpr, pad = (o.len * 1.4 + 3) * unit;
+  H.probe.setAttribute('d', d); const b = H.probe.getBBox(), k = job.side / Math.max(b.width, b.height) * dpr, pad = (o.len * Math.max(1.4, 1.35 * o.lenHead * Math.max(o.lenCheek, o.lenTop, o.lenChin)) + 3) * unit;   // (room for its longest hairs)
   const x = b.x - pad, y = b.y - pad, w = b.width + 2 * pad, h = b.height + 2 * pad, W = Math.ceil(w * k), Hh = Math.ceil(h * k), pale = sia ? COAT.pale : S.catColor;
   // its colours: the markings, soft, and the light from above. Kept, as only the hairs change with most of the Fur sliders
   const C = H.colours ||= new Map(); let base = C.get(job.look);
@@ -7723,9 +7722,10 @@ async function headRimPaint(job){
   const colour = document.createElement('canvas'), out = document.createElement('canvas'); colour.width = out.width = W; colour.height = out.height = Hh;
   { const q = colour.getContext('2d', { willReadFrequently:true }); q.fillStyle = pale; q.fillRect(0, 0, W, Hh); q.imageSmoothingQuality = 'high'; q.drawImage(base.cv, (base.x - x) * k, (base.y - y) * k, base.w * k, base.h * k); }
   const c = out.getContext('2d'); c.save(); c.scale(k, k); c.translate(-x, -y); c.clip(new Path2D(d)); c.drawImage(colour, x, y, w, h); c.restore();   // (solid under the hairs)
-  // how much shorter its hair is at a spot: the cheeks' HEAD_CHEEK, from there more and more the top's (lenTop) going up and the chin's (lenChin)
+  // how much shorter its hair is at a spot: the cheeks' (lenCheek), from there more and more the top's (lenTop) going up and the chin's (lenChin)
   // going down, so at any length of the Head slider the fur keeps the head's proportions
-  const cx = b.x + b.width / 2, cy = b.y + b.height / 2, short = (X, Y) => { const u = (X - cx) / b.width, v = (Y - cy) / b.height, t = v / (Math.hypot(u, v) + 0.08), e = t < 0 ? o.lenTop : o.lenChin; return 1 - (HEAD_CHEEK + (e - HEAD_CHEEK) * Math.abs(t)); };
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2, short = (X, Y) => { const u = (X - cx) / b.width, v = (Y - cy) / b.height, t = v / (Math.hypot(u, v) + 0.08), at = (q, c, h) => q + ((t < 0 ? c : h) - q) * Math.abs(t), l = at(o.lenCheek, o.lenTop, o.lenChin), in1 = Math.min(l, at(0.65, 0.52, 0.18));
+    return 1 - (in1 + (l - in1) * smooth(clamp((2 * Math.hypot(u, v) - 0.55) / 0.4, 0, 1))); };   // (long hair only toward its edge: a long chin's grew over the nose and the mouth)
   await M.paintHead(out, { o, d, colour, at:[x, y], k, unit, from:[[fx + HEAD_FROM[0], HEAD_FROM[1]]], short, marks: sia ? { pale:COAT.pale, ramp:Array.from({ length:65 }, (_, i) => [stainColor(i / 64), stainAlpha(i / 64)]) } : null, pause:() => new Promise(r => setTimeout(r)) });
   const u = URL.createObjectURL(await new Promise(r => out.toBlob(r))), pre = new Image(); pre.src = u; await pre.decode().catch(() => {});
   return { u, pic:out, side:job.side, x, y, w, h };
@@ -7775,8 +7775,6 @@ function neckLine(p, a, b, N = 8){
   return Array.from({ length: N + 1 }, (_, i) => { const t = i / N, u = 1 - t; return [u*u*a[0] + 2*u*t*c[0] + t*t*b[0], u*u*a[1] + 2*u*t*c[1] + t*t*b[1]]; });
 }
 const furCoat = () => coatSia() ? 'Siamese' : 'Black';
-// a value set on the fur page that is the drawing's own (Back leg socks), this coat's
-const furCatValue = (key, dflt) => { const v = ((RIM_FUR.cfg || {})['legs' + furCoat()] || {})[key]; return typeof v === 'number' ? v : dflt; };
 // the inner ears' gradients in the SVG too (what the panel's previews show), as the fur page placed them
 function earGlowShow(){
   const F = RIM_FUR; if (!F.glowAttrs) return;
@@ -7816,7 +7814,7 @@ async function rimFurStart(){
   if (!RIM_FUR.on) return;
   try {
     const [mod, cfg, glow] = await Promise.all([import('./fur/rim-fur.js'), fetch('fur/settings.json', { cache:'no-store' }).then(r => r.json()).catch(() => ({})), import('./fur/ear-glow.js')]);
-    const F = RIM_FUR; F.mod = mod; F.cfg = cfg; F.glowOf = glow.glowOf; F.glowAttrs = glow.glowAttrs;   // (the fur page's values: this fur's own, rimSiamese / rimBlack, and the drawing's: Back leg socks, the inner ears' gradients)
+    const F = RIM_FUR; F.mod = mod; F.cfg = cfg; F.glowOf = glow.glowOf; F.glowAttrs = glow.glowAttrs;   // (the fur page's values: this fur's own, rimSiamese / rimBlack, and the drawing's: the inner ears' gradients)
     furEarColors('Siamese'); furEarColors('Black');   // (not saved: the next save takes them)
     F.fur = mod.createRimFur($('stage')); F.fur.still = FURPAGE; rimFurCoat(); headFurStart(); F.ready = true; furApply(); furWake();
     // the fur page sends values as they change: shown at once
@@ -7917,7 +7915,12 @@ function rimFur(p){
   const back = { key: 'body', at: [(hip[0] + wit[0]) / 2, (hip[1] + wit[1]) / 2], to: wit };
   // (hair length: the body's where a tail or a lower leg grows out of it, easing to its own along it: all of a lower leg had its paw's short hair,
   // so the long hair stopped at the elbow and the hock)
-  const ease = (a, b, k) => (x, y) => { const d = [b[0] - a[0], b[1] - a[1]], t = ((x - a[0]) * d[0] + (y - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1] || 1); return 1 + (k - 1) * smooth(clamp(t, 0, 1)); };
+  // (along the whole leg, top → paw: from legFrom's place on it to the paw, by legCurve: at 0 evenly, above it quickly at first and then less and less. The user, 2027-01-01:
+  // "reducing more on beginning and then reducing less towards paws")
+  const legHair = L => { const Q = L.slice(0, -1), at = [0]; for (let i = 1; i < Q.length; i++) at.push(at[i - 1] + dist(Q[i], Q[i - 1]));
+    const all = at[at.length - 1] || 1, from = at[L.length - 4] / all * (1 - V.legFrom), c = V.legCurve, w = Math.min(1, Math.abs(c) * 2.5), n = 1 + 4 * Math.abs(c);
+    return (x, y) => { let b = 1e9, u = 0; for (let i = 1; i < Q.length; i++){ const p = Q[i - 1], dx = Q[i][0] - p[0], dy = Q[i][1] - p[1], l2 = dx * dx + dy * dy || 1, k = clamp(((x - p[0]) * dx + (y - p[1]) * dy) / l2, 0, 1), e = (p[0] + dx * k - x) ** 2 + (p[1] + dy * k - y) ** 2; if (e < b){ b = e; u = (at[i - 1] + k * Math.sqrt(l2)) / all; } }
+      const t = clamp((u - from) / (1 - from), 0, 1), s = c < 0 ? t ** n : 1 - (1 - t) ** n; return 1 + (V.lenLegs - 1) * (smooth(t) + (s - smooth(t)) * w); }; };
   const tileK = k => clamp(Math.sqrt(k), 0.6, 1.2);
   const tailLow = drawRoll ? undefined : Math.max(p.ground.floor, (p.tailFloor || 0) + LIMB.tail[0] * p.shape.tailThick + 2);   // (a tail in front of him lies lower than his paws' floor, see tailFloor: its fur was cut off there)
   add('tail', els.tail, { floor: tailLow, frame: { at: p.tail[0], to: p.tail[1], along: true }, z: Z.get(tailL), zTop: Z.get(p.tailBehind ? tailL : tip), lenAt: (x, y) => 1 + (V.lenTail - 1) * smooth(clamp(Math.hypot(x - p.tail[0][0], y - p.tail[0][1]) / 40, 0, 1)), tileK: tileK(V.lenTail), aux: tailAux, shade: tailShade, skin: true, stations: tailAt, solid: true, flow: toRump });
@@ -7933,14 +7936,15 @@ function rimFur(p){
     // (in the leg's own colour as drawn: the far back leg's is darker (FAR_LEG_SHADE), and pale hairs made a light rim round it)
     const legC = els.low[k].getAttribute('fill') || pale, own = { pale: legC };
     // (and its own lower part, also where that is painted under it, as the far legs' side on: its round end grew a fringe across it at 3)
-    add('leg-' + k, els.legs[k], { ...own, z: shownEl(tops[k]) ? Z.get(tops[k]) : els.legs[k].parentNode !== els.silhouette ? Z.get(els.legs[k]) : goo, ...melt, lo: Math.min(goo, Z.get(els.low[k]) ?? goo), frame: { at: L[0], to: L[1], along: true }, flow: down(unit2(L[0], L[1]), 0.3) });   // (over the head when its layer is: legsTop)
+    const hairLen = legHair(L);
+    add('leg-' + k, els.legs[k], { ...own, lenAt: hairLen, z: shownEl(tops[k]) ? Z.get(tops[k]) : els.legs[k].parentNode !== els.silhouette ? Z.get(els.legs[k]) : goo, ...melt, lo: Math.min(goo, Z.get(els.low[k]) ?? goo), frame: { at: L[0], to: L[1], along: true }, flow: down(unit2(L[0], L[1]), 0.3) });   // (over the head when its layer is: legsTop)
     // the lower legs: each its own layer, melting into the soft merge's shape (no ring of hair where it leaves the leg above, none over the
     // body, which is the same colour); its sock from where the drawing's starts
-    // (exactly the drawing's band, drawCoat's: it was half a fade lower, and without Back leg socks: pale hairs on the dark sock, 2026-12-15)
+    // (exactly the drawing's band, drawCoat's: it was half a fade lower: pale hairs on the dark sock, 2026-12-15)
     let band = null;
-    if (sia && k[0] === 'f'){ const Q = frontSockAt(p, k); band = { at: Q.O, u: Q.u, ramp: ramp * Q.long }; }
-    else if (sia){ const Q = backSockAt(p, k); if (Q) band = { at: Q.O, u: Q.u, ramp: ramp * Q.long }; }
-    add('low-' + k, els.low[k], { ...own, z: Z.get(els.low[k]), ...melt, lenAt: ease(legK(L), legP(L), V.lenLegs), tileK: tileK(V.lenLegs), band, solid: true, frame: { at: legK(L), to: legP(L), along: true }, flow: down(unit2(legK(L), legP(L)), 0.3) });
+    if (sia && k[0] === 'f'){ const Q = frontSockAt(p, k); band = { at: Q.O, u: Q.u, ramp: COAT.ramp * Q.long }; }
+    else if (sia){ const Q = backSockAt(p, k); if (Q) band = { at: Q.O, u: Q.u, ramp: COAT.ramp * Q.long }; }
+    add('low-' + k, els.low[k], { ...own, z: Z.get(els.low[k]), ...melt, lenAt: hairLen, tileK: tileK(V.lenLegs), band, solid: true, frame: { at: legK(L), to: legP(L), along: true }, flow: down(unit2(legK(L), legP(L)), 0.3) });
   }
   // the ears (behind the head, painted again over them: headOverEars), and the head itself only as a shape (its fur is a picture: headFur)
   // (the head's fluff lies over the ears' feet: their hairs fade out toward the head, and no fixed fur inside, which lay on the fluff as grey and over the
@@ -9534,7 +9538,9 @@ addEventListener('storage', e => { if (PUP.P && e.key === PUP.mod.KEY){ PUP.P = 
 // spine's two ends, the head's turn, every leg's joints and the tail's points. Picked, he is put in it at once and held there; dragged, he stays
 // as he is left (the solver's hold), and Save this position writes it into the file, or, with an edit server that doesn't know them yet, keeps it
 // in this browser (gav-puppet-poses) until one does
-const PUP_POSES = [['stand', 'Stand'], ['walk', 'Walk'], ['runOut', 'Run, long'], ['runIn', 'Run, tucked'], ['sit', 'Sit'], ['lie', 'Lie'], ['stretch', 'Stretch'], ['crouch', 'Crouch'], ['takeoff', 'Take off'], ['air', 'In the air'], ['land', 'Land'], ['scared', 'Scared'], ['spine', 'On spine']];
+const PUP_POSES = [['stand', 'Stand'], ['walk', 'Walk'], ['runOut', 'Run, long'], ['runIn', 'Run, tucked'], ['sit', 'Sit'], ['lie', 'Lie'], ['stretch', 'Stretch'], ['crouch', 'Crouch'], ['takeoff', 'Take off'], ['air', 'In the air'], ['land', 'Land'], ['scared', 'Scared'], ['spine', 'On spine'], ['heldFront', 'Held by shoulders'], ['heldBack', 'Held by hips']];
+const PUP_HELD = ['heldFront', 'heldBack'];   // (how he hangs when he is picked up there: the solver's holds. No animation goes to them)
+const PUP_AIR = ['runOut', 'runIn', 'takeoff', 'air', 'land', ...PUP_HELD];   // (those off the floor by themselves: in any other he comes down when let go)
 const pupKept = () => { try { return JSON.parse(localStorage.getItem('gav-puppet-poses') || '{}') || {}; } catch (e) { return {}; } };
 const pupKeptPut = o => { try { if (Object.keys(o).length) localStorage.setItem('gav-puppet-poses', JSON.stringify(o)); else localStorage.removeItem('gav-puppet-poses'); } catch (e) {} };
 async function pupPosesLoad(){
@@ -9550,7 +9556,7 @@ $('pupHead').addEventListener('change', async () => { const q = PUP.poses && PUP
   $('pupNote').textContent = await pupSend('stand', q) ? 'Head size saved' : 'Head size saved in this browser only: restart tools/edit_server.py and it goes into the project'; });
 function pupPose(name){
   pupCommit(); PUP.frame = null; if (PUP.move) pupMark();
-  const q = PUP.poses && PUP.poses[name]; if (!q) return; PUP.pose = name; if (!PUP.orig || PUP.orig[0] !== name) PUP.orig = [name, structuredClone(q)]; PUP.drag = null; PUP.P.pose(q); PUP.tail = { ...(q.tailAt || {}) }; PUP.shape = q.shape || null; $('pupHold').checked = true; pupPaneMark(); $('pupNote').textContent = '';
+  const q = PUP.poses && PUP.poses[name]; if (!q) return; PUP.pose = name; if (!PUP.orig || PUP.orig[0] !== name) PUP.orig = [name, structuredClone(q)]; PUP.drag = PUP.way = null; PUP.P.pose(q, PUP_HELD.includes(name) ? PUP_HELD.indexOf(name) : null); if (!PUP_AIR.includes(name) && PUP.P.clear > 40) PUP.P.clear = 0; PUP.tail = { ...(q.tailAt || {}) }; PUP.shape = q.shape || null; pupPaneMark(); $('pupNote').textContent = '';
 }
 function pupPane(){
   const on = PUP.on && PUP.ready; document.documentElement.classList.toggle('pup', on); $('pupPane').hidden = !on;
@@ -9559,7 +9565,7 @@ function pupPane(){
   if (!on) return;
   const box = $('pupPoses'); if (!box.firstChild){
     for (const [n, t] of PUP_POSES){ const b = document.createElement('button'); b.className = 'btn move'; b.type = 'button'; b.dataset.pup = n; b.textContent = t; b.onclick = () => { pupPose(n); if (pupAnim()) pupPoseMove(n); }; box.append(b); }
-    $('pupBack').onclick = () => { const n = PUP.pose || 'stand'; PUP.due = 0; if (PUP.orig && PUP.orig[0] === n && JSON.stringify(PUP.orig[1]) !== JSON.stringify(PUP.poses[n])){ PUP.poses[n] = structuredClone(PUP.orig[1]); pupPose(n); $('pupKeep').click(); } else pupPose(n); }; $('pupHold').onchange = e => { PUP.P.setHold(e.target.checked); };
+    $('pupBack').onclick = () => { const n = PUP.pose || 'stand'; PUP.due = 0; if (PUP.orig && PUP.orig[0] === n && JSON.stringify(PUP.orig[1]) !== JSON.stringify(PUP.poses[n])){ PUP.poses[n] = structuredClone(PUP.orig[1]); pupPose(n); $('pupKeep').click(); } else pupPose(n); }; $('pupEdit').checked = !!UI.pupEdit; $('pupEdit').onchange = e => { UI.pupEdit = e.target.checked; saveUI(); if (!UI.pupEdit) PUP.P.settle(); };
     $('pupKeep').onclick = async () => { const n = PUP.pose || 'stand', q = { ...PUP.P.taken(), ...(Object.keys(PUP.tail).length ? { tailAt: { ...PUP.tail } } : {}), ...(PUP.shape ? { shape: PUP.shape } : {}), ...(n === 'stand' && PUP.poses.stand && PUP.poses.stand.headSize ? { headSize: PUP.poses.stand.headSize } : {}) }, t = PUP_POSES.find(x => x[0] === n)[1];
       PUP.poses[n] = q; PUP.snap = true; PUP.film = null; const k = pupKept(); k[n] = q; pupKeptPut(k); $('pupNote').textContent = await pupSend(n, q) ? `${t} saved` : `${t} saved in this browser only: restart tools/edit_server.py and it goes into the project`; }; }
   pupHeadMark(); if (!PUP.pose) pupPose('stand'); else pupPaneMark();
@@ -9594,11 +9600,12 @@ function pupPlay(id){
   const m = PUP.moves[id]; if (!m) return; pupCommit(); PUP.frame = null; pupMark(); if (!playing) setPlaying(true);
   if (PUP.move || PUP.pose !== m.from || !PUP.P.hold) PUP.P.moved = 0;
   const w = catScale() * 90, k = catScale() * PUP.k, x = PUP.at * stageW; if (x + (PUP.P.moved + (m.dx || 0)) * k > stageW - w) PUP.P.moved = 0;   // (no room ahead: from where he started)
-  PUP.shape = null; PUP.P.play(pupKeys(m), () => { PUP.pose = m.to; $('pupHold').checked = true; pupPaneMark(); });
+  PUP.shape = null; PUP.P.play(pupKeys(m), () => { PUP.pose = m.to; pupPaneMark(); });
 }
 // a position picked under Animation: the frames of the animation that goes to it (or from it) are there on the right, he stays in the position to be
 // changed (the user, 2026-12-31: "i thought when i click in animation tab the pose it opens the frames on right"). None yet: one can be made from Stand
 function pupPoseMove(n){
+  if (PUP_HELD.includes(n)){ pupMoveOpen(null); $('stTitle').textContent = pupPoseName(n); $('stList').innerHTML = `<p class="hint">How he hangs when you pick him up by the ${n === 'heldFront' ? 'shoulders' : 'hips'}. Drag his dots, or his body to move all of him: it is kept at once. The blue dots curve his back and his tail.</p>`; return; }
   const L = Object.entries(PUP.moves), f = L.find(([, m]) => m.to === n) || L.find(([, m]) => m.from === n);
   if (f){ if (PUP.move !== f[0]) pupMoveOpen(f[0]); const i = f[1].to === n ? f[1].frames.length + 1 : 0, e = document.querySelector(`#stList .st[data-i="${i}"]`); if (e) e.classList.add('on'); return; }
   pupMoveOpen(null); $('stTitle').textContent = pupPoseName(n);
@@ -9641,7 +9648,7 @@ async function pupMvSave(){
 function pupFrame(i){
   pupCommit(); const m = PUP.moves[PUP.move], end = i === 0 ? m.from : i > m.frames.length ? m.to : null, K = pupKeys(m)[i];
   if (end){ UI.pupFrame = i; saveUI(); pupPose(end); const e = document.querySelector(`#stList .st[data-i="${i}"]`); if (e) e.classList.add('on'); $('pupMvNote').textContent = `${pupPoseName(end)} is a main pose: changed here, it changes in every animation`; return; } PUP.frame = UI.pupFrame = i; saveUI(); PUP.P.moved = 0; PUP.drag = null; PUP.due = 0; PUP.shape = null;
-  PUP.P.pose(K); PUP.tail = { ...K.tailAt }; $('pupHold').checked = true; $('pupMvNote').textContent = ''; pupMark();
+  PUP.P.pose(K); PUP.tail = { ...K.tailAt }; $('pupMvNote').textContent = ''; pupMark();
 }
 // the frame on the stage, dragged, is kept as he was left (a main pose too, under Animation: it is the same one in every animation)
 function pupCommit(){
@@ -9695,10 +9702,17 @@ const pupSave = () => { try { localStorage.setItem(PUP.KEY, JSON.stringify(PUP.t
 // the tail's values, so with each position and frame: hA, T's; hB, W's; hN, W's toward the neck, always in line with hB, so the line goes over the point
 // as round as it is made and never in a corner). PUP.hd: where they are, and where they would be by themselves (the user, 2026-12-31: "can i just have
 // handles instead of control in menu? on both dots"; two sliders before)
+// the handles of his back and tail as they are now: his position's own, or, carried, those of the held position he hangs in (the back's let go in between)
+function pupOwn(){
+  const P = PUP.P, tn = P.firm > 0.995 ? 1 : P.firm, hs = P.hw[0] + P.hw[1]; if (P.held != null || tn === 1 && hs < 1e-3) return PUP.tail;
+  const A = [[PUP.tail, tn, 1 - hs], ...P.hw.map((w, i) => [((PUP.poses || {})[PUP_HELD[i]] || {}).tailAt || {}, w, w])], out = {};
+  for (const [q, h, t] of A){ for (const k in q) out[k] = (out[k] || 0) + q[k] * (/^h[ABN]/.test(k) ? h : t); for (const n of ['hA', 'hB', 'hN']) out['has' + n] = Math.min(1, (out['has' + n] || 0) + (q[n + 'x'] || q[n + 'y'] ? h : 0)); }
+  return out;
+}
 function pupBase(T, M0, W){
   // (carried, his own curve lets go: the back bends by itself)
-  const tn = PUP.P.tone, keepK = tn > 0.995 ? 1 : tn, own = keepK === 1 ? PUP.tail : Object.fromEntries(Object.entries(PUP.tail).map(([k, v]) => [k, /^h[ABN]/.test(k) ? v * keepK : v]));
-  const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], t0 = clamp(dist(T, M0) / (dist(T, M0) + dist(M0, W)), 0.25, 0.75), moved = (q, n) => [q[0] + (own[n + 'x'] || 0), q[1] + (own[n + 'y'] || 0)], has = n => !!(own[n + 'x'] || own[n + 'y']);
+  const own = pupOwn();
+  const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], t0 = clamp(dist(T, M0) / (dist(T, M0) + dist(M0, W)), 0.25, 0.75), moved = (q, n) => [q[0] + (own[n + 'x'] || 0), q[1] + (own[n + 'y'] || 0)], has = n => own['has' + n] ?? +!!(own[n + 'x'] || own[n + 'y']);   // (has: 0 … 1, how much of it is set by hand)
   const Q = [0, 1].map(i => (M0[i] - (1 - t0) ** 2 * T[i] - t0 * t0 * W[i]) / (2 * t0 * (1 - t0))), A0 = lerp(T, Q, 2 / 3), B0 = lerp(W, Q, 2 / 3), A1 = moved(A0, 'hA'), A2 = moved(B0, 'hB'), p1 = lerp(T, A1, t0), pm = lerp(A1, A2, t0), p3 = lerp(A2, W, t0), pa = lerp(p1, pm, t0), pb = lerp(pm, p3, t0), M = lerp(pa, pb, t0);
   const S0 = POSES.stand, key = JSON.stringify([T, M, W].map(q => q.map(v => Math.round(v * 20)))) + JSON.stringify([PUP.shape || 0, own, pupHeadSize()]) + S0.shape.spTx + S0.shape.spTy + S0.shape.withers;
   const make = o => { const sh = { ...S0.shape, catX:0, catY:0, spMx:(S0.shape.spMx || 0) + o.M[0], spMy:(S0.shape.spMy || 0) + o.M[1], headSize:pupHeadSize() }, mv = (m, d) => [m[0] + d[0], m[1] + d[1], ...m.slice(2)];
@@ -9716,8 +9730,8 @@ function pupBase(T, M0, W){
     o.h = null; const C = applyShape(addLife(make(o), 0, 0, true)).skel.ctl, want = { spTb:[p1, C.hTb], spMt:[pa, C.hMt], spMw:[pb, C.hMw], spWb:[p3, C.hWb] };
     // (through the withers, the front legs' point 1, and the tail point the line goes on in one direction, back into neck and into tail: never a corner)
     const dirU = (a, b) => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, thro = (q, inn, out, k) => { const a = dirU(inn, q), b = dirU(q, out), x = a[0] * k + b[0] * (1 - k), y = a[1] * k + b[1] * (1 - k), l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
-    const q3 = lerp(B0, W, t0), w = thro(W, q3, C.hWn, 0.5), lb = dist(W, q3), ln = dist(W, C.hWn), N0 = [W[0] + w[0] * ln, W[1] + w[1] * ln]; if (!has('hB')) want.spWb[0] = [W[0] - w[0] * lb, W[1] - w[1] * lb]; want.spWn = [moved(N0, 'hN'), C.hWn];
-    const v = thro(T, C.hTt, p1, has('hA') ? 0 : 0.35), lt = dist(T, C.hTt), lf = dist(T, p1); want.spTt = [[T[0] - v[0] * lt, T[1] - v[1] * lt], C.hTt]; want.spTb[0] = [T[0] + v[0] * lf, T[1] + v[1] * lf];
+    const q3 = lerp(B0, W, t0), w = thro(W, q3, C.hWn, 0.5), lb = dist(W, q3), ln = dist(W, C.hWn), N0 = [W[0] + w[0] * ln, W[1] + w[1] * ln]; want.spWb[0] = lerp([W[0] - w[0] * lb, W[1] - w[1] * lb], p3, has('hB')); want.spWn = [moved(N0, 'hN'), C.hWn];
+    const v = thro(T, C.hTt, p1, 0.35 * (1 - has('hA'))), lt = dist(T, C.hTt), lf = dist(T, p1); want.spTt = [[T[0] - v[0] * lt, T[1] - v[1] * lt], C.hTt]; want.spTb[0] = [T[0] + v[0] * lf, T[1] + v[1] * lf];
     o.hd = { T, W, A0, B0, N0, A1, A2, N: want.spWn[0] };
     o.h = Object.fromEntries(Object.entries(want).map(([n, [a, b]]) => [n, [a[0] - b[0], a[1] - b[1]]]));
     PUP.fit = { key, o };
@@ -9726,6 +9740,7 @@ function pupBase(T, M0, W){
   return make(PUP.fit.o);
 }
 // this frame's Puppet: { p, roll, ht, at, px }, to be drawn as one held by the scruff is
+const TAIL_TURN = 15;
 function pupStep(dt){
   const P = PUP.P, A = PUP.mod.SPINE, sh0 = POSES.stand.shape; PUP.sole = ankleR(POSES.stand, 'bn'); P.step(dt);
   if (P.film || PUP.showing) PUP.tail = { ...P.extra };
@@ -9740,33 +9755,43 @@ function pupStep(dt){
   const p = solveLegs(applyShape(addLife(base, life, 0, pupAnim() && !P.film))), C = p.skel.ctl, H0 = [p.head.x, p.head.y + HEAD_DROP];
   for (const [l, n] of [['bn', 'back'], ['bf', 'backFar'], ['fn', 'front'], ['ff', 'frontFar']]) p.legs[l] = P.legs[n].x.slice(1).map(fix);
   p.pawTurn = {}; p.hipAt = C.T; p.bodyGap = PUP.gap;
-  p.shape = { ...p.shape, zfn: up < 0.2 && P.tone > 0.5 ? (p.shape.zhead ?? 4.5) + 0.5 : p.shape.zfn, ...(P.tone > 0.5 ? {} : { zhead: Math.max(p.shape.zhead ?? 4.5, 4.5) }) };   // (his near front leg over his neck: held up, the neck's corner showed on it as a pale V. On his back his face is over it, and as he is carried: the user, 2026-12-31)
+  p.shape = { ...p.shape, zfn: up < 0.2 && P.firm > 0.5 ? (p.shape.zhead ?? 4.5) + 0.5 : p.shape.zfn, ...(P.firm > 0.5 ? {} : { zhead: Math.max(p.shape.zhead ?? 4.5, 4.5) }) };   // (his near front leg over his neck: held up, the neck's corner showed on it as a pale V. On his back his face is over it, and as he is carried: the user, 2026-12-31)
   // the tail, turned at its point as the solver's spine has it, and laid along the floor where it would go into it
   const flT = FLOOR_Y - LIMB.tail[0] * p.shape.tailThick, back = q => [q[0] - X, q[1]], toReal = q => real(back(q)), toLev = q => { const u = lev(q); return [u[0] + X, u[1]]; };
-  { const Q = p.tail.map(toReal); for (let i = 1; i < Q.length; i++){ const b = s.tailNow * i / (Q.length - 1); Q[i] = pupTurn(Q[i], Q[0], b); }   // (swinging behind him, the tip the most)
+  // (which way each bit of it goes, gone through from its root without a jump of a whole turn, and how long it is)
+  const ways = Q => { const w = [0]; for (let i = 1; i < Q.length; i++){ const d = Math.atan2(Q[i][1] - Q[i - 1][1], Q[i][0] - Q[i - 1][0]); w[i] = i > 1 ? w[i - 1] + wrapPi(d - w[i - 1]) : d; } w[0] = w[1]; return w; }, own = ways(p.tail.map(toReal)), bit = p.tail.map((q, i) => i ? dist(q, p.tail[i - 1]) : 0);
+  if (P.held == null){ const Q = p.tail.map(toReal); for (let i = 1; i < Q.length; i++){ const b = s.tailNow * i / (Q.length - 1); Q[i] = pupTurn(Q[i], Q[0], b); }   // (swinging behind him, the tip the most)
     p.tail = Q.map(toLev); }
-  { const lim = 1 - P.tone; if (lim > 0.005){ const Q = p.tail.map(toReal), D = Math.atan2(s.E[1] - s.T[1], s.E[0] - s.T[0]), O = [Q[0]], dn = smooth(clamp(Math.sin(a + rest) * 1.3, 0, 1)), sp = Math.atan2(s.T[1] - s.M[1], s.T[0] - s.M[0]); let t0 = null;   // (carried, it hangs)
-      for (let i = 1; i < Q.length; i++){ const d = Math.atan2(Q[i][1] - Q[i - 1][1], Q[i][0] - Q[i - 1][0]), l = dist(Q[i], Q[i - 1]); if (t0 === null) t0 = d + wrapPi(sp - d) * dn; const e = t0 + wrapPi(D - t0) * smooth(Math.min(1, i / (Q.length - 1) * (1.6 - 0.8 * dn))), f = d + wrapPi(e - d) * lim; O[i] = [O[i - 1][0] + Math.cos(f) * l, O[i - 1][1] + Math.sin(f) * l]; }
+  // (carried, it hangs. In a held position it has the curve set there, by its own handles, and swings about it)
+  { const lim = P.held == null ? 1 - P.firm : 0, hs = P.hw[0] + P.hw[1], sw = P.hw.reduce((v, w, i) => { const H = P.holds && P.holds[i]; return v + (w && H ? w / hs * (s.tailOff - wrapPi(dir(s.T, s.W) - dir(H.T, H.W))) : 0); }, 0);
+    if (lim > 0.005){ const Q = p.tail.map(toReal), W = ways(Q), n = Q.length - 1, O = [Q[0]], dn = smooth(clamp(Math.sin(a + rest) * 1.3, 0, 1)), sp = dir(s.M, s.T), t0 = W[1] + wrapPi(sp - W[1]) * dn, turn = wrapPi(dir(s.T, s.E) - s.tailNow - t0) + s.tailNow, r0 = wrapPi(own[1] - W[1]);
+      for (let i = 1; i <= n; i++){ const e = t0 + turn * smooth(Math.min(1, i / n * (1.6 - 0.8 * dn))), h = W[1] + r0 + own[i] - own[1] + sw * smooth(i / n), f = W[i] + ((e - W[i]) * (1 - hs) + (h - W[i]) * hs) * lim; O[i] = [O[i - 1][0] + Math.cos(f) * bit[i], O[i - 1][1] + Math.sin(f) * bit[i]]; }   // (bit: as long as it is. Measured as it swung, it grew longer)
       p.tail = O.map(toLev); } }
+  // (it sweeps round as he is taken and let go, each bit no quicker than TAIL_TURN radians a second: it was over in a few frames, as if it snapped)
+  { const Q = p.tail.map(toReal), W = ways(Q), B = PUP.way, n = Q.length - 1; if (P.held != null || P.film || P.turn || PUP.frame !== null || !B && P.firm > 0.995) PUP.way = null;
+    else { if (B){ const w1 = W[1], r0 = wrapPi(w1 - B[1]), b1 = B[1]; let off = 0; for (let i = 1; i <= n; i++){ const d = r0 + W[i] - w1 - (B[i] - b1), c = TAIL_TURN * (0.5 + 0.5 * i / n) * dt; W[i] = B[i] + clamp(d * (1 - Math.exp(-35 * dt)), -c, c); off = Math.max(off, Math.abs(d)); }
+        const O = [Q[0]]; for (let i = 1; i <= n; i++) O[i] = [O[i - 1][0] + Math.cos(W[i]) * bit[i], O[i - 1][1] + Math.sin(W[i]) * bit[i]]; p.tail = O.map(toLev); PUP.way = off < 0.01 && P.firm > 0.995 ? null : W; } else PUP.way = W; } }
   { const Q = p.tail.map(toReal); for (let i = 1; i < Q.length; i++){ const L = dist(p.tail[i], p.tail[i - 1]), d = [toReal(p.tail[i])[0] - toReal(p.tail[i - 1])[0], toReal(p.tail[i])[1] - toReal(p.tail[i - 1])[1]]; Q[i] = [Q[i - 1][0] + d[0], Q[i - 1][1] + d[1]];
       if (Q[i][1] > flT){ const y = Math.max(-L, Math.min(L, flT - Q[i - 1][1])), sx = Math.sign(d[0]) || -Math.sign(Math.cos(a)); Q[i] = [Q[i - 1][0] + sx * Math.sqrt(Math.max(0, L * L - y * y)), Q[i - 1][1] + y]; } }
     p.tail = Q.map(toLev); p.tailFloor = 1e4; }
   // the head: on its neck, turned with the solver's head point, less than the body, and never in the floor
   { const t = s.headNow - A.head.at * Math.PI / 180, R = 33 * (p.shape.headSize || 1), h = toReal(pupTurn(H0, C.W, t)); h[1] = Math.min(h[1], FLOOR_Y - R);
-    const u = toLev(h), was = 0.45 * Math.sin(a / 2) + 0.5 * t, back = lay * P.tone;
+    const u = toLev(h), was = 0.45 * Math.sin(a / 2) + 0.5 * t, back = lay * P.firm;
     // (his face stays as upright as standing, however he sits, is carried or hangs: the user, 2026-12-31. Only on his back it goes with him; and as turned by its own dot, PUP.tail.turn, degrees)
-    PUP.faceBy = was * back + clamp(0.3 * was, -0.12, 0.12) * (1 - back); const face = PUP.faceBy + (PUP.tail.turn || 0) * Math.PI / 180 * P.tone; PUP.face = face; p.head.x = u[0]; p.head.y = u[1] - HEAD_DROP; p.head.rot = (p.head.rot || 0) + (face - a) * 180 / Math.PI; }
+    PUP.faceBy = was * back + clamp(0.3 * was, -0.12, 0.12) * (1 - back); const face = PUP.faceBy + ((PUP.tail.turn || 0) * P.firm + pupHeldOf('turn') * (1 - P.firm)) * Math.PI / 180; PUP.face = face; p.head.x = u[0]; p.head.y = u[1] - HEAD_DROP; p.head.rot = (p.head.rot || 0) + (face - a) * 180 / Math.PI; }
   // his floor, in his level units: under him when he is level, out of the way as he is turned (his paws' rings rest on it by themselves)
   const tilt = clamp(Math.abs(Math.sin(a)) / 0.04 + (up > 0 ? 1 : 0), 0, 1); p.groundAs = { floor: tilt < 1 ? FLOOR_Y + ht + tilt * 6 : FLOOR_Y + Math.max(0, ht) + 400, flat: p.shape.groundFlat * (1 - tilt), reach: p.shape.groundReach };
   PUP.real = q => toReal(q); PUP.lev = toLev; PUP.ctl = C; PUP.a = a; PUP.X = X;
   const f = screenFacing(1), k = catScale(), px = clamp(PUP.at ?? (PUP.at = worldX), 0.1, 0.9) * stageW - k * f * X;
   return { p, roll: a * 180 / Math.PI, ht, at: [Wl[0] + X, Wl[1]], px };
 }
+// what a held position adds of its own to how he hangs (turn: his face's, degrees): the one being edited, or as much of each as he is carried by
+const pupHeldOf = k => PUP.P.held != null ? PUP.tail[k] || 0 : PUP.P.hw.reduce((s, w, i) => s + w * ((((PUP.poses || {})[PUP_HELD[i]] || {}).tailAt || {})[k] || 0), 0);
 // ---- his dots: in a drawing of their own over the fur, shown while the cursor is near him
 function pupDots(H){
   if (!PUP.G){
     const root = svgEl('svg', { style:'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible' }, $('stage')), g = svgEl('g', {}, root), L = svgEl('g', { fill:'none', stroke:'#fff', 'stroke-opacity':0.75, 'stroke-width':1, 'stroke-linecap':'round' }, g), D = [];
-    const dot = (id, get, o = {}) => { const e = svgEl('circle', { r: o.r || 3.1, fill: o.fill || '#d068b8', stroke:'#fff', 'stroke-width':0.8 }, g), h = svgEl('circle', { r:6.5, fill:'transparent', style:'cursor:grab;pointer-events:all' }, g); D.push({ e, h, get });
+    const dot = (id, get, o = {}) => { const e = svgEl('circle', { r: o.r || 3.1, fill: o.fill || '#d068b8', stroke:'#fff', 'stroke-width':0.8 }, g), h = svgEl('circle', { r:6.5, fill:'transparent', style:'cursor:grab;pointer-events:all' }, g); D.push({ e, h, get, id });
       h.addEventListener('pointerdown', ev => pupGrab(ev, id, get)); };
     const leg = (n, far) => { for (let i = 6 - (n[0] === 'f' ? 1 : 0); i >= 1; i--) dot({ leg:n, i }, () => pupOut(PUP.P.legs[n].x[i]), far ? { r:2.3, fill:'#e3a9d5' } : {}); };
     const lines = { backFar: svgEl('path', { opacity:0.6 }, L), frontFar: svgEl('path', { opacity:0.6 }, L), back: svgEl('path', {}, L), front: svgEl('path', {}, L), spine: svgEl('path', { 'stroke-width':1.6 }, L), tail: svgEl('path', { 'stroke-dasharray':'2 2' }, L) };
@@ -9779,14 +9804,14 @@ function pupDots(H){
     dot({ tail:'turn', turn:true }, pupHeadTop, { r:2.6, fill:'#7fb2e5' });   // (turns his face)
     for (const [n, k] of [['spTt', 'hTt'], ['spEt', 'hEt'], ['spE', 'E']]) dot({ tail:n }, () => PUP.real(PUP.ctl[k]), n === 'spE' ? {} : { r:2.3, fill:'#7fb2e5' });
     PUP.G = { root, g, L, lines, D };
-    addEventListener('pointermove', e => { const m = PUP.drag; if (m && e.pointerId === m.id){ pupDrag(e); return; } PUP.mouse = [e.clientX, e.clientY]; }, { passive:true });
-    const end = e => { if (PUP.drag && e.pointerId === PUP.drag.id){ if (PUP.drag.tail && PUP.frame === null) pupSave(); const body = PUP.drag.body; PUP.drag = null; PUP.P.drop(); if (!body) PUP.due = performance.now() + 250; } }; addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    addEventListener('pointermove', e => { const m = PUP.drag; if (m && e.pointerId === m.id){ if (e.pointerType === 'mouse' && !(e.buttons & 1)) pupLet(); else { pupDrag(e); return; } } PUP.mouse = [e.clientX, e.clientY]; }, { passive:true });
+    const end = e => { if (PUP.drag && e.pointerId === PUP.drag.id) pupLet(); }; addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true); addEventListener('blur', pupLet); document.addEventListener('visibilitychange', () => { if (document.hidden) pupLet(); });
     document.documentElement.addEventListener('pointerleave', () => { PUP.mouse = null; });
   }
   const G = PUP.G, A = G.root.getScreenCTM(), C = cat.getScreenCTM(); if (!A || !C) return; G.root.style.display = '';
   const m = A.inverse().multiply(C); G.g.setAttribute('transform', `matrix(${[m.a, m.b, m.c, m.d, m.e + m.a * PUP.X, m.f + m.b * PUP.X].map(v => v.toFixed(4)).join(' ')})`); PUP.M = C;
   const at = G.D.map(d => d.get()), q = PUP.mouse && pupAt(PUP.mouse), near = PUP.drag ? !PUP.drag.body : pupAnim() ? !PUP.P.fall && !PUP.P.film : !PUP.P.fall && !PUP.P.film && q && at.some(b => dist(b, q) < 45); PUP.near += ((near ? 1 : 0) - PUP.near) * 0.2;
-  { const v = pupAnim() ? (S.showSkel ? 'L' : '') + (UI.ctlOff ? '' : 'D') : 'LD'; if (G.view !== v){ G.view = v; G.L.style.display = v.includes('L') ? '' : 'none'; for (const e of [G.lines.grab, ...G.D.flatMap(d => [d.e, d.h])]) e.style.display = v.includes('D') ? '' : 'none'; } }
+  { const v = pupAnim() ? (S.showSkel ? 'L' : '') + (UI.ctlOff ? '' : 'D') : UI.pupEdit ? 'LD' : ''; if (G.view !== v){ G.view = v; G.L.style.display = v.includes('L') ? '' : 'none'; for (const d of G.D) for (const e of [d.e, d.h]) e.style.display = v.includes('D') ? '' : 'none'; G.lines.grab.style.display = v.includes('D') ? '' : 'none'; } }
   G.g.setAttribute('opacity', PUP.near.toFixed(2)); G.D.forEach((d, i) => { for (const e of [d.e, d.h]){ e.setAttribute('cx', at[i][0].toFixed(2)); e.setAttribute('cy', at[i][1].toFixed(2)); } });
   const path = Q => 'M' + Q.map(fmt).join('L'), s = PUP.P.spine; for (const n of ['back', 'front', 'backFar', 'frontFar']) G.lines[n].setAttribute('d', path(PUP.P.legs[n].x.map(pupOut)));
   const c = PUP.ctl, bow = 'M' + fmt(PUP.real(c.T)) + 'C' + [c.hTb, c.hMt, c.M].map(q => fmt(PUP.real(q))).join(' ') + 'C' + [c.hMw, c.hWb, c.W].map(q => fmt(PUP.real(q))).join(' '); G.lines.spine.setAttribute('d', bow); G.lines.grab.setAttribute('d', bow);
@@ -9794,8 +9819,23 @@ function pupDots(H){
 }
 const pupHeadAt = () => PUP.real([lastShown.head.x, lastShown.head.y + HEAD_DROP]), pupHeadTop = () => { const c = pupHeadAt(), l = 30 * pupHeadSize(); return [c[0] + Math.sin(PUP.face) * l, c[1] - Math.cos(PUP.face) * l]; };
 const pupAt = c => { const M = PUP.M; if (!M) return null; const q = new DOMPoint(c[0], c[1]).matrixTransform(M.inverse()); return [q.x - PUP.X, q.y]; };   // the cursor, where he is on the stage
+// let go: what was dragged is kept, he himself drops. (Also when the button was let go where the page doesn't hear it, outside the window or over another
+// one: he stayed in the hand, and no grab worked after that)
+function pupLet(){
+  const D = PUP.drag; if (!D) return; PUP.drag = null; if (D.tail && PUP.frame === null) pupSave(); PUP.P.drop(); document.documentElement.classList.remove('scruffing'); if (D.body) return;
+  PUP.due = performance.now() + 250; if (PUP.frame === null && !PUP_AIR.includes(PUP.pose)) PUP.P.settle(); else PUP.P.keepUp();   // (a position on the floor dragged up off it: down again, as he is)
+}
+const pupHeld = e => { try { document.documentElement.setPointerCapture(e.pointerId); } catch (x) {} };   // (its moves and its end come here from anywhere)
+function pupLift(e, q){
+  const edge = x => pupIn(pupAt([x, 0]))[0], w = catScale() * 90, R = $('stage').getBoundingClientRect(), film = !!PUP.P.film; PUP.P.room = [edge(R.left + w), edge(R.right - w)].sort((a, b) => a - b);
+  const was = PUP.P.held; if (was != null && pupAnim()){ pupGrab(e, { spine:'M' }, () => pupOut(PUP.P.spine.M)); return; }   // (edited there: taken by his body, the whole of him is moved, as he hangs)
+  PUP.P.holds = PUP_HELD.map(n => PUP.poses[n] || null); PUP.drag = { id: e.pointerId, body: true }; PUP.P.grab({ body: true }, pupIn(q));
+  if (was != null){ const s = PUP.poses.stand; PUP.pose = 'stand'; PUP.orig = ['stand', structuredClone(s)]; PUP.tail = { ...(s.tailAt || {}) }; PUP.shape = s.shape || null; PUP.P.become(s, was); pupPaneMark(); }   // (out of a held position: he comes down standing)
+  if (film) PUP.tail = { ...PUP.P.extra }; pupHeld(e); document.documentElement.classList.add('scruffing'); gavSound('grab');
+}
 function pupGrab(e, id, get){
-  if (e.button > 0 || PUP.drag || !pupOn()) return; e.preventDefault(); e.stopPropagation(); const q = pupAt([e.clientX, e.clientY]), o = get(); if (!q) return;
+  if (e.button > 0 || !pupOn()) return; pupLet(); if (PUP.P.fall || PUP.P.ease || PUP.P.film){ const q = pupAt([e.clientX, e.clientY]); if (q){ e.preventDefault(); e.stopPropagation(); pupLift(e, q); } return; }   // (a dot of his in the air: him)
+  pupHeld(e); e.preventDefault(); e.stopPropagation(); const q = pupAt([e.clientX, e.clientY]), o = get(); if (!q) return;
   PUP.drag = { id: e.pointerId, off: [o[0] - q[0], o[1] - q[1]], tail: id.tail, hand: id.hand, turn: id.turn, from: q, was: { ...PUP.tail } };
   if (!id.tail) PUP.P.grab(id, pupIn(o)); if (id.spine === 'H'){ const W = pupOut(PUP.P.spine.W), h = PUP.P.spine.H, L = dist(pupOut(h), W), ho = pupOut(h); PUP.drag.off = [ho[0] - q[0], ho[1] - q[1]]; PUP.P.dragTo(h); }
 }
@@ -9820,12 +9860,30 @@ const pupHit = q => { const P = PUP.P, out = pupOut, s = P.spine, a = Math.atan2
   return seg([T[0] + n[0], T[1] + n[1]], [W[0] + n[0], W[1] + n[1]]) < 28 || dist(q, PUP.real([lastShown.head.x, lastShown.head.y + HEAD_DROP])) < 34 || ['back', 'front', 'backFar', 'frontFar'].some(l => { const X = P.legs[l].x.map(out); return X.some((b, i) => i && seg(X[i - 1], b) < 11); }); };
 const pupOver = e => { if (!pupOn() || !PUP.M || !lastShown || PUP.drag || !e.target || !e.target.closest || e.target.closest('.panel, #showBtn, #colEdge, #pages, .subPage') || PUP.G && PUP.G.root.contains(e.target)) return null; const q = pupAt([e.clientX, e.clientY]); return q && pupHit(q) ? q : null; };
 addEventListener('pointerdown', e => {
-  const q = e.button > 0 ? null : pupOver(e); if (!q) return; e.stopImmediatePropagation(); e.preventDefault();
-  const edge = x => pupIn(pupAt([x, 0]))[0], w = catScale() * 90, R = $('stage').getBoundingClientRect(); PUP.P.room = [edge(R.left + w), edge(R.right - w)].sort((a, b) => a - b);
-  PUP.drag = { id: e.pointerId, body: true }; PUP.P.grab({ body: true }, pupIn(q)); document.documentElement.classList.add('scruffing');
+  if (e.button <= 0) pupLet(); const q = e.button > 0 ? null : pupOver(e); if (!q) return; e.stopImmediatePropagation(); e.preventDefault();
+  pupLift(e, q);
 }, true);
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (PUP.on && !scruff) document.documentElement.classList.remove('scruffing'); });
 addEventListener('pointermove', e => { if (PUP.on && e.pointerType !== 'touch') setTimeout(() => document.documentElement.classList.toggle('scruffable', !!pupOver(e))); }, { passive: true });
+/* ---------- his sounds ----------
+   One mew as he is picked up, Gav by the scruff or the Puppet anywhere on him (not by its dots: those are for editing). Which one is chosen on
+   the sounds page (sounds/index.html), kept in this browser (gav-sounds, { grab: 'kitten-1' }): with none chosen, as on the wallpaper, he is
+   silent. It comes SOUND.wait seconds after the grab, as loud as SOUND.vol (1: as the clip is). The clips are cut by tools/cutsounds.js. A new one stops the one before, so they never pile up. */
+const SOUND = { wait:0.1, vol:0.35, ac:null, bufs:{}, src:null, n:0 };
+const soundPick = what => { let id = null; try { id = (JSON.parse(localStorage.getItem('gav-sounds')) || {})[what]; } catch {} return typeof id === 'string' && /^[a-z]+-\d+$/.test(id) ? id : null; };
+// a clip read and decoded, once (no click is needed for that): done as the page loads and as another is chosen, or the first grab's mew came late
+const soundLoad = id => SOUND.bufs[id] || (SOUND.bufs[id] = (async () => { const r = await fetch(`sounds/clips/${id}.wav`); if (!r.ok) throw new Error(r.status); return new OfflineAudioContext(1, 1, 44100).decodeAudioData(await r.arrayBuffer()); })().catch(() => { delete SOUND.bufs[id]; return null; }));
+const soundAc = () => SOUND.ac || (SOUND.ac = new AudioContext({ latencyHint:'interactive' }));   // (made ahead, asleep till a click wakes it: made in the click, the first mew came late)
+const soundReady = () => { const id = soundPick('grab'); if (id){ soundLoad(id); try { soundAc(); } catch {} } };
+soundReady(); addEventListener('storage', e => { if (e.key === 'gav-sounds') soundReady(); });
+async function gavSound(what){
+  const id = soundPick(what); if (!id) return; const n = ++SOUND.n, t0 = performance.now();
+  try {
+    const ac = soundAc(), on = ac.resume();   // (woken in the click itself: a browser lets no page sound before one)
+    const buf = await soundLoad(id); await on; if (!buf || n !== SOUND.n) return; if (SOUND.src) SOUND.src.stop();
+    const s = SOUND.src = ac.createBufferSource(); s.buffer = buf; const g = ac.createGain(); g.gain.value = SOUND.vol; s.connect(g).connect(ac.destination); s.start(ac.currentTime + Math.max(0, SOUND.wait - (performance.now() - t0) / 1000));
+  } catch (e) { console.warn('sound:', e); }
+}
 /* ---------- lifted by the scruff ----------
    (the user, 2026-12-23: picked up as his mother carries him) Press on the withers, the spine's point over the shoulders, and drag: he hangs from
    there. His body turns till its middle (massMid) is straight below the hand and swings like a pendulum as the hand moves (g, damp), his legs and
@@ -9854,18 +9912,39 @@ addEventListener('pointerdown', e => {
   if (e.button > 0 || scruff || !scruffAllowed() || (e.target && e.target.closest && e.target.closest('.panel, #showBtn, #colEdge')) || !nearWithers(e.clientX, e.clientY)) return;
   e.stopImmediatePropagation(); e.preventDefault();   // (not a poke)
   const P = toStage(e.clientX, e.clientY);
-  worldX = evalPlan(planT).x; posture = 'stand';
-  scruff = { id: e.pointerId, held: true, p: P, last: P, v: [0, 0], acc: [0, 0], k: 0, phi: 0, w: 0 };
-  // (standing, eased into from however he was, while he is lifted: what hangs is drawn from it)
-  plan = compile([{ to:'stand', dur:0.35, label:'Lifted', home:'stand' }, { to:'stand', dur:Infinity, label:'Held by the scruff', home:'stand', idle:true }], structuredClone(livePose), 'held', 'stand');
-  planT = 0; markActive(null); if (!playing) setPlaying(true);
+  scruff = { id: e.pointerId, held: true, p: P, last: P, v: [0, 0], acc: [0, 0], k: 0, phi: 0, w: 0, low: true, from: P, walk: !!(curStep && curStep.gait) };
+  gavSound('grab'); if (scruff.walk) scruffStand(); if (!playing) setPlaying(true);
   document.documentElement.classList.add('scruffing');
 }, true);
+// (standing, eased into from however he was: what hangs is drawn from it)
+function scruffStand(){
+  worldX = evalPlan(planT).x; posture = 'stand';
+  plan = compile([{ to:'stand', dur:0.35, label:'Lifted', home:'stand' }, { to:'stand', dur:Infinity, label:'Held by the scruff', home:'stand', idle:true }], structuredClone(livePose), 'held', 'stand');
+  planT = 0; markActive(null);
+}
+/* Taken while he is on the floor (the user, 2027-01-01: "know if cat is on the ground and not change his position too much only if i drag it and disconnect
+   its legs from the ground ... i like that cat resonds to click drag and a bit crouches but this is enough"): low. He stays in the position he was in, his
+   clock stopped (walking, he stops and stands), and only gives under the hand, his paws where they are: a bit down as he is taken (dip), and a little
+   the way he is pulled (give). Pulled up further than his legs reach (up), or along the floor (along), he leaves it and hangs as before (units).
+   Let go before, he goes on with what he was doing */
+const LOW_HOLD = { dip:6, give:[9, 5], up:30, along:70, w:16, d:[0, 0], v:[0, 0] };
+function scruffLow(p, dt){
+  const G = LOW_HOLD, s = scruff && scruff.low ? scruff : null, sc = catScale(), to = [0, 0];
+  if (s){ const q = [(s.p[0] - s.from[0]) / sc * screenFacing(facing), (s.p[1] - s.from[1]) / sc], soft = (v, m) => m * Math.tanh(v / m / 2);
+    if (q[1] < -G.up || Math.abs(q[0]) > G.along){   // (off the floor: from here he hangs, his withers coming under the hand)
+      const W = withersOnScreen(), at = W && toStage(W[0], W[1]); s.low = false; s.last = s.p.slice(); s.off = at ? [at[0] - s.p[0], at[1] - s.p[1]] : [0, 0]; if (!s.walk) scruffStand(); }
+    else { to[0] = soft(q[0], G.give[0]); to[1] = soft(q[1], G.give[1]) + G.dip * smooth(clamp(1 + q[1] / 20, 0, 1)); } }
+  const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) for (const c of [0, 1]){ G.v[c] += (G.w ** 2 * (to[c] - G.d[c]) - 2 * G.w * 0.8 * G.v[c]) * h; G.d[c] += G.v[c] * h; }
+  const [x, y] = G.d; if (Math.hypot(x, y) < 0.02 || !p.rib || !p.pel) return p;
+  const add = (q, y) => [q[0] + x, q[1] + y, ...q.slice(2)];   // (pulled up, his shoulders rise and his hips hardly: the hind legs, straightened, showed the far one)
+  return { ...p, rib: add(p.rib, y), pel: add(p.pel, y < 0 ? y * 0.2 : y), head: { ...p.head, x: p.head.x + x, y: p.head.y + y }, legStretch: y < 0 ? Math.max(p.legStretch || 1, 1 - y * 0.006) : p.legStretch };
+}
 addEventListener('pointermove', e => {
   if (scruff && scruff.held && e.pointerId === scruff.id){ scruff.p = toStage(e.clientX, e.clientY); return; }
   document.documentElement.classList.toggle('scruffable', !scruff && e.pointerType !== 'touch' && scruffAllowed() && nearWithers(e.clientX, e.clientY));
 }, { passive: true });
 const scruffLetGo = e => { if (!scruff || !scruff.held || e.pointerId !== scruff.id) return; const s = scruff, m = SCRUFF.maxV * catScale(), l = Math.hypot(s.v[0], s.v[1]);
+  if (s.low){ scruff = null; document.documentElement.classList.remove('scruffing'); if (s.walk){ worldX = evalPlan(planT).x; plan = compile([{ to:'stand', dur:0.3, label:'Standing', home:'stand' }], structuredClone(livePose), 'land', 'stand'); planT = 0; } return; }   // (never off the floor: on he goes)
   if (l > m){ s.v = s.v.map(v => v * m / l); } s.held = false; document.documentElement.classList.remove('scruffing'); };
 addEventListener('pointerup', scruffLetGo); addEventListener('pointercancel', scruffLetGo);
 { const st = document.createElement('style'); st.textContent = 'html.scruffable, html.scruffable * { cursor: grab !important } html.scruffing, html.scruffing * { cursor: grabbing !important; user-select: none }'; document.head.append(st); }
@@ -9873,8 +9952,9 @@ addEventListener('pointerup', scruffLetGo); addEventListener('pointercancel', sc
 // they are under the hand)
 function scruffStep(p, dt){
   const s = scruff, sc = catScale(), f = screenFacing(facing), W = withersOf(p) || massMid(p), mc = weightAt(p), h = Math.max(dt, 1 / 240);
+  const o = s.off = (s.off || [0, 0]).map(v => v * Math.exp(-h * 10));   // (taken a little beside his withers, they come under the hand softly)
   const floorY = stageH - (S.ground / 100) * stageH, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-  const up = () => clamp(((floorY - s.p[1]) / sc - (FLOOR_Y - W[1])) / SCRUFF.rise, 0, 1);   // how high the withers are lifted, as share of rise
+  const up = () => clamp(((floorY - s.p[1] - o[1]) / sc - (FLOOR_Y - W[1])) / SCRUFF.rise, 0, 1);   // how high the withers are lifted, as share of rise
   if (s.held){
     const v = [(s.p[0] - s.last[0]) / h, (s.p[1] - s.last[1]) / h], a = 1 - Math.exp(-h * 12), nv = [s.v[0] + (v[0] - s.v[0]) * a, s.v[1] + (v[1] - s.v[1]) * a];
     s.acc = [(nv[0] - s.v[0]) / h, (nv[1] - s.v[1]) / h]; s.v = nv; s.last = s.p.slice();
@@ -9904,8 +9984,8 @@ function scruffStep(p, dt){
   const cs = Math.cos(roll), sn = Math.sin(roll), yOf = q => W[1] + (q[0] - W[0]) * sn + (q[1] - W[1]) * cs;
   const low = Math.max(...p.body.map(yOf), ...Object.values(p.legs).flat().map(yOf), ...p.tail.map(yOf), yOf([p.head.x, p.head.y]));
   const Xp = TURN_AXIS + f * (W[0] - TURN_AXIS);
-  let ht = W[1] - CAT_BOX.floor - (s.p[1] - floorY) / sc; const min = low - FLOOR_Y;
-  const px = s.p[0] - sc * (Xp - CAT_BOX.cx);
+  let ht = W[1] - CAT_BOX.floor - (s.p[1] + o[1] - floorY) / sc; const min = low - FLOOR_Y;
+  const px = s.p[0] + o[0] - sc * (Xp - CAT_BOX.cx);
   if (ht <= min){ ht = min; if (!s.held){ s.v = [0, 0]; if (s.k < 0.02) scruffLand(px); } }   // (let go on the floor or come down on it: on his feet)
   return { at: W, roll: rd, ht: Math.max(ht, min), px };
 }
@@ -10498,7 +10578,7 @@ function frame(now){
   if (ANIMPAGE){ if (ANIM.step < 0){ back = ANIM.step; dt = 0; } else dt = ANIM.step || dt * ANIM.speed; ANIM.step = 0; }   // (the tester's speed; paused, a step of one frame of the mapping)
   shapesNow();
   if (playing){
-    if (!(lick.active && lick.back) && !romp.hold && !pawTest.hold) planT = Math.max(0, planT + dt + back);   // licking, playing with or pawing at the cursor: it stays there
+    if (!(lick.active && lick.back) && !romp.hold && !pawTest.hold && !(scruff && scruff.low && !scruff.walk)) planT = Math.max(0, planT + dt + back);   // licking, playing with or pawing at the cursor: it stays there
     life += dt;
     if (!scruff) routineTick();
     if (pendingMove && !(evalPlan(planT).step || {}).flight) doMove(pendingMove);   // (landed: the move asked for in the air)
@@ -10507,7 +10587,7 @@ function frame(now){
   const r = evalPlan(planT);
   livePose = carried(r.pose, plan, planT); curStep = r.step; facing = r.facing; lift = r.lift;
   const G = curStep && curStep.gait ? curStep : null, gt = G ? clamp(planT - G.start, 0, G.dur) : 0;
-  let shown = solveLegs(onFeet(shapeStep(hipDodge(leanUp(addLife(livePose, life, playing ? dt : 0))), curStep, planT), r));
+  let shown = solveLegs(onFeet(shapeStep(hipDodge(leanUp(scruffLow(addLife(livePose, life, playing ? dt : 0), playing ? dt : 0))), curStep, planT), r));
   if (curStep && curStep.ground) shown = groundPose(shown);
   const liftNow = r.lift + (G ? gaitLift(G.gait, gt) : 0);
   shown = cutEase(rollTail(softPose(shown, plan, planT, r), curStep, planT), r, liftNow); if (!shown.tailSwung){   // (a mapped walk or run's tail is its frames' own; it goes over to the set length over its first and last TAIL_EASE s, so it doesn't jump as he sets off or stops: up to 6 units)
@@ -10541,7 +10621,7 @@ function frame(now){
   if (pup){ facing = 1; ROLL_AT = pup.at; lastLift = Math.max(0, pup.ht); pupX = PUP.X; applyTransform(0.5, editView > 0.001 ? 0 : pup.ht, pup.px); pupX = 0; draw(shown, pup.ht, playing ? dt : 0, pup.roll); ROLL_AT = null; lastShown = shown; pupDots(); }
   else if (PUP.G && PUP.G.root.style.display !== 'none') PUP.G.root.style.display = 'none';
   if (pup);
-  else if (scruff){ const H = scruffStep(shown, dt); ROLL_AT = H.at; lastLift = H.ht; applyTransform(r.x, H.ht, H.px); draw(shown, H.ht, playing ? dt : 0, H.roll); ROLL_AT = null; }
+  else if (scruff && !scruff.low){ const H = scruffStep(shown, dt); ROLL_AT = H.at; lastLift = H.ht; applyTransform(r.x, H.ht, H.px); draw(shown, H.ht, playing ? dt : 0, H.roll); ROLL_AT = null; }
   else { lastLift = lifted; applyTransform(r.x, lifted, null, shown); draw(shown, lifted, playing ? dt : 0, r.roll || 0); }
   lastShown = shown;
   updateCursor(playing ? dt : 0, now);

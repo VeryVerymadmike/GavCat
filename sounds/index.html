@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gav's sounds</title>
+<style>
+  :root{--bg:#3d3846;--panel:#47414f;--line:#625a6c;--text:#eee;--dim:#b4adbd;--accent:#c9b9e8}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif}
+  main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:18px;margin:0 0 4px} p{margin:0 0 14px;color:var(--dim)} p b{color:var(--text)}
+  h2{font-size:13px;color:var(--dim);margin:18px 0 6px;font-weight:600}
+  .clip{display:grid;grid-template-columns:84px 1fr 44px 76px;gap:10px;align-items:center;margin:6px 0;padding:6px 10px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  .clip.on{border-color:var(--accent)}
+  canvas{width:100%;height:40px;display:block}
+  button{font:inherit;padding:6px 10px;border:1px solid var(--line);background:var(--bg);border-radius:8px;color:var(--text);cursor:pointer}
+  button:hover,button:focus-visible{border-color:var(--accent);outline:none}
+  .clip.on .use{background:var(--accent);color:#2b2632;border-color:var(--accent)}
+  .len{color:var(--dim);font-variant-numeric:tabular-nums;text-align:right}
+</style>
+</head>
+<body>
+<main>
+  <h1>Sound when Gav is grabbed</h1>
+  <p id="now"></p>
+  <div id="list"></div>
+</main>
+<script type="module">
+/* The mews cut by tools/cutsounds.js (clips.json), to hear and to choose one for each thing that happens to Gav. So far one: grab.
+   The choice is kept in this browser (gav-sounds, { grab: 'kitten-1' }); the cat page is at the same address and can read it there. */
+const KEY = 'gav-sounds', $ = id => document.getElementById(id), NAMES = { kitten: 'Kitten', cammi: 'Cat, calm', loud: 'Cat, loud', angry: 'Angry' };
+let pick = {}; try { pick = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const ac = new AudioContext(), rows = {}; let src = null, run = 0;
+const label = id => { const [f, n] = id.split('-'); return `${NAMES[f] || f} ${n}`; };
+function mark(){ for (const id in rows){ const on = id === pick.grab; rows[id].el.classList.toggle('on', on); rows[id].use.textContent = on ? 'Chosen' : 'Choose'; rows[id].use.setAttribute('aria-pressed', on); }
+  $('now').innerHTML = rows[pick.grab] ? `Chosen: <b>${label(pick.grab)}</b>` : 'Play them and choose one.'; }
+function draw(r, at = -1){ const c = r.cv, W = c.width = c.clientWidth * devicePixelRatio, H = c.height = c.clientHeight * devicePixelRatio, g = c.getContext('2d'), x = r.buf.getChannelData(0), n = Math.floor(W / (2 * devicePixelRatio)), step = x.length / n;
+  for (let i = 0; i < n; i++){ let p = 0; for (let j = Math.floor(i * step); j < (i + 1) * step; j++) p = Math.max(p, Math.abs(x[j] || 0)); const h = Math.max(1, p * H); g.fillStyle = i / n < at ? '#fff' : '#c9b9e8'; g.fillRect(i * W / n, (H - h) / 2, W / n * 0.6, h); } }
+async function play(r){ await ac.resume(); if (src) src.stop(); const me = ++run; src = ac.createBufferSource(); src.buffer = r.buf; src.connect(ac.destination); src.start(); const t0 = ac.currentTime;
+  for (const k in rows) draw(rows[k]);
+  const tick = () => { if (me !== run) return; const q = (ac.currentTime - t0) / r.buf.duration; draw(r, q < 1 ? q : -1); if (q < 1) requestAnimationFrame(tick); }; tick(); }
+const clips = await (await fetch('clips.json', { cache: 'no-store' })).json(); let group = '';
+const bufs = await Promise.all(clips.map(async c => ac.decodeAudioData(await (await fetch(`clips/${c.id}.wav`, { cache: 'no-store' })).arrayBuffer())));
+clips.forEach((c, i) => { const f = c.id.split('-')[0]; if (f !== group){ group = f; const h = document.createElement('h2'); h.textContent = NAMES[f] || f; $('list').append(h); }
+  const el = document.createElement('div'); el.className = 'clip'; el.innerHTML = `<button class="play" aria-label="Play ${label(c.id)}">▶ ${c.id.split('-')[1]}</button><canvas></canvas><span class="len">${c.length.toFixed(1)} s</span><button class="use"></button>`; $('list').append(el);
+  const r = rows[c.id] = { el, cv: el.querySelector('canvas'), use: el.querySelector('.use'), buf: bufs[i] };
+  el.querySelector('.play').onclick = () => play(r); r.cv.onclick = () => play(r);
+  r.use.onclick = () => { pick.grab = c.id; try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch {} mark(); play(r); }; draw(r); });
+mark(); addEventListener('resize', () => { for (const k in rows) draw(rows[k]); });
+</script>
+</body>
+</html>
