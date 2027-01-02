@@ -6812,7 +6812,7 @@ function leg2Sync(k, v){ for (const g in S.shapes) S.shapes[g][k] = v; for (cons
    and the soft merge keeps it sharp (coatMerge). Where a marking meets the pale coat there is no line: a soft ramp
    with hairs crossing it both ways. The hairs are made once (fixed seed) and only carried along, so they never crawl.
    frontAt: where the brown starts on the front lower legs, from the top of the lower leg (0) to the ankle (1); back legs stay pale; */
-const COAT = { pale:S.coatWhite, point:S.coatDark, inner:'#f6dcb6', ramp:18, frontAt:0.7, tailAt:0.65 };   // (tailAt: where the tail's dark starts, from its root: the top 35% is dark, so what lies over the body is pale, the user 2026-12-20; 0.45 before, 0.3 until 2026-11-22)
+const COAT = { pale:S.coatWhite, point:S.coatDark, inner:'#f6dcb6', ramp:18, frontAt:0.7, tailPale:0.48, tailFade:0.44 };   // (tailPale: how much of the tail, from its root, is the body's colour: a quarter of it is inside him, so a third of what is seen; tailFade: the longest its fade may be, × its length, see tailFade)
 // (frontAt: where a front sock starts, that share of the way from the elbow, 3, to the wrist, 4; its gradient reaches COAT.ramp above that.
 // 0.45 until 2026-12-14, when the user wanted all the socks lower: the leg greyed from just under the elbow)
 const svgEl = (tag, attrs, parent) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
@@ -7406,7 +7406,7 @@ function buildCoat(){
     const at = i => 1.2 - i * 0.024, col = Array.from({ length: 101 }, (_, i) => { const t = 1 / (1 + Math.exp(-5.1 * at(i))); return i === 100 ? COAT.pale : mixHex(COAT.pale, stainColor(t), stainAlpha(t)); });
     const rgb = c => [1, 3, 5].map(j => parseInt(c.substr(j, 2), 16)), far = [0]; for (let i = 1; i < 101; i++){ const a = rgb(col[i - 1]), b = rgb(col[i]); far.push(far[i - 1] + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }
     for (let k = 1; k <= TAIL_BAND; k++){ const i = k === TAIL_BAND ? 100 : far.findIndex(v => v >= far[100] * k / TAIL_BAND), j = far.findIndex(v => v >= far[100] * (k - 0.5) / TAIL_BAND);
-      svgEl('path', { fill:'none', 'stroke-linejoin':'round', stroke: col[i] }, G).at = COAT.ramp * at(j); } }
+      svgEl('path', { fill:'none', 'stroke-linejoin':'round', stroke: col[i] }, G).at = at(j); } }   // (at: in halves of the fade, see tailFade)
   buildMask($('ptFace'));
 }
 // a band's frame: origin O on the part's axis, a the unit direction from pale to point; far: how far the
@@ -7439,6 +7439,13 @@ function sockFade(L, at){
 function backSockAt(p, k){ const L = p.legs[k]; return L && k[0] === 'b' ? sockFade(L, 'darkBack') : null; }
 // a front leg's
 function frontSockAt(p, k){ return sockFade(p.legs[k], 'darkFront'); }
+// the tail's: all pale for the first third of what is seen of it, then a fade as long as the legs' (by Fade from pale to dark as theirs, and no longer than theirs may be), dark from
+// there on. It was four times as long as on the drawing, over nearly the whole tail and in over the rump (the user, 2027-01-02: "the tail gradient reaching too far
+// and also inside the body area, make the tail same gradient shading as legs length"). tot: the tail's length → mid, how far along it its middle is, half: half its length
+function tailFade(tot){
+  const most = Math.max(tot * COAT.tailFade, 1), half = most * (1 - Math.exp(-28 * ((RIM_FUR.vals || {}).fade ?? 1) / most)) / (SOCK_PALE + SOCK_FULL);
+  return { mid: tot * COAT.tailPale + SOCK_PALE * half, half };
+}
 function drawCoat(p, tailC, tailR, drawnC){   // (drawnC: the tail's line as drawn, from the head along the spine: see draw)
   if (!coatSia()) return;
   const r = COAT.ramp, sh = p.shape;
@@ -7453,10 +7460,10 @@ function drawCoat(p, tailC, tailR, drawnC){   // (drawnC: the tail's line as dra
   const c00 = TAIL_IN > 0 && drawnC ? TAIL_IN : 0; if (c00) tailC = drawnC;
   const L = [0];
   for (let i = 1; i < tailC.length; i++) L.push(L[i-1] + dist(tailC[i], tailC[i-1]));
-  const s = c00 + (L[L.length - 1] - c00) * COAT.tailAt, [c0, c1] = tailC, l0 = dist(c0, c1) || 1;
+  const TF = tailFade(L[L.length - 1] - c00), s = c00 + TF.mid, [c0, c1] = tailC, l0 = dist(c0, c1) || 1;
   const pre = 'M' + fmt([c0[0] - (c1[0] - c0[0]) / l0 * tailR * 2, c0[1] - (c1[1] - c0[1]) / l0 * tailR * 2]);   // (from a little before the root: its flat end showed as a dark line on the body)
   const upTo = v => { if (v <= 0) return ''; const E = along(tailC, L, v); return pre + 'L' + [...tailC.slice(0, E.i), E.q].map(fmt).join('L'); }, w = (tailR * 2 + 3).toFixed(1);   // (no wider than the tail: where it curls back over itself the pale lay on its dark)
-  const tailDark = [...$('ptTail').children]; for (const e of tailDark){ e.setAttribute('d', upTo(s + e.at)); e.setAttribute('stroke-width', w); }
+  const tailDark = [...$('ptTail').children]; for (const e of tailDark){ e.setAttribute('d', upTo(s + e.at * TF.half)); e.setAttribute('stroke-width', w); }
   $('tailTopCut').setAttribute('d', tailDark.length ? tailDark[0].getAttribute('d') : ''); $('tailTopCut').setAttribute('stroke-width', w);
   // face: the stain and the nose follow the middle of the face (between the eyes) as the head turns
   const turn = faceTurn(p);   // turning round: mirrored once past front on
@@ -7573,7 +7580,7 @@ function buildFur(){
     part(e === 'L' ? els.earL : els.earR, 240, { head:true, run:(p, m) => { const q = EAR_NOW[e]; return q ? unit2(at(m, q.B), at(m, q.T)) : [0, -1]; } });
   }
   // the tail: its outline runs up one side and back down the other, and the fur runs on toward its tip on both
-  part(els.tail, 480, { tail:true, dark:(x, y, h) => 1 - Math.abs(2 * h.r - 1) > COAT.tailAt + h.at * 0.1 });
+  part(els.tail, 480, { tail:true, dark:(x, y, h) => 1 - Math.abs(2 * h.r - 1) > tailFade(150).mid / 150 + h.at * 0.1 });
   { const t = furParts[furParts.length - 1]; for (const L of [t.pale, t.point]) if (L) $('edgeFurTail').appendChild(L[0].parentNode); }   // the tail's fur is not cut at the floor (it may lie below it)
   part(els.belly, 260, { run:toRump });
 }
@@ -7886,7 +7893,7 @@ function rimFur(p){
   const Z = new Map(order.map((e, i) => [e, i + 1])), goo = Z.get(els.silhouette), melt = { lo: goo, hi: goo };
   const parts = [], add = (key, el, o) => { if (shownEl(el) && (el.tagName !== 'path' || el.getAttribute('d'))) parts.push({ key, el, pale, ...o }); };
   const down = (v, g = 0.6) => { const x = v[0] * 0.8, y = v[1] * 0.8 + g, l = Math.hypot(x, y) || 1; return [x / l, y / l]; };   // (its way, and gravity)
-  const toRump = down(unit2([p.head.x, p.head.y], p.tail[0])), ramp = COAT.ramp * V.fade;   // (ramp: the markings' fade in the fur, longer than the drawing's under it: those parts are solid)
+  const toRump = down(unit2([p.head.x, p.head.y], p.tail[0]));
   // the tail: its outline runs root → tip on one side, round the tip, back on the other (taperPath); its dark point and its tip, which the
   // drawing paints again over everything (tailTip), by how far along it each point is
   const tailOut = F.mod.outlinesOf(els.tail), TL = tailOut.length === 1 ? tailOut[0] : null, tn = TL ? (TL.length - 7) / 2 : 0;
@@ -7899,7 +7906,7 @@ function rimFur(p){
     const mid = left.map((q, i) => [(q[0] + right[i][0]) / 2, (q[1] + right[i][1]) / 2]), cl = [0]; for (let i = 1; i < tn; i++) cl.push(cl[i - 1] + dist(mid[i], mid[i - 1]));
     { const c0 = Math.min(TAIL_IN, cl[tn - 1] * 0.9); for (let i = 0; i < tn; i++) cl[i] = Math.max(0, cl[i] - c0); }   // (from where it used to start: the part from the head on is inside him)
     const sc = i => cl[i] / (cl[tn - 1] || 1);   // (how far along: by the middle line too, as the drawing's tip: by each side's own, its inner side's hairs stood off it in a bend)
-    const ds = cl[tn - 1] * COAT.tailAt, dark = (q, i) => clamp((cl[i] - ds) / ramp, -2, 2);
+    const TF = tailFade(cl[tn - 1]), dark = (q, i) => clamp((cl[i] - TF.mid) / TF.half, -2, 2);
     // (on the tip's layer from a hair's length before it: those rooted just below it were cut off along its start)
     const val = (d, s, f) => [sia ? d : -2, smooth(clamp((s - TAIL_TIP.from) * (TAIL_TIP.len || 100) / 6 + 1.5, 0, 1)), f[0], f[1]];
     const A = [...left.map((q, i) => val(dark(q, i), sc(i), way(left, i))), ...TL.slice(tn, tn + 7).map(() => val(2, 1, way(left, tn - 1))), ...right.map((q, i) => val(dark(q, i), sc(i), way(right, i))).reverse()];
@@ -8036,7 +8043,7 @@ function tailOutAt(C, front, r){
   if (lows.length) for (let k = C.length - 1; k > i; k--) if (L[k] < 0.6 * tot && lows.some(P => near(P, C[k][0], C[k][1]))){ i = k + 1; paws = clamp(L[i] / tot, 0.04, 0.6); break; }   // (past the last of them: it may come out beside one and go behind it again)
   // (it begins before its dark does, unless it comes from behind a paw, while it is still as pale as the body: begun over him in the dark, as when it swung right over him, it ended
   // there on a hard straight edge, the user 2026-12-20)
-  const out = i < 0 ? 0.5 : clamp(L[i] / tot, 0.04, 0.6), paleTo = clamp(COAT.tailAt - COAT.ramp * ((RIM_FUR.vals && RIM_FUR.vals.fade) || 1) / tot, 0.04, 0.6);
+  const out = i < 0 ? 0.5 : clamp(L[i] / tot, 0.04, 0.6), paleTo = COAT.tailPale;
   return Math.max(paws, Math.min(out, paleTo));
 }
 function draw(p, ht, dt, roll = 0){
