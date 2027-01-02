@@ -31,12 +31,14 @@ const RUN = { N: 12, time: 0.72, per: 31.5, low: 0, sway: 1, set: 7, stop: 8, le
 const HIGH = 150;   // the rump and the withers over the floor, in the maps' units
 const R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), mod = (v, n) => ((v % n) + n) % n, smooth = t => t * t * (3 - 2 * t), mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
 const at = (L, x) => { const i = Math.floor(x), u = x - i, a = L[mod(i, L.length)], b = L[mod(i + 1, L.length)]; return a + (b - a) * u; };
+const plus2 = (a, b) => [a[0] + b[0], a[1] + b[1]], SPINE_T = [339, 71], SPINE_W = [797, 88];   // (as the solver starts: what the page calls level)
 const r1 = v => +v.toFixed(1), r3 = v => +v.toFixed(3);
 const NAMES = ['back', 'front', 'backFar', 'frontFar'], isBack = n => n.startsWith('back');
 
 function solver(P, FLOOR){
-  // one leg's joints, the spine as P has it: the paw at x, y, the bones as nearly as they can the way `want` has them (the back leg's first, its hip's, stays)
-  return (n, x, y, want, down, rest) => {
+  // one leg's joints, the spine as P has it: the paw at x, y, the bones as nearly as they can the way `want` has them (the back leg's first, its hip's, stays).
+  // deep: how far under the line of his back a knee stays at least
+  return (n, x, y, want, down, rest, deep) => {
     const L = P.legs[n], last = L => L.x.length - 2, b = isBack(n), i0 = b ? 1 : 0, F = L.def.stand, len = L.def.len, S = P.spine, sp = b ? Math.atan2(S.M[1] - S.T[1], S.M[0] - S.T[0]) : Math.atan2(S.W[1] - S.M[1], S.W[0] - S.M[0]), top = b ? S.T : S.W, pw = last(L), m = len.length, q = rest.slice();
     const go = q => { const X = [top.slice()], A = []; let a = 0; for (let i = 0; i < m; i++){ a = F[i][0] ? sp + q[i] : a + q[i]; A.push(a); X.push([X[i][0] + Math.cos(a) * len[i], X[i][1] + Math.sin(a) * len[i]]); } return { X, A }; };
     { let a = 0; for (let i = i0; i < m; i++){ q[i] = wrap(want[i] - (F[i][0] ? sp : a)); a = want[i]; } }   // (from the bones as wanted)
@@ -44,6 +46,7 @@ function solver(P, FLOOR){
     const err = q => { const { X, A } = go(q), e = [(X[pw][0] - x) * 3, (X[pw][1] - y) * 3];
       for (let i = i0; i < m; i++){ const [lo, hi] = L.def.lim[i][1], v = q[i]; e.push(wrap(A[i] - want[i]) / R * wD[b ? i : i + 1] * 0.25, (v < lo + 0.02 ? lo + 0.02 - v : v > hi - 0.02 ? hi - 0.02 - v : 0) / R * 4, wrap(v - rest[i]) / R * 0.02); }
       for (let i = 2; i < X.length; i++) e.push(Math.max(0, X[i][1] - over) * 2);
+      if (b && deep !== undefined){ const a = Math.atan2(S.W[1] - S.T[1], S.W[0] - S.T[0]); e.push(Math.max(0, deep - (X[2][1] - S.T[1]) * Math.cos(a) + (X[2][0] - S.T[0]) * Math.sin(a)) * 3); }
       if (down) e.push((X[m][1] - FLOOR) * 1.5); return e; }, sum = e => e.reduce((a, v) => a + v * v, 0);
     let lam = 1e-2, e = err(q), c = sum(e); const K = m - i0;
     for (let it = 0; it < 80; it++){
@@ -66,7 +69,7 @@ export function makeMoves(P, poses, FLOOR, only){
     for (const n of NAMES){ const L = P.legs[n]; o.paw[n] = L.x[last(L)].slice(); o.rest[n] = L.rest.map(r => r[1]); o.dir[n] = L.x.slice(1).map((p, i) => Math.atan2(p[1] - L.x[i][1], p[0] - L.x[i][0])); o.down[n] = o.paw[n][1] > FLOOR - 8; } return o; };
   const st = seen(stand), high = FLOOR - (st.T[1] + st.W[1]) / 2, s = high / HIGH;   // (s: his units a map unit)
 
-  const solveLeg = solver(P, FLOOR), solve = (n, x, y, want, down, rest = st.rest[n]) => solveLeg(n, x, y, want, down, rest);
+  const solveLeg = solver(P, FLOOR), solve = (n, x, y, want, down, rest = st.rest[n], deep) => solveLeg(n, x, y, want, down, rest, deep);
   const spineAt = (T, W, head) => P.pose({ T, W, head, legs: Object.fromEntries(NAMES.map(n => [n, st.rest[n].map(v => v / R)])) });
   // a frame: the spine at T, W, the head turned as said, and the legs of the position `as`, with the paws in `paws` put where it says ([x, y])
   function frame(as, T, W, head, paws = {}, tailAt = as.q.tailAt || {}){
@@ -75,6 +78,18 @@ export function makeMoves(P, poses, FLOOR, only){
     return { T: T.map(r1), W: W.map(r1), head: r1(head), legs, tailAt: { ...tailAt } };
   }
   const tails = (a, b, u) => { const o = {}; for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) o[k] = +(((a || {})[k] || 0) * (1 - u) + ((b || {})[k] || 0) * u).toFixed(2); return o; };
+  /* the tail between a position where it is behind him and one where it lies round in front (the Puppet's Lie): it goes round behind, never through him. First down and out
+     along the floor, then its tip comes round, seen from the side as a hook that opens forward. Its points are where the handles' values (tailAt) put them: TAIL0 is where they
+     are with none, from the rump's point, level, in the page's units (UNIT of them the solver's one); the tip's handle goes with the tip */
+  const UNIT = 0.262, TAIL0 = { E: [-28, -85.3], Tt: [-37.2, 15], Et: [-12, -61.5] }, LEVEL = Math.atan2(SPINE_W[1] - SPINE_T[1], SPINE_W[0] - SPINE_T[0]);
+  const spin = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)], slope = (T, W) => Math.atan2(W[1] - T[1], W[0] - T[0]) - LEVEL;
+  const tailPts = (v, T, W) => { const a = slope(T, W), g = k => [v[k + 'x'] || 0, v[k + 'y'] || 0], E = plus2(TAIL0.E, g('spE')); return { E: spin(E, a), Tt: spin(plus2(TAIL0.Tt, g('spTt')), a), Et: spin(plus2(plus2(TAIL0.Et, g('spE')), g('spEt')), a) }; };
+  const tailVals = (q, T, W) => { const a = -slope(T, W), E = spin(q.E, a), Tt = spin(q.Tt, a), Et = spin(q.Et, a), e = [E[0] - TAIL0.E[0], E[1] - TAIL0.E[1]], o = { spE: e, spTt: [Tt[0] - TAIL0.Tt[0], Tt[1] - TAIL0.Tt[1]], spEt: [Et[0] - TAIL0.Et[0] - e[0], Et[1] - TAIL0.Et[1] - e[1]] }; return Object.fromEntries(Object.entries(o).flatMap(([k, v]) => [[k + 'x', +v[0].toFixed(2)], [k + 'y', +v[1].toFixed(2)]])); };
+  const round = (A, B, u, T, W) => {
+    const a = tailPts(A.q.tailAt || {}, A.T, A.W), b = tailPts(B.q.tailAt || {}, B.T, B.W), front = q => q.E[0] > 0, all = tails(A.q.tailAt, B.q.tailAt, u); if (front(a) === front(b)) return all;
+    const f = (FLOOR - T[1]) * UNIT - 2, far = front(a) ? a : b, way = [front(a) ? b : a, { E: [-96, f], Tt: [-48, Math.min(f, 30)], Et: [-74, f] }, { E: [-62, f + 6], Tt: [-62, Math.min(f, 50)], Et: [-84, f + 4] }, { E: [-12, f + 10], Tt: [-62, Math.min(f + 6, 62)], Et: [-44, f + 10] }, far], at = [0, 0.42, 0.62, 0.8, 1], x = front(a) ? 1 - u : u;
+    let i = 0; while (i < 3 && x > at[i + 1]) i++; const k = (x - at[i]) / (at[i + 1] - at[i]), q = {}; for (const n of ['E', 'Tt', 'Et']) q[n] = mix(way[i][n], way[i + 1][n], k); return { ...all, ...tailVals(q, T, W) };
+  };
   const plus = (p, dx) => [p[0] + dx, p[1]], on = p => [p[0], FLOOR];
 
   // ---- walking and running
@@ -92,6 +107,8 @@ export function makeMoves(P, poses, FLOOR, only){
     const best = f => { let b = 0; for (let a = 0; a < N; a += 0.5) if (f(a) < f(b) - 1e-6) b = a; return b; }, a0 = best(offIn), b0 = best(offOut);
     let k0 = Math.ceil(Math.max(...NAMES.map(n => { const l = landed(n, a0); return a0 - l < leg(n).down ? l + leg(n).down : a0; })) - 1e-6); while (!G.keys.includes(mod(k0, N))) k0++;   // (the loop's first frame: every paw has left where Stand had it)
     const lastLand = (n, b) => b - landed(n, b) < leg(n).down ? landed(n, b) : landed(n, b) + N; let b1 = b0; while (Math.min(...NAMES.map(n => lastLand(n, b1))) < k0 + N - 0.01) b1 += N;
+    // (walking and running his knees stay under his back, nearly as far as standing: gathered under him they stood up over it, a hump)
+    const knee = (() => { P.pose(stand); const { T, W } = P.spine, a = Math.atan2(W[1] - T[1], W[0] - T[0]), k = P.legs.back.x[2]; return 0.8 * ((k[1] - T[1]) * Math.cos(a) - (k[0] - T[0]) * Math.sin(a)); })();
     const end = per * (b1 - a0), ease = N * 0.39, flow = G.stream && poses.runOut ? poses.runOut.tailAt : null;
     function moment(f, part){
       const w = part === 'in' ? smooth(clamp((f - a0) / ease, 0, 1)) : part === 'out' ? smooth(clamp((b1 - f) / ease, 0, 1)) : 1, dx = per * (f - a0), grow = (st.W[0] - st.T[0]) * ((G.long ? at(G.long, f) : 1) - 1) * w / 2;
@@ -105,7 +122,7 @@ export function makeMoves(P, poses, FLOOR, only){
         const i = Math.floor(t), v = t - i, A = g.dir[mod(i, N)], B = g.dir[mod(i + 1, N)], want = A.map((a, c) => (a + wrap((B[c] - a) * R) / R * v) * R), L = P.legs[n];
         if (isBack(n)){   // (the map's first bone runs from the tail point to 2; his has the hip between)
           const q = st.rest[n][0] + Math.atan2(P.spine.M[1] - P.spine.T[1], P.spine.M[0] - P.spine.T[0]), h = [P.spine.T[0] + Math.cos(q) * L.def.len[0], P.spine.T[1] + Math.sin(q) * L.def.len[0]], z = 56 * s; want[0] = Math.atan2(P.spine.T[1] + Math.sin(want[0]) * z - h[1], P.spine.T[0] + Math.cos(want[0]) * z - h[0]); want.unshift(q); }
-        legs[n] = solve(n, x, y, want, y > FLOOR - 0.01); }
+        legs[n] = solve(n, x, y, want, y > FLOOR - 0.01, st.rest[n], knee); }
       const t = flow ? tails(stand.tailAt, { ...(stand.tailAt || {}), ...flow }, w) : { ...(stand.tailAt || {}) }; t.spEx = +((t.spEx || 0) + Math.sin(f / N * 2 * Math.PI) * 5 * w).toFixed(2);
       return { T: T.map(r1), W: W.map(r1), head: r1(head), legs, tailAt: t };
     }
@@ -123,6 +140,17 @@ export function makeMoves(P, poses, FLOOR, only){
     const f1 = frame(A, body(0.38, 'T'), body(0.38, 'W'), head(0.3), Object.fromEntries(NAMES.filter(n => A.down[n]).map(n => [n, on(A.paw[n])])), tails(A.q.tailAt, B.q.tailAt, 0.35));
     const f2 = frame(B, body(0.78, 'T'), body(0.78, 'W'), head(0.75), Object.fromEntries(NAMES.map(n => [n, B.down[n] ? on(plus(B.paw[n], dx)) : [B.paw[n][0] + dx, Math.min(B.paw[n][1], FLOOR)]])), tails(A.q.tailAt, B.q.tailAt, 0.75));
     return { label, from, to, dx: r1(dx), end: r3(time * 0.3), frames: [{ t: r3(time * 0.35), pose: f1 }, { t: r3(time * 0.35), pose: f2 }] };
+  };
+  // ---- down to sit, and up again: one paw at a time. ns: the legs that walk, the others stay where they are; at: when each of them has put its paw down and how far the body
+  // and the folding of the legs are by then. Every frame has its paws on the floor (the solver lifts a paw between two places) and the knees under the line of his back
+  const paces = (from, to, label, time, ns, at) => {
+    const A = seen(poses[from]), B = seen(poses[to]), stay = ns === HIND ? FORE : HIND, dx = mean(A.paw, stay) - mean(B.paw, stay);
+    const deep = q => { const a = Math.atan2(q.W[1] - q.T[1], q.W[0] - q.T[0]); P.pose(q.q); return Math.min(...HIND.map(n => { const k = P.legs[n].x[2]; return (k[1] - q.T[1]) * Math.cos(a) - (k[0] - q.T[0]) * Math.sin(a); })); }, knee = 0.9 * Math.min(deep(A), deep(B));
+    let t = 0; const frames = at.map(([when, u, fold, steps, tail]) => {
+      const T = mix(A.T, plus(B.T, dx), u), W = mix(A.W, plus(B.W, dx), u), head = A.q.head + (B.q.head - A.q.head) * u; spineAt(T, W, head); const legs = {};
+      for (const n of NAMES){ const i = ns.indexOf(n), k = i < 0 ? u : steps[i], x = A.paw[n][0] + (B.paw[n][0] + dx - A.paw[n][0]) * k; legs[n] = solve(n, x, FLOOR, A.dir[n].map((a, j) => a + wrap(B.dir[n][j] - a) * fold), true, A.rest[n].map((v, j) => v + (B.rest[n][j] - v) * fold), isBack(n) ? knee : undefined); }
+      const f = { t: r3((when - t) * time), pose: { T: T.map(r1), W: W.map(r1), head: r1(head), legs, tailAt: round(A, B, tail ?? u, T, W) } }; t = when; return f; });
+    return { label, from, to, dx: r1(dx), end: r3((1 - t) * time), frames };
   };
   // ---- there and back: into the position, held, out of it again the way he came
   const visit = (from, to, label, { time = 0.95, hold = 1, back = time, extra } = {}) => {
@@ -151,9 +179,10 @@ export function makeMoves(P, poses, FLOOR, only){
   }
   const MAKE = {
     walk: () => gait(WALK, 'Walk'), run: () => gait(RUN, 'Run'), jump: () => jump('Jump'), hop: () => jump('Small jump', { far: 1.7, high: 0.45 }),
-    standSit: () => between('stand', 'sit', 'Stand → Sit', 1.1, { hold: FORE }), sitStand: () => between('sit', 'stand', 'Sit → Stand', 1, { hold: FORE }), standLie: () => between('stand', 'lie', 'Stand → Lie', 1.1), lieStand: () => between('lie', 'stand', 'Lie → Stand', 1), sitLie: () => between('sit', 'lie', 'Sit → Lie', 1.1), lieSit: () => between('lie', 'sit', 'Lie → Sit', 1),
+    standSit: () => paces('stand', 'sit', 'Stand → Sit', 1.25, FORE, [[0.2, 0.1, 0.1, [0.45, 0]], [0.4, 0.3, 0.3, [0.45, 1]], [0.6, 0.58, 0.58, [1, 1]], [0.8, 0.85, 0.85, [1, 1]]]), sitStand: () => paces('sit', 'stand', 'Sit → Stand', 1.15, FORE, [[0.2, 0.16, 0.18, [0, 0]], [0.42, 0.44, 0.46, [0, 0.6]], [0.64, 0.74, 0.74, [1, 0.6]], [0.82, 0.92, 0.92, [1, 1]]]), standLie: () => paces('stand', 'lie', 'Stand → Lie', 1.35, FORE, [[0.22, 0.2, 0.2, [0, 0]], [0.44, 0.48, 0.48, [0, 0.9]], [0.64, 0.74, 0.74, [0.9, 0.9]], [0.82, 0.92, 0.92, [1, 1]]]), lieStand: () => paces('lie', 'stand', 'Lie → Stand', 1.25, FORE, [[0.2, 0.12, 0.12, [0, 0.1]], [0.42, 0.38, 0.38, [0.1, 1]], [0.62, 0.66, 0.66, [1, 1]], [0.82, 0.9, 0.9, [1, 1]]]),
+    sitLie: () => paces('sit', 'lie', 'Sit → Lie', 1.2, FORE, [[0.24, 0.2, 0.2, [0, 0.5]], [0.46, 0.46, 0.46, [0.6, 0.5]], [0.66, 0.74, 0.74, [0.6, 1]], [0.84, 0.93, 0.93, [1, 1]]]), lieSit: () => paces('lie', 'sit', 'Lie → Sit', 1.2, FORE, [[0.18, 0.1, 0.1, [0, 0.4]], [0.4, 0.34, 0.34, [0.5, 0.4]], [0.6, 0.62, 0.62, [0.5, 1]], [0.8, 0.88, 0.88, [1, 1]]]),
     standCrouch: () => between('stand', 'crouch', 'Stand → Crouch', 0.8), crouchStand: () => between('crouch', 'stand', 'Crouch → Stand', 0.8),
-    lieSleep: () => between('lie', 'sleep', 'Lie → Asleep', 1.6, { dx: 0 }), sleepLie: () => between('sleep', 'lie', 'Asleep → Lie', 1.2, { dx: 0 }),
+    lieSleep: () => between('lie', 'sleep', 'Lie → Asleep', 1.6), sleepLie: () => between('sleep', 'lie', 'Asleep → Lie', 1.2),
     stretching: () => visit('stand', 'stretch', 'Stretch', { time: 1.3, hold: 1.1, extra: { lid: 1 } }), scare: () => visit('stand', 'scared', 'Scared', { time: 0.34, hold: 0.9, back: 0.9 }), washing: () => wash('Wash'),
   };
   const out = {}; for (const id in MAKE) if (!only || only.includes(id)) try { out[id] = MAKE[id](); } catch (e) { console.warn('puppet: not made', id, e); }
@@ -175,8 +204,8 @@ export function grounded(P, drawn, list, FLOOR){
     out[id] = { ...q, T: T.map(r1), W: W.map(r1), legs }; }
   P.moved = was; return out;
 }
-// asleep: lying, his head down on his paws (made from Lie until it is one of his own positions)
+// asleep: as he lies, his front legs stretched a little further and his head down on them (made from Lie until it is one of his own positions)
 export function asleepFrom(P, lie, FLOOR){
-  const was = P.moved; P.moved = 0; let best = lie.head, d = 1e9; for (let h = lie.head; h < lie.head + 110; h += 1){ P.pose({ ...lie, head: h }); const e = Math.abs(P.spine.H[1] - (FLOOR - 50)); if (e < d){ d = e; best = h; } }
-  P.moved = was; return { ...structuredClone(lie), head: best, tailAt: { ...(lie.tailAt || {}), lid: 1 } };
+  const was = P.moved; P.moved = 0; P.pose(lie); const { T, W } = P.spine, W1 = [W[0] + 20, W[1] + 4], legs = {}; for (const n of ['front', 'frontFar']){ const X = P.legs[n].x; legs[n] = Object.fromEntries([X.length - 2, X.length - 1].map(i => [i, [X[i][0] + 60, X[i][1]]])); }
+  const q = P.place(P.place(lie, { T: T.slice(), W: W1, legs }), { H: [W1[0] + 78, FLOOR - 41] }); P.moved = was; return { ...q, tailAt: { ...(lie.tailAt || {}), lid: 1, paws: 1 } };   // (paws: his front legs from 3 down over his face)
 }

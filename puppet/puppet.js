@@ -4,8 +4,9 @@
    chain of points hung on it, stepped as small weights (position based dynamics): gravity, the muscles, then again and again the bones' lengths,
    the joints' limits and the floor. The floor comes last, so it always wins.
 
-   Points, as numbered in the user's drawing: a back leg's 1 is the hip, the point under the spine's own dot, fixed to the spine (hipSwings: it
-   swings on it); 2 knee, 3 hock, 4 ankle, 5 paw, 6 toe. A front leg's 1 is the spine's dot; 2 shoulder, 3 elbow, 4 wrist, 5 paw, 6 toe.
+   Points, as numbered in the user's drawing: a back leg's 1 is the spine's own dot, as a front leg's is (the user, 2027-01-02: "point 1 hip legback is not
+   point of the spine back. and it creates probles. i can not set the cat sitting good": it hung 103 units under the dot on a bone of its own, which had no
+   room as he sat. In the chain that bone is still the first, TOP long, so its points are numbered as drawn); 2 knee, 3 hock, 4 ankle, 5 paw, 6 toe. A front leg's 1 is the spine's dot; 2 shoulder, 3 elbow, 4 wrist, 5 paw, 6 toe.
 
    Angles are in degrees, clockwise on the screen (y down), for a cat facing right. A `from: 'spine'` joint is the bone's own direction measured
    from the spine's (0 toward the head, 90 toward the belly, 180 toward the tail), so they hold with the cat turned over too. Any other is how far
@@ -19,26 +20,26 @@ export const DEFAULTS = {
   carried: { hips: 1, bend: 1, neck: 1, legs: 0.8 },   // picked up: how heavy the hips are, how round the back goes, how far the head comes down, how firmly he holds his legs to him as he is moved about (0: they trail after him, 1: they only go where he goes)
   stretch: 0.05,        // the most a bone gives
   damp: 5,
-  hipSwings: false,
   size: { back: 1, front: 1 },   // a whole leg longer or shorter, its proportions kept
-  // each leg's bones, their proportions in one place (from the drawing). top: the spine's dot to the hip. (2–3 took length from 3–4, the two
+  // each leg's bones, their proportions in one place (from the drawing). (2–3 took length from 3–4, the two
   // together as long as drawn, split as in Gav's own legs: the user, 2026-12-31. As drawn they were 163.9 and 165.9, 127.9 and 239.3.
   // Then 1–2 took 30 from 2–3 on both legs, the same day: they were 104.3 and 187.3, 86 and 187.3.
-  // And point 3 halfway: 2–3 as long as 3–4, the two still as long together. They were 157.3 and 142.5, 157.3 and 179.9)
-  bones: { back: { top: 103.2, len: [134.3, 149.9, 149.9, 44.4, 45] }, front: { len: [116, 168.6, 168.6, 79.6, 53.5] } },
+  // And point 3 halfway: 2–3 as long as 3–4, the two still as long together. They were 157.3 and 142.5, 157.3 and 179.9. And the back leg's 1–2 took in the bone over it, 2027-01-02: 134.3 and 103.2, at a right angle nearly, are 171)
+  bones: { back: { top: 0.01, len: [171, 149.9, 149.9, 44.4, 45] }, front: { len: [116, 168.6, 168.6, 79.6, 53.5] } },
   // what each joint allows: [least, most] (the toe, 5–6: from square to 4–5 to 30° past straight, 90–210° between the two bones: the user, 2026-12-31)
   limits: {
-    back:  { top: [20, 175], j: [[0, 180], [0, 180], [-180, 0], [-90, 0], [-90, 30]] },
+    back:  { top: [20, 175], j: [[-10, 180], [0, 180], [-180, 0], [-90, 0], [-90, 30]] },
     front: { j: [[0, 180], [0, 180], [-180, -5], [-5, 90], [-90, 30]] },
   },
   // what the muscles pull toward: standing (the drawing), and lying on his back
   rest: {
-    stand: { back: { top: 134, j: [69.9, 78.7, -53.1, -35.5, -60] }, front: { j: [76.8, 59.6, -72.1, 9.7, -78] } },
-    onBack: { back: { top: 134, j: [75.4, 86.9, -97, -28.3, -62] }, front: { j: [81.8, 60.3, -118.5, 68.3, -62] } },
+    stand: { back: { top: 90, j: [111.6, 15.6, -31.7, -35.5, -60] }, front: { j: [76.8, 59.6, -72.1, 9.7, -78] } },
+    onBack: { back: { top: 90, j: [110.8, 32.4, -77.8, -28.3, -62] }, front: { j: [81.8, 60.3, -118.5, 68.3, -62] } },
   },
 };
+const TOP = 0.01;   // the back leg's bone over its 1, next to nothing
 // the settings as the page keeps them in this browser (its sliders'), or the start values: the cat page's Puppet stands by the same ones
-export const KEY = 'gav-puppet', V = 5;   // V: the settings' version, see loadSettings
+export const KEY = 'gav-puppet', V = 6;   // V: the settings' version, see loadSettings
 const fill = (d, s) => { if (s === undefined || s === null || typeof d !== typeof s) return structuredClone(d); if (d && typeof d === 'object') return Array.isArray(d) ? d.map((v, i) => fill(v, s[i])) : Object.fromEntries(Object.keys(d).map(k => [k, fill(d[k], s[k])])); return s; };
 export function loadSettings(){
   let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
@@ -52,6 +53,8 @@ export function loadSettings(){
   if (!(s.v >= 4)) for (const n of ['back', 'front']){ const b = cfg.bones[n].len, k = n === 'back' ? 134.3 / 291.6 : 116 / 273.3, t = b[0] + b[1]; if (b[0] / t < k){ b[0] = +(t * k).toFixed(1); b[1] = +(t - b[0]).toFixed(1); } }
   // (and before point 3 was halfway between 2 and 4)
   if (!(s.v >= 5)){ cfg.rest = structuredClone(DEFAULTS.rest); for (const n of ['back', 'front']){ const b = cfg.bones[n].len; b[1] = b[2] = +((b[1] + b[2]) / 2).toFixed(1); } }
+  // (and before the back leg's 1 was the spine's own dot: 1–2 is as long as from there to 2, as he stood)
+  if (!(s.v >= 6)){ const b = cfg.bones.back, k = cfg.size.back, l = b.len[0] * k; if (b.top > 1) b.len[0] = +(Math.sqrt(b.top ** 2 + l ** 2 + 2 * b.top * l * Math.cos(88.6 * Math.PI / 180)) / k).toFixed(1); b.top = TOP; cfg.rest = structuredClone(DEFAULTS.rest); cfg.limits.back.j[0][0] = Math.min(cfg.limits.back.j[0][0], DEFAULTS.limits.back.j[0][0]); }
   return { ...cfg, v: V };
 }
 export const SPINE = { T: [339, 71], W: [797, 88], a: 178, b: 280.7, head: { len: 161, at: -10.5 }, tail: { len: 273, at: 174.7 } };   // tail point, withers; the middle sits between, a and b from them
@@ -259,7 +262,7 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
     if (F.T2.k && [[F.W, H.W], [F.T2, H.T]].every(([E, q]) => Math.abs(E.y - q[1]) < 1.5 && Math.abs(E.v) < 40) && Math.abs(F.v[0]) < 12 && Math.abs(F.d - dh) < 1.5){
       const m = F.at[0] - (H.T[0] + H.W[0]) / 2; S.T = [H.T[0] + m, H.T[1]]; S.W = [H.W[0] + m, H.W[1]]; P.moved += m; P.fall = null; P.ease = { t: 0, to: Object.fromEntries(NAMES.map(n => { const L = P.legs[n]; return [n, P.hold ? L.rest : bellyUp() > 0 ? L.def.onBack : L.first]; })), from: Object.fromEntries(NAMES.map(n => [n, now(P.legs[n]).map(v => v[1])])) }; }
   }
-  const pawI = L => L.x.length - 2, hipFixed = L => L.def.back && !cfg.hipSwings;
+  const pawI = L => L.x.length - 2, hipFixed = L => L.def.back;
   function holdTop(L){
     L.x[0] = rootOf(L).slice(); L.w[0] = 0;
     if (hipFixed(L)){ const to = (P.hold && !P.carry ? L.rest : L.def.stand)[0][1] * (P.carry ? 1 - P.hw[0] - P.hw[1] : 1) + (P.carry ? P.hw.reduce((s, w, i) => s + (w ? w * P.holds[i].legs[L.name][0] * R : 0), 0) : 0); L.hip = L.hip === undefined ? to : L.hip + (to - L.hip) * 0.02; const a = spineDir(true) + L.hip; L.x[1] = [L.x[0][0] + Math.cos(a) * L.def.len[0] * (1 - P.hip), Math.min(L.x[0][1] + Math.sin(a) * L.def.len[0] * (1 - P.hip), FLOOR)]; L.w[1] = 0; }
@@ -318,6 +321,8 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
         L.x[pw] = [s.from[0] + (to - s.from[0]) * u, s.from[1] + (FLOOR - s.from[1]) * u - Math.sin(Math.PI * u) * STEP.up]; L.w[pw] = 0;
         if (s.t >= 1){ L.step = null; L.plant = to; } }
       if (L.plant !== null && !L.step){ L.x[pw] = [L.plant, FLOOR]; L.w[pw] = 0; }
+      // (in a position, a paw just over the floor stays where it is too while the spine is dragged, as far as its leg reaches: it swung round with his back, up in the air)
+      else if (L.stay && P.hold && P.drag && P.drag.spine && !L.step){ if (L.pull > 0.004) L.stay = null; else { L.x[pw] = L.stay.slice(); L.w[pw] = 0; } }
       for (let i = 1; i < N; i++) if (L.w[i]){
         const v = L.v[i]; v[1] += cfg.gravity * h * (P.hold && L.plant === null ? 1 - P.tone : 1) * (P.carry ? 1 - P.hw[0] - P.hw[1] : air ? 0 : 1); const k = Math.exp(-cfg.damp * h); v[0] *= k; v[1] *= k; L.x[i][0] += v[0] * h; L.x[i][1] += v[1] * h; }
       if (held > 0){ const q = P.drag.at, x = L.x[held], dx = q[0] - x[0], dy = Math.min(q[1], FLOOR) - x[1], d = Math.hypot(dx, dy), k = (d ? Math.min(d * 0.3, 26) / d : 0) * Math.max(clamp(1 - Math.max(L.pull, L.push - 0.01) / 0.008, 0, 1), P.held != null ? 0.3 : 0);   // (no further than the leg can follow; hanging, never stuck: a joint at its limit gives the moment it is dragged the other way)
@@ -425,6 +430,29 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
     L.plant = bellyUp() < 0 && L.x[pw][1] > FLOOR - 4 ? L.x[pw][0] : null; L.cr = crouch(L); L.home = (L.x[pw][0] - rootOf(L)[0]) * side() - L.cr; }
   const pose1 = v => +v.toFixed(1), at0 = q => [pose1(q[0] - P.moved), pose1(q[1])], taken = () => { const f = P.carry || P.fall || P.low, h = f ? f.home : S, own = P.hold && (f || P.ease);   // (carried, falling or landing: the position he comes back to, never how he hangs)
     return { T: at0(h.T), W: at0(h.W), head: pose1(S.head / R), legs: Object.fromEntries(NAMES.map(n => [n, (own ? P.legs[n].rest : now(P.legs[n])).map(a => pose1(a[1] / R))])) }; };
+  /* several points put somewhere at once, from a position as it was (base: taken's): want { T, W, H, legs: { back: { 2: [x, y] } } }, where he is now. The legs are bent
+     to it within their limits, the points asked for first, then the paws (they stay where they were; one well off the floor goes with its leg), then the rest */
+  function place(base, want){
+    pose(base, P.held); const was = Object.fromEntries(NAMES.map(n => [n, P.legs[n].x.map(q => q.slice())])), T0 = S.T.slice(), W0 = S.W.slice(), low = q => [q[0], Math.min(q[1], FLOOR - LOW)], head = S.head, legs = {}, slope = [spineDir(false), spineDir(true)];
+    if (want.T) S.T = low(want.T); if (want.W) S.W = low(want.W); placeSpine(); if (want.H) S.head = clamp(wrap(dirOf(S.W, want.H) - dirOf(S.M, S.W), 0), -1.6, 1.6); else S.head = head; placeSpine();
+    for (const n of NAMES){
+      const L = P.legs[n], W = (want.legs || {})[n] || {}, back = L.def.back, r0 = back ? T0 : W0, r1 = rootOf(L), go = [r1[0] - r0[0], r1[1] - r0[1]], asked = Object.keys(W).length; legs[n] = base.legs[n];
+      if (!asked && hyp(r0, r1) < 0.05 && Math.abs(wrap(spineDir(back) - slope[+back])) < 1e-4) continue;
+      const pw = pawI(L), X0 = was[n], air = X0[pw][1] < FLOOR - 60, first = back ? 1 : 0, m = L.def.len.length, lims = L.def.lim.map(l => l[1]), dir = spineDir(back), moved = W[pw] && [W[pw][0] - X0[pw][0], W[pw][1] - X0[pw][1]];
+      const aim = X0.map((q, i) => i <= first ? null : W[i] ? [W[i], 3] : i > pw && moved ? [[q[0] + moved[0], q[1] + moved[1]], 0.6] : i >= pw ? [air ? [q[0] + go[0], q[1] + go[1]] : q, 1] : [air || !asked ? [q[0] + go[0] * 0.5, q[1] + go[1] * 0.5] : q, 0.08]);
+      const at = q => { let a = 0, p = r1; const X = [p]; for (let i = 0; i < m; i++){ a = L.def.stand[i][0] ? dir + q[i] : a + q[i]; p = [p[0] + Math.cos(a) * L.def.len[i], p[1] + Math.sin(a) * L.def.len[i]]; X.push(p); } return X; };
+      const err = q => { const X = at(q), e = []; aim.forEach((t, i) => { if (t) e.push((X[i][0] - t[0][0]) * t[1], (X[i][1] - t[0][1]) * t[1]); }); for (let i = first + 1; i < X.length; i++) e.push(Math.max(0, X[i][1] - lowest(L, i)) * 15); for (let i = first; i < m; i++){ const [lo, hi] = lims[i]; e.push((q[i] < lo ? lo - q[i] : q[i] > hi ? hi - q[i] : 0) * 400, (q[i] - q0[i]) * 0.5); } return e; }, sum = e => e.reduce((t, v) => t + v * v, 0);
+      const q0 = now(L).map(v => v[1]); let q = q0.slice(), e = err(q), c = sum(e), lam = 1e-2;
+      for (let it = 0; it < 60; it++){
+        const J = []; for (let k = first; k < m; k++){ const p = q.slice(); p[k] += 1e-4; J.push(err(p).map((v, i) => (v - e[i]) / 1e-4)); }
+        const K = J.length, A = J.map((a, x) => [...J.map((b, y) => a.reduce((t, v, i) => t + v * b[i], 0) * (x === y ? 1 + lam : 1)), -a.reduce((t, v, i) => t + v * e[i], 0)]);
+        for (let x = 0; x < K; x++) for (let y = 0; y < K; y++) if (y !== x){ const f = A[y][x] / (A[x][x] || 1e-9); for (let z = x; z <= K; z++) A[y][z] -= f * A[x][z]; }
+        const p = q.slice(); for (let k = 0; k < K; k++) p[first + k] += clamp(A[k][K] / (A[k][k] || 1e-9), -0.3, 0.3); const e1 = err(p), c1 = sum(e1);
+        if (c1 < c){ const end = c - c1 < 1e-6 * c; q = p; e = e1; c = c1; lam = Math.max(lam / 4, 1e-7); if (end) break; } else { lam *= 5; if (lam > 1e7) break; } }
+      legs[n] = q.map((v, i) => pose1((i < first ? v : clamp(v, lims[i][0], lims[i][1])) / R));
+    }
+    const out = { ...base, T: at0(S.T), W: at0(S.W), head: pose1(S.head / R), legs }; pose(out, P.held); return out;
+  }
   const SPINE_D = hyp(SPINE.T, SPINE.W), SPINE_A = dirOf(SPINE.T, SPINE.W);
 
   // ---- a move: frames ({ t: when, T, W, head, legs, tailAt? }) gone through, each hit exactly. Between them the spine and the joints go along one
@@ -465,9 +493,9 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
   Object.assign(P, { step, reset, define: () => { define(); for (const n in P.legs) P.legs[n].def = legDef[kind(n)]; }, bellyUp,
     // what may be dragged, by the names the page gives them: 'T','M','W','H','E', or a leg's point { leg, i }. A leg's own top drags the spine
     // { body: true }: him, picked up by the spot at (see CARRY)
-    grab(id, at){ if (id.body){ if (onFloor()){ P.low = lowAt(at); P.held = null; P.drag = { body: true, at: at.slice() }; return; } pickUp(at); P.low = null; P.held = null; P.ease = P.film = null; P.drag = { body: true, at: at.slice() }; return; } if (P.low){ S.T = P.low.home.T.slice(); S.W = P.low.home.W.slice(); P.low = null; placeSpine(); } P.ease = P.film = null; P.carry = P.fall = null; const top = id.leg && (id.i === 0 || kind(id.leg) === 'back' && id.i === 1 && !cfg.hipSwings);
-      P.turn = null; P.drag = top ? { spine: kind(id.leg) === 'back' ? 'T' : 'W', off: id.i ? [S.T[0] - P.legs[id.leg].x[1][0], S.T[1] - P.legs[id.leg].x[1][1]] : [0, 0] } : id.leg ? { leg: id.leg, i: id.i } : { spine: id.spine, all: id.all }; P.dragTo(at); },
-    dragTo(at){ const D = P.drag; if (D) D.at = D.off ? [at[0] + D.off[0], at[1] + D.off[1]] : at.slice(); }, drop(){ const D = P.drag; P.drag = null; if (P.low) return; if (P.carry){ letGo(); return; } if (P.hold && D) keepRest(); }, pose, taken,
+    grab(id, at){ if (id.body){ if (onFloor()){ P.low = lowAt(at); P.held = null; P.drag = { body: true, at: at.slice() }; return; } pickUp(at); P.low = null; P.held = null; P.ease = P.film = null; P.drag = { body: true, at: at.slice() }; return; } if (P.low){ S.T = P.low.home.T.slice(); S.W = P.low.home.W.slice(); P.low = null; placeSpine(); } P.ease = P.film = null; P.carry = P.fall = null; const top = id.leg && (id.i === 0 || kind(id.leg) === 'back' && id.i === 1);
+      P.turn = null; P.drag = top ? { spine: kind(id.leg) === 'back' ? 'T' : 'W', off: id.i ? [S.T[0] - P.legs[id.leg].x[1][0], S.T[1] - P.legs[id.leg].x[1][1]] : [0, 0] } : id.leg ? { leg: id.leg, i: id.i } : { spine: id.spine, all: id.all }; for (const n of NAMES){ const L = P.legs[n], q = L.x[pawI(L)]; L.stay = P.hold && P.held == null && P.drag.spine && L.plant === null && bellyUp() < 0 && q[1] > FLOOR - 60 ? q.slice() : null; } P.dragTo(at); },
+    dragTo(at){ const D = P.drag; if (D) D.at = D.off ? [at[0] + D.off[0], at[1] + D.off[1]] : at.slice(); }, drop(){ const D = P.drag; P.drag = null; if (P.low) return; if (P.carry){ letGo(); return; } if (P.hold && D) keepRest(); }, pose, taken, place,
     setHold(on){ if (on && !P.hold) keepRest(); P.hold = on; },
     angle: (n, i) => { const L = P.legs[n], [sp, [lo, hi]] = L.def.lim[i]; return jointAt(L, i, sp, (lo + hi) / 2) / R; } });
   reset(); return P;

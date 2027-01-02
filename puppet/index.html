@@ -54,8 +54,8 @@ const bones = {}, dots = [], WIDE = { back: [9, 9, 12, 12, 12, 12], front: [9, 9
 for (const n of ['back', 'front']) bones[n] = WIDE[n].map(w => el('line', { class: 'bone', 'stroke-width': w }));
 const grabLine = el('path', { fill: 'none', stroke: 'transparent', 'stroke-width': 30, style: 'cursor:move' }), spine = el('path', { fill: 'none', stroke: '#000', 'stroke-width': 8, 'pointer-events': 'none' });
 const dot = (id, num, at) => { const hit = el('circle', { r: 20, fill: 'transparent', style: 'cursor:grab' }), c = el('circle', { r: 8.5, class: 'dot', 'pointer-events': 'none' }), t = el('text', { class: 'num' }); t.textContent = num; dots.push({ id, c, hit, t, at }); hit.addEventListener('pointerdown', e => start(e, id)); };
-for (const k of ['E', 'H', 'T', 'W']) dot({ spine: k }, k === 'W' ? '1' : '', () => P.spine[k]);
-for (let i = 1; i < 7; i++) dot({ leg: 'back', i }, String(i), () => P.legs.back.x[i]);
+for (const k of ['E', 'H', 'T', 'W']) dot({ spine: k }, k === 'W' || k === 'T' ? '1' : '', () => P.spine[k]);
+for (let i = 2; i < 7; i++) dot({ leg: 'back', i }, String(i), () => P.legs.back.x[i]);
 for (let i = 1; i < 6; i++) dot({ leg: 'front', i }, String(i + 1), () => P.legs.front.x[i]);
 grabLine.addEventListener('pointerdown', e => start(e, { body: true }));
 const f = v => v.toFixed(1), pt = q => `${f(q[0])} ${f(q[1])}`;
@@ -95,7 +95,6 @@ function panel(){
   slider(w, 'Held in the middle: back’s bend', 0.35, 1.3, 0.05, () => cfg.carried.bend, v => cfg.carried.bend = v, pct);
   slider(w, 'Held in the middle: head drops', 0, 2, 0.05, () => cfg.carried.neck, v => cfg.carried.neck = v, pct);
   slider(w, 'Bones stretch', 0, 0.2, 0.01, () => cfg.stretch, v => cfg.stretch = v, pct);
-  const c = document.createElement('label'); c.className = 'chk'; c.innerHTML = '<input type="checkbox">Back point 1 swings on the spine'; c.firstChild.checked = cfg.hipSwings; c.firstChild.onchange = e => { cfg.hipSwings = e.target.checked; P.reset(); save(); }; w.append(c);
   // a joint's limits, as the angle between its two bones (180: straight). way: which way it bends (see puppet.js)
   const L = box('Limits', true), SPINE = 0, J = { back: [['1–2 to the spine', SPINE], ['2–3 to 1–2', 1], ['3–4 to 2–3', -1], ['4–5 to 3–4', -1], ['5–6 to 4–5', -1]], front: [['1–2 to the spine', SPINE], ['2–3 to 1–2', 1], ['3–4 to 2–3', -1], ['4–5 to 3–4', 1], ['5–6 to 4–5', -1]] };
   for (const n of ['back', 'front']) J[n].forEach(([name, way], i) => { const lim = cfg.limits[n].j[i];
