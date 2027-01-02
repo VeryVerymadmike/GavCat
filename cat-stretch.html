@@ -524,7 +524,7 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
 
 <div id="colEdge" title="Panel width" aria-hidden="true" hidden></div>
 <button id="showBtn" class="btn" type="button" hidden>Controls</button>
-<div id="pages" hidden><span id="saved" role="status" tabindex="0"></span><div class="seg"><button type="button" data-page="cat" aria-pressed="true">Cat</button><select id="coatPick" aria-label="Which cat" title="Which cat"><option value="puppet">Puppet</option><option value="siamese">Siamese</option><option value="black">Black</option></select><button type="button" data-page="fur" aria-pressed="false">Fur</button><button type="button" data-page="map" aria-pressed="false">Map</button><button type="button" data-page="edit" aria-pressed="false" title="The panel's Animation, Eyes and Tongue">Animation</button><button type="button" data-page="test" aria-pressed="false" title="The animation tester: walk and run as the files have them">Test</button><button type="button" data-page="puppet" aria-pressed="false" title="The Puppet's controller: his forces, limits and lengths">Controller</button></div></div>
+<div id="pages" hidden><span id="saved" role="status" tabindex="0"></span><div class="seg"><button type="button" data-page="cat" aria-pressed="true">Cat</button><select id="coatPick" aria-label="Which cat" title="Which cat"><option value="siamese">Siamese</option><option value="black">Black</option><option value="old">Old Gav (reference)</option></select><button type="button" data-page="fur" aria-pressed="false">Fur</button><button type="button" data-page="map" aria-pressed="false">Map</button><button type="button" data-page="edit" aria-pressed="false" title="The panel's Animation, Eyes and Tongue">Animation</button><button type="button" data-page="test" aria-pressed="false" title="The animation tester: walk and run as the files have them">Test</button><button type="button" data-page="puppet" aria-pressed="false" title="The Puppet's controller: his forces, limits and lengths">Controller</button></div></div>
 <aside class="panel" id="panel" aria-label="Animation controls">
   <div class="head" id="dragHandle" title="Drag left or right · double-click to collapse">
     <span class="grip" aria-hidden="true"></span>
@@ -2889,8 +2889,9 @@ if (saved && saved.spineSpot !== 1){ fitSpot(saved); saved.spineSpot = 1; }
 if (saved && saved.spineLegs !== 1){ fitSpineLegs(saved); saved.spineLegs = 1; }
 if (saved && saved.spineBow !== 1){ fitBow(saved); saved.spineBow = 1; }
 if (PHONE) saved = null;   // the phone always shows the cat as pushed, never what this browser kept
+function phoneOwn(){ if (PHONE){ S.ground = 5; S.routine = false; S.auto = false; } }
 eyeLineOld(saved); if (saved) Object.assign(S, saved);
-if (PHONE){ S.ground = 5; S.routine = false; S.auto = false; }   // (the bar of moves is the floor's edge: no floor left under him; he moves only when a button
+phoneOwn();   // (the bar of moves is the floor's edge: no floor left under him; he moves only when a button
                                                                // is tapped, and holds where the move ends)
 // the run's moments: their paws' turns brought once within what the run shows (RUN_FIT.paw), so dragging point 5 moves the paw
 // from where it is seen (some were round the back, -250°, and dragging them showed nothing)
@@ -3159,23 +3160,24 @@ async function pageShow(name){
   pagesMark();
   while (SAVED.cat && SAVED.cat.state === 'busy') await new Promise(r => setTimeout(r, 60));   // (what was changed here just now: written first)
   if (PAGES.open !== name) return;
-  const at = S.savedAt || 0, P = SUB_PAGES[name];
+  const at = (S.savedAt || 0) + '/' + (PUP.saves || 0), P = SUB_PAGES[name];   // (a position or an animation of his saved counts as well)
   if (!PAGES.el[name]){ const f = PAGES.el[name] = document.createElement('iframe'); f.className = 'subPage on'; f.id = name + 'Page'; f.title = P.title; f.src = P.src; document.body.appendChild(f); }
   else if (P.cat && at !== PAGES.at[name]) PAGES.el[name].contentWindow.location.reload();
   PAGES.at[name] = at;
 }
-// the Puppet is the main cat (the user, 2027-01-01): the page opens with him. With another one picked, a refresh of that tab keeps that one
+// the Puppet is the cat, Siamese and Black are his colours (the user, 2027-01-02: "seamese and black ae just cat colors we dress the skeleton"). Gav's old rig is there
+// for reference, picked as Old Gav: a refresh of that tab keeps it
 function pupAway(v){ try { if (v === undefined) return sessionStorage.getItem('gav-away') === '1'; if (v) sessionStorage.setItem('gav-away', '1'); else sessionStorage.removeItem('gav-away'); } catch (e) {} return !!v; }
 function coatPickMark(){   // (the switch's first button is the cat shown, by name)
   const s = $('coatPick'); if (!s) return;
-  s.value = PUP.on ? 'puppet' : S.coat; if (s.selectedOptions[0]) $('pages').querySelector('[data-page=cat]').textContent = s.selectedOptions[0].text;
+  s.value = pupCan() && pupAway() ? 'old' : S.coat; if (s.selectedOptions[0]) $('pages').querySelector('[data-page=cat]').textContent = s.selectedOptions[0].text;
 }
 function pagesStart(){
   if (WALL) return;
   $('pages').hidden = false; savedNote('cat', '', 'Every change is written into the project');
   $('pages').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.getAttribute('aria-pressed') !== 'true') pageShow(b.dataset.page); };
-  coatPickMark(); $('coatPick').onchange = e => { const c = e.target.value; if (c === 'puppet'){ pupAway(false); pupShow(true); return; } pupAway(true); if (PUP.on) pupShow(false); coatSwitch(c); save(); coatPickMark(); };
-  if (!pupCan()) $('coatPick').querySelector('[value=puppet]').remove(); else if (!pupAway()) pupShow(true);
+  coatPickMark(); $('coatPick').onchange = e => { const c = e.target.value, old = c === 'old'; pupAway(old); if (pupCan() && PUP.on === old) pupShow(!old); if (!old){ coatSwitch(c); save(); } coatPickMark(); };
+  if (!pupCan()) $('coatPick').querySelector('[value=old]').remove(); else if (!pupAway()) pupShow(true);
   const h = location.hash.slice(1); pageShow(SUB_PAGES[h] || h === 'edit' ? h : h === 'anim' ? 'test' : ['shape', 'eyes', 'tongue'].includes(UI.tab) ? 'edit' : null);
 }
 // (projN: changes made, projDone: up to which one the file has; a refresh while they differ would lose the rest: see the beforeunload below)
@@ -3205,6 +3207,7 @@ if (location.protocol.startsWith('http')) fetch('__edit', { cache:'no-store' }).
   S = { ...DEFAULTS, shapes: freshShapes(), states: structuredClone(DEFAULTS.states || {}) }; coatInit(); furTick(); syncInputs(); syncShapeInputs(); applyColors(); layout(); setLook('round', Infinity); edSelect(edId);
   if (ANIMPAGE){ Object.assign(S, ANIM_QUIET); return; }   // (the tester's cat: the project's, never saved, moving only as the tester says)
   if (FURPAGE) return;   // (the fur page's cat: the project's, never saved)
+  if (WALL){ phoneOwn(); wallOwn(); return; }   // (the wallpaper and the phone: as they are shown, nothing saved. Started over here, the phone's cat moved by himself and lost his colour)
   toProject = true; pagesStart(); undoReset();
 }).catch(() => {});
 
@@ -9515,7 +9518,7 @@ addEventListener('pointerdown', e => {
    k: units of the cat for one of the puppet's. far: how much further forward the far legs stand (the puppet's units) */
 const PUP = { dir:1, sx:null, plan:[], until:0, spin:null, playing:null, on:false, ready:false, mod:null, P:null, k:0.262, far:145, x0:161, tail:{}, roll:0, sole:9.5, gap:6, lay:0, fit:{ key:'' }, drag:null, move:null, frame:null, due:0, undo:[], near:0, G:null, KEY:'gav-puppet-cat', TAIL:['spE', 'spTt', 'spEt'] };
 // (the app's own copy of the page has no files beside it: build.sh puts his solver, positions and animations into index.html, PUP_MOD and PUP_DATA)
-const pupCan = () => (location.protocol.startsWith('http') || !!window.PUP_MOD) && !FURPAGE && !ANIMPAGE;
+const pupCan = () => (location.protocol.startsWith('http') || !!window.PUP_MOD);
 const pupFile = (name, own) => location.protocol.startsWith('http') ? fetch('puppet/' + name, { cache:'no-store' }).then(r => r.json()).catch(e => { if (own) return structuredClone(own); throw e; }) : Promise.resolve(structuredClone(own || {})), PUP_OWN = window.PUP_DATA || {};
 const pupOn = () => PUP.on && PUP.ready && !shapeOpen && !tgEditing && (PAGES.mode !== 'anim' || !$('tab-shape').hidden);
 const pupSpine = () => [(PUP.mod.SPINE.T[0] + PUP.mod.SPINE.W[0]) / 2, PUP.mod.FLOOR];   // what of the puppet's stands at x0 on the floor
@@ -9523,7 +9526,7 @@ const pupOut = q => { const o = pupSpine(); return [PUP.x0 + (q[0] - o[0]) * PUP
 const pupIn = q => { const o = pupSpine(); return [o[0] + (q[0] - PUP.x0) / PUP.k, o[1] + (q[1] - CAT_BOX.floor + 0.5 + PUP.sole - PUP.lay) / PUP.k]; };
 const pupTurn = (q, c, a) => { const n = Math.cos(a), m = Math.sin(a), x = q[0] - c[0], y = q[1] - c[1]; return [c[0] + x * n - y * m, c[1] + x * m + y * n]; };
 // (he is the one shown under Animation: his skeleton is there all the time, as Gav's is, with the same Skeleton and Controls switches)
-const pupAnim = () => PUP.on && PAGES.mode === 'anim' && !$('tab-shape').hidden;
+const pupAnim = () => PUP.on && (FURPAGE || PAGES.mode === 'anim' && !$('tab-shape').hidden);   // (the fur page's: held still in the middle, close up)
 /* Animation never opens on nothing: the last animation (and frame) or main pose worked on is there again, its frames in the panel and its skeleton on the
    stage, for whichever cat is picked (the user, 2026-12-31: "i now do not see frame editing animations and controllers and skeleton on none") */
 function animReopen(){
@@ -9574,7 +9577,7 @@ function pupCfgSave(){ const q = PUP.poses && PUP.poses.stand; if (!q || !toProj
 async function pupGround(){
   if (!toProject) return; const list = Object.fromEntries(Object.entries(PUP.poses).filter(([n]) => !PUP_AIR.includes(n) && !['stand', 'sit', 'spine'].includes(n)));
   try { const far = { far: PUP.far }, g = (await pupMaker()).grounded(PUP.mod.makePuppet(PUP.cfg, far), PUP.mod.makePuppet(structuredClone(PUP.mod.DEFAULTS), far), list, PUP.mod.FLOOR); for (const n in g){ PUP.poses[n] = g[n]; pupSend(n, g[n]); } return Object.keys(g); } catch (e) { console.warn('puppet: positions', e); } }
-const pupSend = (name, pose) => fetch('puppet/__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name, pose }) }).then(r => { if (!r.ok) return false; const k = pupKept(); if (JSON.stringify(k[name]) === JSON.stringify(pose)){ delete k[name]; pupKeptPut(k); } return true; }).catch(() => false);
+const pupSend = (name, pose) => (PUP.saves = (PUP.saves || 0) + 1, fetch('puppet/__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name, pose }) }).then(r => { if (!r.ok) return false; const k = pupKept(); if (JSON.stringify(k[name]) === JSON.stringify(pose)){ delete k[name]; pupKeptPut(k); } return true; }).catch(() => false));
 /* His own body (the user, 2027-01-01: "i basicly want to stay with puppit and make it main cat. seamic is only left for reference"): the widths and the build
    he is drawn with, in every position, kept with Stand in the same file (build). A copy of the Siamese's Stand, taken once; from then on neither changes the
    other. What is the face's (eyes, ears, head, markings) is still shared, as its tabs are. His circles are dragged on him (PUP_RINGS): a leg's at 2, front
@@ -9623,7 +9626,7 @@ const pupPaneMark = () => { for (const b of $('pupPoses').children) b.classList.
 // the edit server has it
 const pupMvKept = () => { try { return JSON.parse(localStorage.getItem('gav-puppet-moves') || '{}') || {}; } catch (e) { return {}; } };
 const pupMvPut = o => { try { if (Object.keys(o).length) localStorage.setItem('gav-puppet-moves', JSON.stringify(o)); else localStorage.removeItem('gav-puppet-moves'); } catch (e) {} };
-async function pupMvSend(id){ const move = PUP.moves[id], was = JSON.stringify(move);
+async function pupMvSend(id){ PUP.saves = (PUP.saves || 0) + 1; const move = PUP.moves[id], was = JSON.stringify(move);
   try { const r = await fetch('puppet/__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name: id, move }) }); if (!r.ok) return false; const k = pupMvKept(); if (JSON.stringify(k[id]) === was){ delete k[id]; pupMvPut(k); } return true; } catch (e) { return false; } }
 async function pupMovesLoad(){
   if (PUP.moves) return; PUP.moves = {}; try { PUP.moves = await pupFile('moves.json', PUP_OWN.moves); } catch (e) {}
@@ -9635,7 +9638,7 @@ async function pupMovesLoad(){
 }
 // his moves as puppet/maker.js makes them (the walk and the run from the video cat's), for his bones and his positions as they are now. A move with a loop: its frames are in three parts (part: in,
 // setting off; loop, one stride, gone through as often as there is room; out, stopping); loop: { t: from its last frame on to its first, dx: a stride }
-const PUP_MADE = ['walk', 'run', 'jump', 'hop', 'standSit', 'sitStand', 'standLie', 'lieStand', 'sitLie', 'lieSit', 'lieSleep', 'sleepLie', 'standCrouch', 'crouchStand', 'stretching', 'washing', 'scare'];
+const PUP_MADE = ['walk', 'run', 'jump', 'hop', 'standSit', 'sitStand', 'standLie', 'lieStand', 'sitLie', 'lieSit', 'lieSleep', 'sleepLie', 'standCrouch', 'crouchStand', 'stretching', 'washing', 'scare', 'sitSpine', 'spineSit', 'kicking', 'tilting'];
 async function pupMade(ids){ return (await pupMaker()).makeMoves(PUP.mod.makePuppet(PUP.cfg, { far: PUP.far }), PUP.poses, PUP.mod.FLOOR, ids); }
 async function pupRemake(ids){ const M = await pupMade(ids); Object.assign(PUP.moves, M); if (!toProject) return; const k = pupMvKept(); Object.assign(k, M); pupMvPut(k); for (const id in M) await pupMvSend(id); }
 // (made for longer legs: a front paw that both its ends have on the floor hangs over it all the way between)
@@ -9687,11 +9690,16 @@ function pupWay(from, to){   // the first animation on the shortest way there
   while (Q.length){ const a = Q.shift(); for (const [id, m] of Object.entries(PUP.moves)) if (m.from === a && m.to !== a && !(m.to in seen)){ seen[m.to] = seen[a] || id; if (m.to === to) return seen[to]; Q.push(m.to); } }
   return null; }
 const pupSpin = done => { PUP.spin = { t: 0, done }; };
-function pupGo(s, pose){ if (PUP.pose === pose) return false; PUP.plan.unshift(s); const w = pupWay(PUP.pose, pose); if (PUP.pose === 'spine' && PUP.P.bellyUp() > 0){ PUP.P.turnOver(); PUP.pose = 'up'; } else if (!w || !pupPlay(w)) pupBlend(pose, 0.6); return true; }   // (true: on his way there first)
+function pupGo(s, pose){ if (PUP.pose === pose) return false; PUP.plan.unshift(s); const w = pupWay(PUP.pose, pose); if (!w && PUP.pose === 'spine' && PUP.P.bellyUp() > 0){ PUP.P.turnOver(); PUP.pose = 'up'; } else if (!w || !pupPlay(w)) pupBlend(pose, 0.6); return true; }   // (true: on his way there first)
 function pupAhead1(s, id, to){   // off along the floor, to a place on the stage (0 … 1) or as far as there is room
   const m = PUP.moves[id]; if (!m) return false; if (pupGo(s, 'stand')) return true;
   const k = catScale() * PUP.k, least = m.dx * k; let d = to === undefined ? null : clamp(to, pupEdge() / stageW, 1 - pupEdge() / stageW) * stageW - PUP.sx * stageW;
   if (d === null){ const f = screenFacing(PUP.dir); d = pupRoom(f) >= least ? f * pupRoom(f) : -f * pupRoom(-f); }
+  // (a narrow screen, as a phone's: no room either way from the middle of it, but there is from one end: he goes there first)
+  if (to === undefined && Math.abs(d) < least * 0.98){
+    const n = (s.extra && s.extra.far) || 0, side = pupRoom(1) < pupRoom(-1) ? 1 : -1, room = pupRoom(side), need = least - pupRoom(-side); if (n > 2 || room + pupRoom(-side) < least) return false;
+    const L = ['hop', 'jump', 'walk'].filter(i => PUP.moves[i] && PUP.moves[i].dx * k <= room), by = L.find(i => PUP.moves[i].dx * k >= need) || L[L.length - 1]; if (!by) return false;
+    PUP.plan.unshift({ along: by, way: side }, { ...s, extra: { ...s.extra, far: n + 1 } }); return pupDo(PUP.plan.shift()); }
   if (Math.abs(d) < least * 0.6) return false; const way = Math.sign(d); if (pupRoom(way) < least * 0.98) return false;
   if (way !== screenFacing(PUP.dir)){ PUP.plan.unshift(s); pupSpin(); return true; }
   const go = pupLoops(m) ? m.loop.dx * k : 0, n = go ? clamp(1 + Math.min(Math.round((Math.abs(d) - least) / go), Math.floor((pupRoom(way) - least) / go)), 1, 12) : 1; return pupPlay(id, { n }); }
@@ -9700,6 +9708,8 @@ function pupDo(s){   // false: nothing to do
   if (s.rest) return rest(0, s.rest);
   if (s.pose) return pupGo(s, s.pose) || (PUP.plan[0] && PUP.plan[0].rest ? false : rest(0, 1));
   if (s.play){ const m = PUP.moves[s.play]; if (!m) return false; if (pupGo(s, m.from)) return true; if ((m.dx || 0) > 400) return pupAhead1(s, s.play); return pupPlay(s.play, pupLoops(m) ? { n: 4 } : {}); }
+  if (s.along){ if (screenFacing(PUP.dir) !== s.way){ PUP.plan.unshift(s); pupSpin(); return true; } return pupPlay(s.along, { n: 1 }); }
+  if (s.turn){ if (pupGo(s, 'stand')) return true; pupSpin(); return true; }
   if (s.face){ if (screenFacing(PUP.dir) === s.face) return false; if (pupGo(s, 'stand')) return true; pupSpin(); return true; }
   if (s.hold){ if (pupGo(s, PUP_AS[s.hold] || 'sit')) return true; return rest(rndIn(s.min)); }
   if (s.sleep || s.nap){ if (pupGo(s, 'sleep')) return true; if (s.sec) return rest(0, s.sec); if (s.sleep){ routine.asleep = true; routine.sleepUntil = now + sleepFor(dayNow(now)) * 6e4; } return rest(Math.max(0.2, Math.min(30, (routine.sleepUntil - now) / 6e4))); }
@@ -9707,13 +9717,16 @@ function pupDo(s){   // false: nothing to do
   switch (s.move){
     case 'walk': case 'walkLow': return pupAhead1({ move: s.move, extra: x }, 'walk', x.to);
     case 'run': case 'walkrun': return pupAhead1({ move: s.move, extra: x }, 'run', x.to);
-    case 'jump': case 'hop': return pupAhead1({ move: s.move, extra: x }, s.move, x.to);
+    case 'jump': case 'jumpFar': case 'hop': return pupAhead1({ move: s.move, extra: x }, s.move === 'hop' ? 'hop' : 'jump', x.to);
+    case 'scare': return pupGo(s, 'stand') || pupPlay('scare');
     case 'stretch': return pupGo(s, 'stand') || pupPlay('stretching');
     case 'groom': return pupGo(s, 'sit') || pupPlay('washing', { n: x.licks || Math.round(rnd(4, 9)) });
     case 'nap': PUP.plan.unshift({ hold:'lie', min:[0.05, 0.1] }); return pupDo({ sleep: true, sec: sec(S.napTime, 20) }) || true;
-    case 'face': case 'watch': case 'poke': PUP.plan.unshift({ rest: sec(S.watchTime, 5) }); return pupGo({ rest: 0.1 }, 'sit') || true;
-    case 'spine': { if (pupGo(s, 'stand')) return true; const roll = 450 * catScale() * PUP.k, f = screenFacing(PUP.dir); if (pupRoom(-f) < roll && pupRoom(f) >= roll){ PUP.plan.unshift(s); pupSpin(); return true; }   // (he rolls over backward: turned first where there is no room behind him)
-      PUP.P.turnOver(); PUP.pose = 'spine'; PUP.plan.unshift({ rest: rnd(3, 6) }, { pose:'stand' }); return true; }
+    case 'face': if (pupGo(s, 'sit')) return true; PUP.plan.unshift({ rest: sec(S.watchTime, 5) * 0.5 }); return pupPlay('tilting');
+    case 'watch': case 'poke': PUP.plan.unshift({ rest: sec(S.watchTime, 5) }); return pupGo({ rest: 0.1 }, 'sit') || true;
+    case 'spine': { if (PUP.pose === 'spine') return pupPlay('kicking', { n: 3 }); if (pupGo(s, 'sit')) return true; const roll = 560 * catScale() * PUP.k, f = screenFacing(PUP.dir);   // (he rolls over backward: turned first where there is no room behind him)
+      if (pupRoom(-f) < roll && pupRoom(f) >= roll){ PUP.plan.unshift(s); return pupGo({ rest: 0.1 }, 'stand') ? (PUP.plan.splice(1, 0, { turn: 1 }), true) : (pupSpin(), true); }
+      PUP.plan.unshift({ rest: 0.6 }, { play:'kicking' }, { rest: rnd(2, 5) }, { play:'kicking' }, { rest: 0.5 }, { pose:'sit' }); return pupPlay('sitSpine'); }
     case 'turn': if (pupGo(s, 'stand')) return true; pupSpin(); return true;
     case 'stand': case 'sit': case 'lie': return pupGo({ rest: 0.1 }, s.move);
   }
@@ -9725,7 +9738,7 @@ function pupPlan(){   // nothing left to do: what comes next
   const kind = pickNext(); lastMove = kind; PUP.plan = [...(kind ? [{ move: kind }] : []), { rest: S.idleTime * (0.7 + Math.random() * 0.6) }];
 }
 function pupTick(){
-  if (pupAnim()){ if (PUP.plan.length || PUP.spin) pupStop(); if (PUP.pose === 'up') PUP.pose = 'stand'; return; } if (!playing || pupBusy() || !PUP.moves) return;
+  if (pupAnim()){ if (PUP.plan.length || PUP.spin) pupStop(); if (PUP.pose === 'up') PUP.pose = 'stand'; return; } if (!playing || lick.active || pupBusy() || !PUP.moves) return;
   if (PUP.pose === 'up'){ PUP.pose = 'stand'; pupBlend('stand', 0.5); return; }
   if (pupAuto() && ['stand', 'sit', 'lie', 'crouch'].includes(PUP.pose) && mouse.inside && !mouse.overPanel && !mouse.pounced){   // the cursor rests away from him: after it, running if it is far (as Gav: see pounce)
     const now = performance.now(), far = Math.abs(mouse.x - stageX - PUP.sx * stageW) / (catScale() * PUP.k * 1000);
@@ -9918,12 +9931,13 @@ function pupStep(dt){
       if (Q[i][1] > flT){ const y = Math.max(-L, Math.min(L, flT - Q[i - 1][1])), sx = Math.sign(d[0]) || -Math.sign(Math.cos(a)); Q[i] = [Q[i - 1][0] + sx * Math.sqrt(Math.max(0, L * L - y * y)), Q[i - 1][1] + y]; } }
     p.tail = Q.map(toLev); p.tailFloor = 1e4; }
   // (his tail laid round in front of him, its tip ahead of the rump and below it: over all of him, his front legs too: the user, 2027-01-02)
+  p.tailBehind = P.firm > 0.5 && up > -0.55 && !PUP.drag;   // (rolling over, and on his back, it comes round behind him)
   { const t = toReal(C.T), e = toReal(C.E); p.tailOver = P.firm > 0.5 && up < 0.2 && e[0] > t[0] - 12 && e[1] > t[1] + 6; }
   // the head: on its neck, turned with the solver's head point, less than the body, and never in the floor
   { const t = s.headNow - A.head.at * Math.PI / 180, R = 33 * (p.shape.headSize || 1), h = toReal(pupTurn(H0, C.W, t)); h[1] = Math.min(h[1], FLOOR_Y - R);
-    const u = toLev(h), was = 0.45 * Math.sin(a / 2) + 0.5 * t, back = lay * P.firm;
+    const u = toLev(h), was = 0.45 * Math.sin(a / 2) + 0.5 * t, wasB = 0.45 * Math.sin((wrapPi(a + Math.PI / 2) - Math.PI / 2) / 2) + 0.5 * t, back = lay * P.firm;   // (wasB: on his back his face is the same way up whichever way round he came there)
     // (his face stays as upright as standing, however he sits, is carried or hangs: the user, 2026-12-31. Only on his back it goes with him; and as turned by its own dot, PUP.tail.turn, degrees)
-    PUP.faceBy = was * back + clamp(0.3 * was, -0.12, 0.12) * (1 - back); const face = PUP.faceBy + ((PUP.tail.turn || 0) * P.firm + pupHeldOf('turn') * (1 - P.firm)) * Math.PI / 180; PUP.face = face; p.head.x = u[0]; p.head.y = u[1] - HEAD_DROP; p.head.rot = (p.head.rot || 0) + (face - a) * 180 / Math.PI; }
+    PUP.faceBy = wasB * back + clamp(0.3 * was, -0.12, 0.12) * (1 - back); const face = PUP.faceBy + ((PUP.tail.turn || 0) * P.firm + pupHeldOf('turn') * (1 - P.firm)) * Math.PI / 180; PUP.face = face; p.head.x = u[0]; p.head.y = u[1] - HEAD_DROP; p.head.rot = (p.head.rot || 0) + (face - a) * 180 / Math.PI; }
   // his floor, in his level units: under him when he is level, out of the way as he is turned (his paws' rings rest on it by themselves)
   const tilt = clamp(Math.abs(Math.sin(a)) / 0.04 + (up > 0 ? 1 : 0), 0, 1); p.groundAs = { floor: tilt < 1 ? FLOOR_Y + ht + tilt * 6 : FLOOR_Y + Math.max(0, ht) + 400, flat: p.shape.groundFlat * (1 - tilt), reach: p.shape.groundReach };
   PUP.real = q => toReal(q); PUP.lev = toLev; PUP.ctl = C; PUP.a = a; PUP.X = X;
@@ -9966,7 +9980,7 @@ function pupDots(H){
   const G = PUP.G, A = G.root.getScreenCTM(), C = cat.getScreenCTM(); if (!A || !C) return; G.root.style.display = '';
   const m = A.inverse().multiply(C); G.g.setAttribute('transform', `matrix(${[m.a, m.b, m.c, m.d, m.e + m.a * PUP.X, m.f + m.b * PUP.X].map(v => v.toFixed(4)).join(' ')})`); PUP.M = C;
   const at = G.D.map(d => d.get()), q = PUP.mouse && pupAt(PUP.mouse), near = PUP.drag ? !PUP.drag.body : pupAnim() ? !PUP.P.fall && !PUP.P.film : !PUP.P.fall && !PUP.P.film && q && at.some(b => dist(b, q) < 45); PUP.near += ((near ? 1 : 0) - PUP.near) * 0.2;
-  { const v = pupAnim() ? (S.showSkel ? 'L' : '') + (UI.ctlOff ? '' : 'D') : UI.pupEdit && !WALL ? 'LD' : ''; if (G.view !== v){ G.view = v; G.L.style.display = v.includes('L') ? '' : 'none'; for (const d of G.D) for (const e of [d.e, d.h]) e.style.display = v.includes('D') ? '' : 'none'; G.lines.grab.style.display = v.includes('D') ? '' : 'none'; for (const o of G.rings) for (const e of [o.c, o.h]) e.style.display = v.includes('D') ? '' : 'none'; } }
+  { const v = FURPAGE ? '' : pupAnim() ? (S.showSkel ? 'L' : '') + (UI.ctlOff ? '' : 'D') : UI.pupEdit && !WALL ? 'LD' : ''; if (G.view !== v){ G.view = v; G.L.style.display = v.includes('L') ? '' : 'none'; for (const d of G.D) for (const e of [d.e, d.h]) e.style.display = v.includes('D') ? '' : 'none'; G.lines.grab.style.display = v.includes('D') ? '' : 'none'; for (const o of G.rings) for (const e of [o.c, o.h]) e.style.display = v.includes('D') ? '' : 'none'; } }
   for (const { c, h, R } of G.rings){ const q = pupOut(PUP.P.legs[R[1]].x[R[2]]), rr = R[4](lastShown).toFixed(2); for (const e of [c, h]){ e.setAttribute('cx', q[0].toFixed(2)); e.setAttribute('cy', q[1].toFixed(2)); e.setAttribute('r', rr); } }
   G.g.setAttribute('opacity', PUP.near.toFixed(2)); G.D.forEach((d, i) => { for (const e of [d.e, d.h]){ e.setAttribute('cx', at[i][0].toFixed(2)); e.setAttribute('cy', at[i][1].toFixed(2)); } });
   const path = Q => 'M' + Q.map(fmt).join('L'), s = PUP.P.spine; for (const n of ['back', 'front', 'backFar', 'frontFar']) G.lines[n].setAttribute('d', path(PUP.P.legs[n].x.map(pupOut)));
@@ -10090,7 +10104,7 @@ function pupHand(k, q){
 const pupHit = q => { const P = PUP.P, out = pupOut, s = P.spine, a = Math.atan2(s.W[1] - s.T[1], s.W[0] - s.T[0]), n = [-Math.sin(a) * 20, Math.cos(a) * 20], T = out(s.T), W = out(s.W);
   const seg = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = clamp(((q[0] - a[0]) * x + (q[1] - a[1]) * y) / (x * x + y * y || 1), 0, 1); return Math.hypot(q[0] - a[0] - x * t, q[1] - a[1] - y * t); };
   return seg([T[0] + n[0], T[1] + n[1]], [W[0] + n[0], W[1] + n[1]]) < 28 || dist(q, PUP.real([lastShown.head.x, lastShown.head.y + HEAD_DROP])) < 34 || ['back', 'front', 'backFar', 'frontFar'].some(l => { const X = P.legs[l].x.map(out); return X.some((b, i) => i && seg(X[i - 1], b) < 11); }); };
-const pupOver = e => { if (!pupOn() || !PUP.M || !lastShown || PUP.drag || !e.target || !e.target.closest || e.target.closest('.panel, #showBtn, #colEdge, #pages, .subPage') || PUP.G && PUP.G.root.contains(e.target)) return null; const q = pupAt([e.clientX, e.clientY]); return q && pupHit(q) ? q : null; };
+const pupOver = e => { if (!pupOn() || FURPAGE || !PUP.M || !lastShown || PUP.drag || !e.target || !e.target.closest || e.target.closest('.panel, #showBtn, #colEdge, #pages, .subPage') || PUP.G && PUP.G.root.contains(e.target)) return null; const q = pupAt([e.clientX, e.clientY]); return q && pupHit(q) ? q : null; };
 addEventListener('pointerdown', e => {
   if (e.button <= 0) pupLet(); const q = e.button > 0 ? null : pupOver(e); if (!q) return; e.stopImmediatePropagation(); e.preventDefault();
   pupLift(e, q);
@@ -10686,10 +10700,10 @@ function updateCursor(dt, now){
       mouse.still > feel.petted + FEEL.happy * 1000 ? 'sceptical'   // just petted: not until the cursor moves again
     : null;
   if (lick.active || pawTest.hold || feel.close || plan.cursor) CURSOR_PLAY.at = now;   // (see withCursor)
-  const idle = resting();
+  const idle = pupOn() ? !pupBusy() && PUP.pose !== 'sleep' && !pupAnim() : resting();   // (the Puppet licks it too, and does nothing else while he does: see pupTick)
   // lick the cursor while it rests on the nose or chin: when idle, and on its back (not while rolling over or back; the move
   // waits while it licks, see frame)
-  lick.back = onBack();
+  lick.back = !pupOn() && onBack();
   const canLick = idle || lick.back;
   if (lick.active){
     if (!canLick || mouse.still > lick.since || !mouse.inside || !mouthHit()) lick.active = false;
@@ -10810,7 +10824,7 @@ function frame(now){
   if (ANIMPAGE){ if (ANIM.step < 0){ back = ANIM.step; dt = 0; } else dt = ANIM.step || dt * ANIM.speed; ANIM.step = 0; }   // (the tester's speed; paused, a step of one frame of the mapping)
   shapesNow();
   if (playing){
-    if (!(lick.active && lick.back) && !romp.hold && !pawTest.hold && !(scruff && scruff.low && !scruff.walk)) planT = Math.max(0, planT + dt + back);   // licking, playing with or pawing at the cursor: it stays there
+    if (!pupOn() && !(lick.active && lick.back) && !romp.hold && !pawTest.hold && !(scruff && scruff.low && !scruff.walk)) planT = Math.max(0, planT + dt + back);   // licking, playing with or pawing at the cursor: it stays there
     life += dt;
     if (!scruff) routineTick();
     if (pendingMove && !(evalPlan(planT).step || {}).flight) doMove(pendingMove);   // (landed: the move asked for in the air)
@@ -10835,6 +10849,7 @@ function frame(now){
   if (skelShown){ skelPose = solveLegs(onFeet(shapeStep(leanUp(addLife(livePose, life, 0, true)), curStep, planT), r)); if (curStep && curStep.ground) skelPose = groundPose(skelPose); skelPose = softPose(skelPose, plan, planT, r); if (!plan.raw) elbows(skelPose, holding ? smooth(pawTest.hw) : 1); }   // (its elbows held as the cat's are: sitting, the chest rising toward the cursor bent them forward)
   bellyPlay(shown, playing ? dt : 0, now);
   testPaw(shown, playing ? dt : 0, now);
+  if (ANIMPAGE && pupOn() && (back || dt > 0.05)){ const P = PUP.P, F = P.film; if (F){ F.t = clamp(F.t + (back || dt - 0.05), 0, F.end - 1e-3); if (back){ F.t = Math.max(0, F.t - 1 / 60); P.step(1 / 60 + 1e-6); } } }   // (the tester's steps, a frame on or back: the solver takes no more than 0.05 s at once)
   if (pupOn()) pupTick(); const pup = pupOn() ? pupStep(dt) : null; if (pup) shown = pup.p;   // (the Puppet cat is shown instead of Gav)
   shown.tail = followTail(shown.tail, playing ? dt : 0, tailHold());
   if (romp.sway) shown.tail = bendTail(shown.tail, romp.sway.map((a, i) => a * DODGE_W[i]));   // on its back, swaying while you play (see bellyPlay)
@@ -10903,6 +10918,8 @@ function syncInputs(){
 // coat (Colors): black or Siamese
 // (each coat with its own colours: the one left keeps its set, the other's is put in, see COAT_OWN)
 // (the 3D cat is another cat too: to it or from it, its shapes and states come in or go out, see catShow)
+// ?cat=siamese|black in the wallpaper's or the phone's address: his colour, here only; ?cat=old: Gav's old rig, for the checks
+function wallOwn(){ const c = new URLSearchParams(location.search).get('cat'); if (WALL && !NOSAVE && COATS.includes(c)) coatSwitch(c); }
 function coatSwitch(c){
   if (c === S.coat) return;
   const other = catOf(c) !== catOf(S.coat);
@@ -12959,8 +12976,9 @@ addEventListener('resize', layout);
 /* ---------- start ---------- */
 syncInputs(); syncShapeInputs(); applyColors(); setCollapsed(!!UI.collapsed); layout(); undoReset();
 if (S.routine) routineStart(true); else startIdle(S.auto ? 2 : Infinity);
-if (WALL && pupCan() && !COATS.includes(new URLSearchParams(location.search).get('cat'))){   // (nothing is shown till he is there, or for 5 s at most)
-  cat.style.visibility = 'hidden'; const show = () => { cat.style.visibility = ''; }; setTimeout(show, 5000); pupShow(true).then(() => { if (PUP.on) pupWake(); setTimeout(show, 50); }, show); }
+if (ANIMPAGE) Object.assign(S, ANIM_QUIET); wallOwn();
+if (WALL && pupCan() && new URLSearchParams(location.search).get('cat') !== 'old'){   // (nothing is shown till he is there, or for 5 s at most)
+  cat.style.visibility = 'hidden'; const show = () => { cat.style.visibility = ''; }; setTimeout(show, 5000); pupShow(true).then(() => { if (PUP.on && !NOSAVE) pupWake(); PUP.tried = true; setTimeout(show, 50); }, () => { PUP.tried = true; show(); }); }
 look.cur = look.prev = 'round'; setLook('round', Infinity); edSelect(edId); runNote();
 showTab(!WALL && ['shape', 'eyes', 'tongue'].includes(UI.tab) ? UI.tab : 'anim');
 draw(solveLegs(applyShape(addLife(livePose, 0, 0))), 0);
@@ -12987,11 +13005,10 @@ if (location.protocol.startsWith('http')){
   }).catch(() => {});
 }
 
-// the phone's cat: picked in the bar (#phoneCat), or by ?cat=siamese|black|3d in the address; never saved (the user, 2026-12-30: "make sure
+// the phone's cat: picked in the bar (#phoneCat), or by ?cat=siamese|black in the address; never saved (the user, 2026-12-30: "make sure
 // I have a view of a 3D cat there as well")
 if (PHONE){
-  const pick = $('phoneCat'), q = new URLSearchParams(location.search).get('cat');
-  if (COATS.includes(q)){ coatSwitch(q); furWake(); }
+  const pick = $('phoneCat');
   pick.value = S.coat;
   pick.onchange = () => { coatSwitch(pick.value); furWake(); };
 }
@@ -13002,20 +13019,24 @@ window.catDebug = {
   // the animation tester (anim/index.html): a move, its speed (0: paused), a step of one frame of the mapping (1/12 s), and where he is
   anim: {
     quiet(){ Object.assign(S, ANIM_QUIET); },
-    move(kind){ Object.assign(S, ANIM_QUIET); doMove(kind); },
+    move(kind){ Object.assign(S, ANIM_QUIET); if (pupOn()){ pupStop(); PUP.plan = [{ move: kind }]; return; } doMove(kind); },
     speed(v){ ANIM.speed = v; }, step(){ ANIM.step = 1 / 12; }, back(){ ANIM.step = -1 / 12; },
     info(){
+      if (ANIMPAGE && pupCan() && !(PUP.on && PUP.moves && PUP.moves.walk) && new URLSearchParams(location.search).get('cat') !== 'old') return { kind: 'wait', label: '' };   // (till he is there)
+      if (pupOn()){ const m = PUP.moves && PUP.moves[PUP.playing], F = PUP.P.film, o = { kind: pupBusy() || PUP.plan.length ? 'move' : 'idle', label: m ? m.label : PUP.spin ? 'Turning' : '', t: F ? F.t : 0 }; if (!F || !m || !pupLoops(m)) return o;
+        let i = 0; while (i < F.at.length - 2 && F.t >= F.at[i + 1]) i++; return { ...o, gait: PUP.playing, frame: i + 1, of: F.at.length, speed: Math.round((F.Tx(i, 1) - F.Tx(i, 0)) / (F.at[i + 1] - F.at[i]) * PUP.k) }; }
       const s = curStep, G = s && s.gait, o = { kind: plan.kind, label: s && s.label || '', t: planT };
       if (!G) return o;
       const t = planT - s.start, X = G.mix ? mixAt(G, t) : null, run = G.mix ? X.m > 0.5 : G.kind === 'run', m1 = x => ((x % 1) + 1) % 1;
       const c = X ? m1(run ? X.ph - MIX.off : X.ph) : m1(t / G.Tc), N = run ? RUN_N : WALK_N, ph1 = run ? RUN_PH1 : WALK_PH1;
       return { ...o, gait: run ? 'run' : 'walk', frame: Math.floor(m1(c - ph1 + 0.5 / N) * N) + 1, of: N, speed: Math.round(X ? X.v : baseSpeed(G, t)) };
     } },
-  pose(name){ setPlaying(false); plan = compile([{ to:name, dur:Infinity, label:name, home:'sit', idle:true }], POSES[name], 'idle', 'sit'); planT = 0; furWake(); },
+  get pupPoses(){ return PUP.on && PUP.poses ? PUP_POSES.filter(([n]) => PUP.poses[n]) : null; },   // (the fur page's list)
+  pose(name){ setPlaying(false); if (pupOn() && PUP.poses[name]){ pupStop(); PUP.at = 0.5; PUP.dir = 1; pupPose(name); furWake(); return; } plan = compile([{ to:name, dur:Infinity, label:name, home:'sit', idle:true }], POSES[name], 'idle', 'sit'); planT = 0; furWake(); },
   routine, dayNow, setDay(hour, rate){ setDayClock(hour, rate); if (S.routine) routineStart(false); }, realDay,
   setCoat(c){ coatSwitch(c); furWake(); },
   // the fur page: the coat, and where the inner ears are (for their gradients)
-  furMap(){ return RIM_FUR.ready && lastShown ? { coat: RIM_FUR.coat, inner: ['L', 'R'].map(e => { const el = $('ptInner' + e); return el ? { b: el.getBBox(), ctm: el.getScreenCTM() } : null; }) } : null; },
+  furMap(){ if (FURPAGE && pupCan() && !PUP.tried && new URLSearchParams(location.search).get('cat') !== 'old') return null; return RIM_FUR.ready && lastShown ? { coat: RIM_FUR.coat, inner: ['L', 'R'].map(e => { const el = $('ptInner' + e); return el ? { b: el.getBBox(), ctm: el.getScreenCTM() } : null; }) } : null; },
   POSES, doMove, setLook, gaitLeg, twitch, earWig, earFlex, whisk, whiskLife, eyeShy, get gaitDbg(){ return gaitDbg; }, get plan(){ return plan; }, get step(){ return curStep; }, get planT(){ return planT; }, get shown(){ return lastShown; }, get settings(){ return S; }, get oldSettings(){ return setAside; }, look, mouse, lick, dodge, cursorJumpTarget, get state(){ return { posture, facing, worldX, label: curStep && curStep.label }; },
 };
 </script>

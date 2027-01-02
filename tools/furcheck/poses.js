@@ -11,7 +11,7 @@
 // elbows are warnings (⚠): a position whose leg was longer already may keep it (legLimits); --strict makes them errors too.
 // Left out: the run's legs (legStretch: they may stretch), and BASES, poses no move plays (only the frames made from them are drawn).
 let pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
-const URL = process.env.CAT_URL || 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese';
+const URL = process.env.CAT_URL || 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=old';
 const STRETCHY = new Set(['run']);   // legs that may stretch (p.legStretch)
 const BASES = new Set(['jumpPush', 'jumpFly', 'jumpReach', 'jumpAbsorb']);   // the far jump's photo frames are made from these (PHOTO_POSE)
 const STRICT = process.argv.includes('--strict');

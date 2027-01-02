@@ -28,6 +28,41 @@ const RUN = { N: 12, time: 0.72, per: 31.5, low: 0, sway: 1, set: 7, stop: 8, le
       dir: [[12,92,57,34,2],[13,109,76,41,0],[29,133,85,42,0],[50,148,97,39,155],[53,161,105,75,113],[49,174,89,84,108],[44,177,78,67,104],[39,162,57,51,57],[31,146,50,36,43],[24,127,51,23,51],[18,106,48,21,56],[16,89,43,25,21]] },
   },
   T: [-1.0,-3.9,-11.9,-19.9,-26.1,-31.1,-34.4,-33.5,-28.6,-20.5,-11.9,-5.1], W: [-27.5,-24.8,-22.8,-21.3,-15.9,-6.8,-0.8,0.7,-0.3,-5.7,-15.5,-24.9], long: [1.016,0.995,0.96,0.932,0.937,0.967,1.012,1.054,1.056,1.028,1.019,1.023] };   // long: his back, × its mean
+/* Onto his back and up again, and kicking there: Gav's own (the old rig's, as he was drawn: the user, 2027-01-02, "some of the animations seamses has are not transferred … the
+   spine rolling for example"). Each moment: [when, the tail point x, y, the withers x, y, which way the head is from them, the eyelids, the face's turn, which way the bones point
+   (near back leg, near front, far back, far front, from 1 on), the tail from its point: its tip, its first handle, its tip's handle]. In the page's units and degrees on the page.
+   The first and the last moments are put on the Puppet's own positions, the ones between by as much */
+const ROLL = {
+  down: [
+    [0,53,247,130,150,-40,0,0,[-44,139,6,0,5],[18,140,60,73,-136],[-35,137,4,5,5],[16,133,54,52,-118],[-37,-87,-21,5,-32,-34]],
+    [0.09,50,255,104,144,-41,0.3,2,[-49,140,6,0,5],[18,134,28,65,-52],[-36,142,4,5,5],[10,106,10,21,-16],[-34,-89,-19,4,-29,-36]],
+    [0.18,50,260,84,138,-41,0.6,-1,[-51,147,5,0,5],[18,5,129,57,-84],[-37,145,4,4,5],[12,69,-14,16,-25],[-36,-89,-19,2,-30,-36]],
+    [0.27,66,252,65,147,-50,0.7,-13,[-27,180,21,-8,-12],[9,-11,121,60,-83],[-48,101,-11,3,-25],[-7,46,10,-22,-33],[-70,-60,-30,5,-53,-21]],
+    [0.35,100,238,42,157,-61,0.8,-30,[-76,179,51,-55,-53],[3,-45,100,44,-74],[-59,80,-50,-24,-55],[-22,36,-11,-1,-52],[-95,-16,-33,13,-66,5]],
+    [0.44,136,222,29,169,-72,0.9,-44,[-178,5,60,-87,-68],[-9,60,-56,-22,-80],[-86,-2,118,-66,-63],[-30,35,-32,-13,-67],[-97,-6,-33,13,-67,8]],
+    [0.52,134,221,26,192,-88,0.9,-60,[-55,63,174,-88,-78],[-35,50,-59,-27,-86],[-100,49,-82,-85,-68],[-52,49,-44,-26,-63],[9,-41,-37,1,-28,-8]],
+    [0.6,124,228,18,216,-102,0.9,-69,[-65,105,-30,-91,-106],[-59,25,-81,-64,-89],[-110,40,-105,-110,-89],[-61,43,-63,-41,-67],[24,-55,4,-3,93,12]],
+    [0.69,111,227,5,238,-111,0.9,-86,[-94,68,-95,-111,-132],[-74,-9,-113,-93,-114],[-125,1,-128,-138,-102],[-66,15,-83,-69,-89],[80,-38,38,8,98,17]],
+    [0.79,108,212,6,246,-140,0.9,-102,[-111,-20,-174,-120,-146],[-109,-25,-131,-110,-141],[-149,-25,-142,-142,-110],[-85,-11,-120,-95,-117],[91,-25,14,11,88,14]],
+    [1.27,108,216,3,246,-139,0,-87,[-140,-13,-144,-112,-147],[-97,-41,-136,-114,-161],[-127,-51,175,-150,-153],[-79,-20,-123,-104,-143],[50,-6,-4,23,56,63]]],
+  up: [
+    [0,108,215,2,246,-137,0,-87,[-140,-13,-144,-112,-147],[-96,-41,-136,-114,-161],[-127,-51,175,-150,-153],[-79,-20,-123,-104,-143],[47,-6,-5,23,57,65]],
+    [0.09,109,225,2,244,-123,0.4,-86,[-125,17,-131,-112,-141],[-84,-27,-128,-107,-136],[-125,-26,-162,-146,-125],[-72,1,-103,-91,-116],[15,-64,27,8,78,17]],
+    [0.17,110,228,2,234,-110,0.8,-84,[-99,60,-102,-109,-135],[-73,-14,-116,-97,-117],[-122,-7,-141,-140,-109],[-65,14,-85,-73,-95],[70,-46,38,7,96,14]],
+    [0.25,114,228,6,221,-102,0.9,-79,[-73,116,-41,-99,-124],[-65,3,-99,-84,-91],[-124,11,-122,-137,-101],[-60,24,-76,-49,-71],[79,-43,35,7,99,14]],
+    [0.34,126,227,19,213,-100,0.9,-69,[-55,80,-145,-85,-107],[-56,32,-76,-56,-60],[-113,40,-107,-101,-70],[-60,48,-58,-39,-52],[18,-44,-7,-1,99,19]],
+    [0.42,134,221,25,192,-86,0.9,-60,[-50,85,162,-58,-64],[-34,50,-58,-26,-35],[-109,50,-80,-91,-39],[-51,49,-44,-26,-27],[2,-41,-43,9,-38,-4]],
+    [0.5,139,222,28,176,-74,0.9,-47,[-114,66,75,-72,-62],[-15,57,-56,-22,-22],[-103,-14,97,-88,-25],[-34,37,-36,-16,-11],[-96,-7,-34,14,-69,8]],
+    [0.59,122,228,31,162,-66,0.8,-38,[-157,54,-27,-83,-66],[0,14,9,-2,-8],[-74,77,-21,-50,-11],[-24,33,-24,-6,2],[-98,1,-32,15,-66,13]],
+    [0.67,92,241,46,156,-58,0.8,-26,[-31,-152,62,-29,-36],[2,-37,106,50,8],[-64,90,-42,-18,-2],[-20,39,-9,0,-1],[-92,-21,-34,15,-65,3]],
+    [0.77,60,256,72,143,-46,0.7,-9,[-46,148,1,0,2],[11,-4,124,60,32],[-53,120,-3,1,0],[-1,52,4,-15,0],[-58,-72,-28,4,-46,-27]],
+    [0.85,49,261,85,137,-41,0.6,0,[-45,140,6,0,4],[19,6,129,57,45],[-44,143,4,5,0],[13,73,-14,12,9],[-34,-89,-20,4,-29,-36]],
+    [0.94,50,257,98,143,-41,0.4,2,[-45,137,6,0,4],[18,124,31,62,40],[-43,141,4,5,0],[10,100,-1,26,11],[-34,-89,-20,5,-29,-35]],
+    [1.06,53,247,130,150,-40,0,0,[-43,132,6,0,4],[18,140,59,73,2],[-41,136,4,5,0],[16,134,54,53,1],[-37,-86,-23,7,-32,-32]]],
+  kick: [
+    [0,108,217,4,248,-137,0.8,-97,[-115,-77,-168,-113,-135],[-93,-50,-144,-131,178],[-170,-38,-161,-148,-113],[-75,-35,-128,-110,-143],[69,-4,8,15,65,56]],
+    [0.27,114,221,0,246,-135,0.3,-91,[-85,0,-133,-60,-96],[-96,-30,-129,-111,-141],[-136,-23,-146,-136,-101],[-79,-27,-122,-100,-143],[90,-8,-10,22,66,13]]],
+};
 const HIGH = 150;   // the rump and the withers over the floor, in the maps' units
 const R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), mod = (v, n) => ((v % n) + n) % n, smooth = t => t * t * (3 - 2 * t), mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
 const at = (L, x) => { const i = Math.floor(x), u = x - i, a = L[mod(i, L.length)], b = L[mod(i + 1, L.length)]; return a + (b - a) * u; };
@@ -169,6 +204,36 @@ export function makeMoves(P, poses, FLOOR, only){
       { t: 0.22, pose: frame(L, plus(L.T, l), plus(L.W, l), L.q.head, pin(FORE, dx), tails(A.q.tailAt, stand.tailAt, 0.3)) },
       { t: 0.13, pose: frame(C, T5, W5, C.q.head, pin(NAMES, dx), tails(A.q.tailAt, stand.tailAt, 0.6)) }] };
   }
+  // ---- over onto his back, kicking, and up (ROLL). A moment of it as it was drawn, in his units: the spine, the joints, the tail
+  const rolled = m => {
+    const [, tx, ty, wx, wy, hd, lid, rot, bn, fn, bf, ff, tl] = m, u = ([x, y]) => [x / UNIT, FLOOR + (y - 250) / UNIT], low = q => [q[0], Math.min(q[1], FLOOR - 26)], T = low(u([tx, ty])), W = low(u([wx, wy])); spineAt(T, W, 0);
+    const S = P.spine, sb = Math.atan2(S.M[1] - S.T[1], S.M[0] - S.T[0]), sf = Math.atan2(S.W[1] - S.M[1], S.W[0] - S.M[0]), legs = {};
+    for (const [n, D] of [['back', bn], ['front', fn], ['backFar', bf], ['frontFar', ff]]){ const A = D.map(v => v * R), back = isBack(n); legs[n] = A.map((a, i) => wrap(a - (i ? A[i - 1] : back ? sb + 90 * R : sf)) / R); if (back) legs[n].unshift(90); }
+    return { T, W, head: wrap(hd * R - sf) / R, legs, lid, rot, tail: { E: tl.slice(0, 2), Tt: tl.slice(2, 4), Et: tl.slice(4) } }; };
+  const held = (n, L) => L.map((v, i) => { const [lo, hi] = P.legs[n].def.lim[i][1]; return r1(clamp(v, lo / R, hi / R)); });
+  // (his face as the page turns it, see pupStep: what its own turn, `turn`, has to add to it so it lies as it was drawn)
+  const faceOf = (T, W, head) => { const a = Math.atan2(W[1] - T[1], W[0] - T[0]), by = wrap(a - LEVEL + Math.PI / 2) - Math.PI / 2, was = 0.45 * Math.sin(by / 2) + 0.5 * (head + 10.5) * R, back = smooth(clamp((-Math.cos(a) - 0.3) / 0.6, 0, 1)); return (was * back + clamp(0.3 * was, -0.12, 0.12) * (1 - back)) / R; };
+  const onBack = m => { const q = rolled(m), legs = Object.fromEntries(NAMES.map(n => [n, held(n, q.legs[n])])), x = (st.T[0] + st.W[0] - q.T[0] - q.W[0]) / 2; q.T[0] += x; q.W[0] += x; return { T: q.T.map(r1), W: q.W.map(r1), head: r1(q.head), legs, tailAt: { ...tailVals(q.tail, q.T, q.W), turn: r1(q.rot - faceOf(q.T, q.W, q.head)), ...(q.lid ? { lid: q.lid } : {}) } }; };
+  function roll(rows, from, to, label, slow){
+    const A = poses[from], B = poses[to], a = rolled(rows[0]), z = rolled(rows[rows.length - 1]), all = rows[rows.length - 1][0], x0 = A.T[0] - a.T[0], dx = r1(z.T[0] + x0 - B.T[0]);   // (the tail point is where he goes round)
+    const S0 = seen(A), S1 = seen(B), face = (v, q) => (v.turn || 0) + faceOf(q.T, q.W, q.head), fa = face(A.tailAt || {}, A), fb = face(B.tailAt || {}, B), down = [A, B].map((q, i) => Math.cos(Math.atan2(q.W[1] - q.T[1], q.W[0] - q.T[0])) > 0 ? [S0, S1][i] : null);
+    const off = (k, c, u) => { const p = (c ? 0 : x0), e = [A[k][c] - a[k][c] - p, B[k][c] + (c ? 0 : dx) - z[k][c] - p]; return p + e[0] + (e[1] - e[0]) * u; }, turnBy = (p, q) => wrap((q - p) * R) / R;
+    let t = 0; const frames = rows.slice(1, -1).map(m => {
+      const u = smooth(m[0] / all), q = rolled(m), T = [0, 1].map(c => q.T[c] + off('T', c, u)), W = [0, 1].map(c => q.W[c] + off('W', c, u)), head = q.head + turnBy(a.head, A.head) * (1 - u) + turnBy(z.head, B.head) * u, legs = {}; T[1] = Math.min(T[1], FLOOR - 14); W[1] = Math.min(W[1], FLOOR - 14);
+      for (const n of NAMES) legs[n] = held(n, A.legs[n].map((v, i) => v + (B.legs[n][i] - v) * u));   // (his legs fold over from the one position into the other: as drawn, they bent there as no leg of his can)
+      // (sitting still, or nearly again: his hind paws where Sit has them)
+      const side = down[0] && m[0] < all * 0.2 ? [S0, 0] : down[1] && m[0] > all * 0.72 ? [S1, dx] : null; if (side){ spineAt(T, W, head); for (const n of HIND) legs[n] = solve(n, side[0].paw[n][0] + side[1], FLOOR, side[0].dir[n], true, side[0].rest[n]); }
+      const tailAt = { ...tails(A.tailAt, B.tailAt, u),  lid: r1(Math.max(q.lid, ((A.tailAt || {}).lid || 0) * (1 - u) + ((B.tailAt || {}).lid || 0) * u)), turn: r1(q.rot + (fa - a.rot) * (1 - u) + (fb - z.rot) * u - faceOf(T, W, head)) };
+      const f = { t: r3((m[0] - t) * slow), pose: { T: T.map(r1), W: W.map(r1), head: r1(head), legs, tailAt } }; t = m[0]; return f; });
+    return { label, from, to, dx, end: r3((all - t) * slow), frames };
+  }
+  function kick(label){
+    const B = poses.spine, z = rolled(ROLL.down[ROLL.down.length - 1]), f = (t, m) => { const q = rolled(m), d = (k, c) => r1(B[k][c] + (q[k][c] - z[k][c])); return { t, part: 'loop', pose: { T: [d('T', 0), d('T', 1)], W: [d('W', 0), d('W', 1)], head: r1(B.head + q.head - z.head), legs: Object.fromEntries(NAMES.map(n => [n, held(n, q.legs[n].map((v, i) => B.legs[n][i] + wrap((v - z.legs[n][i]) * R) / R))])), tailAt: { ...(B.tailAt || {}), lid: q.lid, turn: r1(((B.tailAt || {}).turn || 0) + q.rot - z.rot) } } }; };
+    return { label, from: 'spine', to: 'spine', dx: 0, end: 0.3, loop: { t: 0.19, dx: 0 }, frames: [f(0.17, ROLL.kick[0]), f(0.21, ROLL.kick[1])] };
+  }
+  // ---- looking at you: sitting, his head tipped to one side, then to the other, as Gav does
+  function tilt(label){ const B = poses.sit, t = (B.tailAt || {}).turn || 0, f = (s, by, on) => ({ t: s, pose: { T: B.T.slice(), W: B.W.slice(), head: r1(B.head + on), legs: structuredClone(B.legs), tailAt: { ...(B.tailAt || {}), turn: r1(t + by) } } });
+    return { label, from: 'sit', to: 'sit', dx: 0, end: 0.9, frames: [f(0.9, -11, -3), f(0.6, -11, -3), f(1.2, 11, 2), f(0.6, 11, 2)] }; }
   // ---- washing: sitting, a front paw up at the mouth, the tongue down along it and back, as often as he likes
   function wash(label){
     const B = seen(poses.sit), h = B.q.head, to = (head, x, y, tongue, lid = 1) => { spineAt(B.T, B.W, h + 14); const H = P.spine.H.slice(), q = frame({ ...B, dir: { ...B.dir, front: [70, 20, -40, 60, 95].map(v => v * R) } }, B.T, B.W, h + head, { front: [H[0] + x, H[1] + y] }, { ...(B.q.tailAt || {}), lid, tongue }); for (const n of NAMES) if (n !== 'front') q.legs[n] = B.q.legs[n].slice(); return q; };
@@ -184,7 +249,9 @@ export function makeMoves(P, poses, FLOOR, only){
     standCrouch: () => between('stand', 'crouch', 'Stand → Crouch', 0.8), crouchStand: () => between('crouch', 'stand', 'Crouch → Stand', 0.8),
     lieSleep: () => between('lie', 'sleep', 'Lie → Asleep', 1.6), sleepLie: () => between('sleep', 'lie', 'Asleep → Lie', 1.2),
     stretching: () => visit('stand', 'stretch', 'Stretch', { time: 1.3, hold: 1.1, extra: { lid: 1 } }), scare: () => visit('stand', 'scared', 'Scared', { time: 0.34, hold: 0.9, back: 0.9 }), washing: () => wash('Wash'),
+    sitSpine: () => roll(ROLL.down, 'sit', 'spine', 'Sit → On spine', 1.15), spineSit: () => roll(ROLL.up, 'spine', 'sit', 'On spine → Sit', 1.15), kicking: () => kick('Kick'), tilting: () => tilt('Tilt his head'),
   };
+  if (only === 'spine'){ const q = onBack(ROLL.down[ROLL.down.length - 1]); P.moved = was; P.pose(stand); return q; }   // (the position itself, on his back)
   const out = {}; for (const id in MAKE) if (!only || only.includes(id)) try { out[id] = MAKE[id](); } catch (e) { console.warn('puppet: not made', id, e); }
   P.moved = was; P.pose(stand); return out;
 }

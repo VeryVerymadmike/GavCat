@@ -11,7 +11,7 @@
 // --coat: that coat's cat, the 3D cat its own Stand, walk and timing; --strides: the strides counted too, not only between them)
 // Exits 1 on a slide, a jump or a page error.
 let pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
-const URL = process.env.CAT_URL || 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese';
+const URL = process.env.CAT_URL || 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=old';
 const LEGS = ['bn', 'bf', 'fn', 'ff'], SLIDE = 1.5, JUMP = 6, FAR = 40, FLOOR_OFF = 3, EDGE = 0.12;   // EDGE: s either side of a stride's start and end counted as between strides
 const STANDS = [['as built in', {}], ['body 8 up', { catY: -8 }], ['body 8 down, paws kept', { catY: 8, fn3y: -8, ff3y: -8, bn4y: -8, bf4y: -8 }],
                 ['front paws 12 forward', { fn3x: 12, ff3x: 12 }], ['back paws 10 back', { bn4x: -10, bf4x: -10 }]];

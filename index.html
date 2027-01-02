@@ -523,7 +523,7 @@ window.PUP_DATA = { poses: {
  "air": {"T": [339, -60], "W": [795, -105], "head": -10, "tailAt": {"spEx": -32, "spEy": 45, "spTtx": -14, "spTty": 12, "spEtx": 10, "spEty": -18}, "legs": {"back": [90, 91.8, 93.2, -26.5, -8.9, -27.4], "front": [62.3, 41.4, -103.3, 34.6, -29.3], "backFar": [90, 85, 98.8, -40, -10.1, -24.1], "frontFar": [62.6, 49, -98.4, 33.3, -35.1]}},
  "land": {"T": [345, -70], "W": [770, 110], "head": -5, "legs": {"back": [90, 75, 68.8, -96.3, -19.7, -24.6], "front": [52, 48.5, -81.2, 12.1, -56.9], "backFar": [90, 67.6, 62, -91.8, -13, -21.9], "frontFar": [32.1, 34, -54.8, 21.5, -58.1]}},
  "scared": {"T": [390, 62], "W": [770, 117.5], "head": -5, "tailAt": {"spEx": 25, "spEy": -18, "spTtx": 8, "spTty": -6}, "legs": {"back": [90, 112.4, 34.6, -35.3, -35, -53.4], "front": [65.4, 24.2, -32.1, 1.2, -88.9], "backFar": [90, 107.7, 13.3, -33.1, -21.7, -43.4], "frontFar": [49.6, 20.9, -37.1, 14.2, -77.8]}},
- "spine": {"T": [797.2, 519], "W": [338.8, 519], "head": -10.5, "legs": {"back": [90, 112.7, 33, -80.5, -28.7, -62.1], "front": [81.8, 60.5, -119.9, 68.2, -62.2], "backFar": [90, 112.7, 33, -80.5, -28.7, -62.1], "frontFar": [81.8, 60.5, -119.9, 68.2, -62.2]}},
+ "spine": {"T": [795.2, 415.2], "W": [394.5, 519], "head": 38.7, "legs": {"back": [90, -10, 127, -131, 0, -35], "front": [80.7, 56, -95, 22, -47], "backFar": [90, -5.7, 76, -134, 0, -3], "frontFar": [98.7, 59, -103, 19, -39]}, "tailAt": {"spEx": -21.62, "spEy": 76.73, "spTtx": 47.62, "spTty": -35.89, "spEtx": -1.99, "spEty": -91.63, "turn": -86.1}},
  "heldFront": {"T": [661.8, 51.3], "W": [572.4, -380.1], "head": 91.7, "legs": {"back": [90, 54.3, 105, -108.9, -9, 46.7], "front": [123.5, 43.9, -96.8, 10.2, 70.1], "backFar": [90, 59.2, 66.7, -53.8, -5.5, 11.8], "frontFar": [85.6, 63.5, -86.6, 6, 70.1]}, "tailAt": {"turn": -6, "spEx": 57.27, "spEy": 193.45, "spTtx": 20.7, "spTty": 52.5, "spEtx": -35.95, "spEty": -52.25, "hNx": 3.47, "hNy": 30.75, "hBx": 16.39, "hBy": -10.41, "hAx": -11.3, "hAy": -22.75}},
  "heldBack": {"T": [597.1, -552.6], "W": [604.9, -186.8], "head": 9.1, "legs": {"back": [90, 87.7, 52.9, -97.1, -11.6, -8.7], "front": [13.4, 5.5, -38.9, 3.7, -34.6], "backFar": [90, 85.7, 83.4, -107.8, -0.2, -3.8], "frontFar": [0.4, 0.2, -45, 4.8, -34.5]}, "tailAt": {"spEx": 107.07, "spEy": 206.64, "spTtx": -43.97, "spTty": -4.38, "spEtx": -91.44, "spEty": -40.58, "hAx": -13.82, "hAy": 18.31, "hBx": -19.06, "hBy": 47.27, "hNx": 0.79, "hNy": -10.9, "turn": -1.1}},
  "sleep": {"T": [259.1, 399.5], "W": [640.3, 333.1], "head": 49.6, "legs": {"back": [86.5, 48.7, 130.4, -143.4, -0.8, -3.4], "front": [30.7, 80.4, -117.8, -4.1, -1], "backFar": [86.5, 30.4, 121.9, -116.6, -0.8, -3.4], "frontFar": [10, 76.6, -93.1, 7.6, -12.9]}, "tailAt": {"spEx": 50.34, "spEy": 157.85, "spTtx": -8.98, "spTty": -32.78, "spEtx": -32.69, "spEty": -21.27, "hAx": -12.53, "hAy": 1.81, "hBx": 22.38, "hBy": 2.87, "hNx": -12.54, "hNy": 31.2, "turn": 5.7, "lid": 1, "paws": 1}}
@@ -7223,6 +7223,1636 @@ window.PUP_DATA = { poses: {
     }
    }
   ]
+ },
+ "sitSpine": {
+  "label": "Sit → On spine",
+  "from": "sit",
+  "to": "spine",
+  "dx": -354.8,
+  "end": 0.552,
+  "frames": [
+   {
+    "t": 0.103,
+    "pose": {
+     "T": [
+      219,
+      457.8
+     ],
+     "W": [
+      356,
+      133.9
+     ],
+     "head": 19.6,
+     "legs": {
+      "back": [
+       72.3,
+       82.1,
+       146.1,
+       -131.3,
+       -3,
+       0
+      ],
+      "front": [
+       57.7,
+       70.4,
+       -20,
+       10.8,
+       -89.4
+      ],
+      "backFar": [
+       72.3,
+       74.7,
+       142.5,
+       -119.9,
+       -3.1,
+       -0.3
+      ],
+      "frontFar": [
+       60.7,
+       59.9,
+       -20.3,
+       11.8,
+       -82.2
+      ]
+     },
+     "tailAt": {
+      "spTtx": 78.19,
+      "spTty": -64.67,
+      "spEtx": -66.9,
+      "spEty": -5.12,
+      "hAx": 24.82,
+      "hAy": -2.56,
+      "hNx": -6.7,
+      "hNy": -4.4,
+      "hBx": 10.27,
+      "hBy": 28.61,
+      "spEx": -0.31,
+      "spEy": 1.1,
+      "turn": 2.8,
+      "lid": 0.3
+     }
+    }
+   },
+   {
+    "t": 0.103,
+    "pose": {
+     "T": [
+      219,
+      460.3
+     ],
+     "W": [
+      282.5,
+      111.3
+     ],
+     "head": 27.3,
+     "legs": {
+      "back": [
+       72.3,
+       93.4,
+       146.7,
+       -131.3,
+       -2.8,
+       0
+      ],
+      "front": [
+       58.7,
+       69.8,
+       -23.1,
+       11.2,
+       -87.7
+      ],
+      "backFar": [
+       72.3,
+       86,
+       143,
+       -119.8,
+       -2.9,
+       -0.2
+      ],
+      "frontFar": [
+       62.2,
+       59.9,
+       -23.7,
+       12.1,
+       -80.4
+      ]
+     },
+     "tailAt": {
+      "spTtx": 76.95,
+      "spTty": -63.5,
+      "spEtx": -64.26,
+      "spEty": -8.65,
+      "hAx": 23.81,
+      "hAy": -2.46,
+      "hNx": -6.43,
+      "hNy": -4.22,
+      "hBx": 9.85,
+      "hBy": 27.45,
+      "spEx": -1.18,
+      "spEy": 4.19,
+      "turn": -0.7,
+      "lid": 0.6
+     }
+    }
+   },
+   {
+    "t": 0.104,
+    "pose": {
+     "T": [
+      280.1,
+      464.1
+     ],
+     "W": [
+      214.3,
+      146
+     ],
+     "head": 26.6,
+     "legs": {
+      "back": [
+       74.4,
+       59.1,
+       147.1,
+       -135.4,
+       -4.5,
+       -4.1
+      ],
+      "front": [
+       60.1,
+       68.9,
+       -27.8,
+       11.9,
+       -85
+      ],
+      "backFar": [
+       74.4,
+       52.1,
+       138.1,
+       -125.3,
+       -3.9,
+       -0.9
+      ],
+      "frontFar": [
+       64.6,
+       59.8,
+       -28.9,
+       12.5,
+       -77.7
+      ]
+     },
+     "tailAt": {
+      "spTtx": 75.03,
+      "spTty": -61.69,
+      "spEtx": -60.19,
+      "spEty": -14.07,
+      "hAx": 22.25,
+      "hAy": -2.3,
+      "hNx": -6.01,
+      "hNy": -3.94,
+      "hBx": 9.21,
+      "hBy": 25.65,
+      "spEx": -2.52,
+      "spEy": 8.93,
+      "turn": -11.6,
+      "lid": 0.7
+     }
+    }
+   },
+   {
+    "t": 0.092,
+    "pose": {
+     "T": [
+      409.9,
+      448.6
+     ],
+     "W": [
+      131.4,
+      184.6
+     ],
+     "head": 51.7,
+     "legs": {
+      "back": [
+       75.6,
+       53.7,
+       145.6,
+       -135.1,
+       -4.2,
+       -6.5
+      ],
+      "front": [
+       61.7,
+       67.9,
+       -33.1,
+       12.7,
+       -82
+      ],
+      "backFar": [
+       75.6,
+       47.5,
+       133.2,
+       -126,
+       -3.6,
+       -1
+      ],
+      "frontFar": [
+       67.3,
+       59.7,
+       -34.7,
+       13.1,
+       -74.7
+      ]
+     },
+     "tailAt": {
+      "spTtx": 72.87,
+      "spTty": -59.66,
+      "spEtx": -55.6,
+      "spEty": -20.18,
+      "hAx": 20.5,
+      "hAy": -2.12,
+      "hNx": -5.54,
+      "hNy": -3.63,
+      "hBx": 8.48,
+      "hBy": 23.63,
+      "spEx": -4.02,
+      "spEy": 14.27,
+      "turn": -35.2,
+      "lid": 0.8
+     }
+    }
+   },
+   {
+    "t": 0.104,
+    "pose": {
+     "T": [
+      547.3,
+      393.2
+     ],
+     "W": [
+      88.2,
+      231.1
+     ],
+     "head": 86.9,
+     "legs": {
+      "back": [
+       77.2,
+       46.5,
+       143.5,
+       -134.6,
+       -3.7,
+       -9.7
+      ],
+      "front": [
+       63.9,
+       66.6,
+       -40,
+       13.8,
+       -78.1
+      ],
+      "backFar": [
+       77.2,
+       41.6,
+       126.8,
+       -126.9,
+       -3.2,
+       -1.3
+      ],
+      "frontFar": [
+       70.8,
+       59.7,
+       -42.3,
+       13.7,
+       -70.7
+      ]
+     },
+     "tailAt": {
+      "spTtx": 70.05,
+      "spTty": -57,
+      "spEtx": -49.61,
+      "spEty": -28.17,
+      "hAx": 18.21,
+      "hAy": -1.88,
+      "hNx": -4.92,
+      "hNy": -3.22,
+      "hBx": 7.53,
+      "hBy": 20.99,
+      "spEx": -5.99,
+      "spEy": 21.25,
+      "turn": -66.5,
+      "lid": 0.9
+     }
+    }
+   },
+   {
+    "t": 0.092,
+    "pose": {
+     "T": [
+      539.7,
+      394.9
+     ],
+     "W": [
+      82.9,
+      319.4
+     ],
+     "head": 70.7,
+     "legs": {
+      "back": [
+       78.8,
+       39.6,
+       141.5,
+       -134.2,
+       -3.2,
+       -12.8
+      ],
+      "front": [
+       65.9,
+       65.3,
+       -46.7,
+       14.8,
+       -74.3
+      ],
+      "backFar": [
+       78.8,
+       35.8,
+       120.6,
+       -127.8,
+       -2.8,
+       -1.5
+      ],
+      "frontFar": [
+       74.2,
+       59.6,
+       -49.8,
+       14.4,
+       -66.8
+      ]
+     },
+     "tailAt": {
+      "spTtx": 67.3,
+      "spTty": -54.41,
+      "spEtx": -43.77,
+      "spEty": -35.95,
+      "hAx": 15.97,
+      "hAy": -1.65,
+      "hNx": -4.31,
+      "hNy": -2.83,
+      "hBx": 6.61,
+      "hBy": 18.41,
+      "spEx": -7.91,
+      "spEy": 28.06,
+      "turn": -74.3,
+      "lid": 0.9
+     }
+    }
+   },
+   {
+    "t": 0.092,
+    "pose": {
+     "T": [
+      501.5,
+      427.4
+     ],
+     "W": [
+      58.9,
+      411.6
+     ],
+     "head": 59.9,
+     "legs": {
+      "back": [
+       80.4,
+       32.3,
+       139.3,
+       -133.7,
+       -2.8,
+       -16.1
+      ],
+      "front": [
+       68.1,
+       63.9,
+       -53.8,
+       15.8,
+       -70.3
+      ],
+      "backFar": [
+       80.4,
+       29.7,
+       114.1,
+       -128.7,
+       -2.4,
+       -1.7
+      ],
+      "frontFar": [
+       77.8,
+       59.5,
+       -57.6,
+       15,
+       -62.7
+      ]
+     },
+     "tailAt": {
+      "spTtx": 64.41,
+      "spTty": -51.7,
+      "spEtx": -37.64,
+      "spEty": -44.12,
+      "hAx": 13.63,
+      "hAy": -1.41,
+      "hNx": -3.68,
+      "hNy": -2.41,
+      "hBx": 5.64,
+      "hBy": 15.71,
+      "spEx": -9.92,
+      "spEy": 35.2,
+      "turn": -77.9,
+      "lid": 0.9
+     }
+    }
+   },
+   {
+    "t": 0.103,
+    "pose": {
+     "T": [
+      451.9,
+      430.2
+     ],
+     "W": [
+      16.8,
+      496.3
+     ],
+     "head": 65.6,
+     "legs": {
+      "back": [
+       82.3,
+       24,
+       136.9,
+       -133.2,
+       -2.2,
+       -19.8
+      ],
+      "front": [
+       70.6,
+       62.4,
+       -61.9,
+       17,
+       -65.7
+      ],
+      "backFar": [
+       82.3,
+       22.8,
+       106.6,
+       -129.7,
+       -1.9,
+       -2
+      ],
+      "frontFar": [
+       81.9,
+       59.4,
+       -66.5,
+       15.8,
+       -58.1
+      ]
+     },
+     "tailAt": {
+      "spTtx": 61.12,
+      "spTty": -48.6,
+      "spEtx": -30.65,
+      "spEty": -53.43,
+      "hAx": 10.96,
+      "hAy": -1.13,
+      "hNx": -2.96,
+      "hNy": -1.94,
+      "hBx": 4.53,
+      "hBy": 12.63,
+      "spEx": -12.21,
+      "spEy": 43.34,
+      "turn": -97.9,
+      "lid": 0.9
+     }
+    }
+   },
+   {
+    "t": 0.115,
+    "pose": {
+     "T": [
+      440.4,
+      380
+     ],
+     "W": [
+      28.6,
+      516.9
+     ],
+     "head": 42.7,
+     "legs": {
+      "back": [
+       84.3,
+       15.1,
+       134.3,
+       -132.6,
+       -1.6,
+       -23.8
+      ],
+      "front": [
+       73.2,
+       60.7,
+       -70.6,
+       18.3,
+       -60.8
+      ],
+      "backFar": [
+       84.3,
+       15.3,
+       98.5,
+       -130.9,
+       -1.4,
+       -2.2
+      ],
+      "frontFar": [
+       86.3,
+       59.3,
+       -76.1,
+       16.7,
+       -53
+      ]
+     },
+     "tailAt": {
+      "spTtx": 57.56,
+      "spTty": -45.25,
+      "spEtx": -23.1,
+      "spEty": -63.49,
+      "hAx": 8.07,
+      "hAy": -0.83,
+      "hNx": -2.18,
+      "hNy": -1.43,
+      "hBx": 3.34,
+      "hBy": 9.31,
+      "spEx": -14.69,
+      "spEy": 52.13,
+      "turn": -102.9,
+      "lid": 0.9
+     }
+    }
+   }
+  ]
+ },
+ "spineSit": {
+  "label": "On spine → Sit",
+  "from": "spine",
+  "to": "sit",
+  "dx": 354.8,
+  "end": 0.138,
+  "frames": [
+   {
+    "t": 0.103,
+    "pose": {
+     "T": [
+      799,
+      452
+     ],
+     "W": [
+      393,
+      518.9
+     ],
+     "head": 50.8,
+     "legs": {
+      "back": [
+       89.6,
+       -8.4,
+       127.5,
+       -131.1,
+       -0.1,
+       -34.3
+      ],
+      "front": [
+       80.2,
+       56.3,
+       -93.4,
+       21.8,
+       -47.9
+      ],
+      "backFar": [
+       89.6,
+       -4.4,
+       77.4,
+       -133.8,
+       -0.1,
+       -3
+      ],
+      "frontFar": [
+       97.9,
+       59,
+       -101.3,
+       18.9,
+       -39.9
+      ]
+     },
+     "tailAt": {
+      "spEx": -21.18,
+      "spEy": 75.16,
+      "spTtx": 48.25,
+      "spTty": -36.49,
+      "spEtx": -3.33,
+      "spEty": -89.84,
+      "turn": -91,
+      "hAx": 0.51,
+      "hAy": -0.05,
+      "hNx": -0.14,
+      "hNy": -0.09,
+      "hBx": 0.21,
+      "hBy": 0.59,
+      "lid": 0.4
+     }
+    }
+   },
+   {
+    "t": 0.092,
+    "pose": {
+     "T": [
+      802.8,
+      460.3
+     ],
+     "W": [
+      389.4,
+      483.5
+     ],
+     "head": 55,
+     "legs": {
+      "back": [
+       88.8,
+       -4.6,
+       128.6,
+       -131.3,
+       -0.4,
+       -32.6
+      ],
+      "front": [
+       79.1,
+       57,
+       -89.8,
+       21.2,
+       -50
+      ],
+      "backFar": [
+       88.8,
+       -1.2,
+       80.8,
+       -133.3,
+       -0.3,
+       -2.8
+      ],
+      "frontFar": [
+       96,
+       59.1,
+       -97.2,
+       18.5,
+       -42
+      ]
+     },
+     "tailAt": {
+      "spEx": -20.13,
+      "spEy": 71.44,
+      "spTtx": 49.76,
+      "spTty": -37.9,
+      "spEtx": -6.53,
+      "spEty": -85.58,
+      "turn": -91,
+      "hAx": 1.74,
+      "hAy": -0.18,
+      "hNx": -0.47,
+      "hNy": -0.31,
+      "hBx": 0.72,
+      "hBy": 2,
+      "lid": 0.8
+     }
+    }
+   },
+   {
+    "t": 0.092,
+    "pose": {
+     "T": [
+      818.1,
+      455.6
+     ],
+     "W": [
+      399.4,
+      433.4
+     ],
+     "head": 56.1,
+     "legs": {
+      "back": [
+       87.5,
+       1,
+       130.2,
+       -131.7,
+       -0.7,
+       -30.1
+      ],
+      "front": [
+       77.4,
+       58.1,
+       -84.3,
+       20.4,
+       -53
+      ],
+      "backFar": [
+       87.5,
+       3.5,
+       85.9,
+       -132.6,
+       -0.6,
+       -2.7
+      ],
+      "frontFar": [
+       93.3,
+       59.1,
+       -91.2,
+       18,
+       -45.2
+      ]
+     },
+     "tailAt": {
+      "spEx": -18.58,
+      "spEy": 65.94,
+      "spTtx": 51.98,
+      "spTty": -40,
+      "spEtx": -11.25,
+      "spEty": -79.29,
+      "turn": -86.4,
+      "hAx": 3.54,
+      "hAy": -0.37,
+      "hNx": -0.96,
+      "hNy": -0.63,
+      "hBx": 1.47,
+      "hBy": 4.08,
+      "lid": 0.9
+     }
+    }
+   },
+   {
+    "t": 0.104,
+    "pose": {
+     "T": [
+      863.9,
+      445
+     ],
+     "W": [
+      441.4,
+      402.2
+     ],
+     "head": 55.7,
+     "legs": {
+      "back": [
+       85.7,
+       9,
+       132.5,
+       -132.2,
+       -1.2,
+       -26.5
+      ],
+      "front": [
+       75,
+       59.5,
+       -76.5,
+       19.2,
+       -57.4
+      ],
+      "backFar": [
+       85.7,
+       10.2,
+       93.1,
+       -131.6,
+       -1.1,
+       -2.4
+      ],
+      "frontFar": [
+       89.3,
+       59.2,
+       -82.6,
+       17.2,
+       -49.6
+      ]
+     },
+     "tailAt": {
+      "spEx": -16.37,
+      "spEy": 58.11,
+      "spTtx": 55.15,
+      "spTty": -42.98,
+      "spEtx": -17.97,
+      "spEty": -70.33,
+      "turn": -76.1,
+      "hAx": 6.11,
+      "hAy": -0.63,
+      "hNx": -1.65,
+      "hNy": -1.08,
+      "hBx": 2.53,
+      "hBy": 7.04,
+      "lid": 0.9
+     }
+    }
+   },
+   {
+    "t": 0.092,
+    "pose": {
+     "T": [
+      894.4,
+      415.3
+     ],
+     "W": [
+      456.6,
+      321.3
+     ],
+     "head": 68.2,
+     "legs": {
+      "back": [
+       83.9,
+       17.1,
+       134.9,
+       -132.7,
+       -1.8,
+       -22.9
+      ],
+      "front": [
+       72.6,
+       61.1,
+       -68.6,
+       18,
+       -61.9
+      ],
+      "backFar": [
+       83.9,
+       17,
+       100.4,
+       -130.6,
+       -1.5,
+       -2.2
+      ],
+      "frontFar": [
+       85.3,
+       59.3,
+       -73.9,
+       16.5,
+       -54.2
+      ]
+     },
+     "tailAt": {
+      "spEx": -14.13,
+      "spEy": 50.14,
+      "spTtx": 58.37,
+      "spTty": -46.01,
+      "spEtx": -24.82,
+      "spEty": -61.21,
+      "turn": -73.3,
+      "hAx": 8.73,
+      "hAy": -0.9,
+      "hNx": -2.36,
+      "hNy": -1.55,
+      "hBx": 3.61,
+      "hBy": 10.06,
+      "lid": 0.9
+     }
+    }
+   },
+   {
+    "t": 0.092,
+    "pose": {
+     "T": [
+      913.5,
+      411.8
+     ],
+     "W": [
+      459.9,
+      259.5
+     ],
+     "head": 84.7,
+     "legs": {
+      "back": [
+       81.9,
+       25.8,
+       137.4,
+       -133.3,
+       -2.3,
+       -19
+      ],
+      "front": [
+       70,
+       62.7,
+       -60.2,
+       16.8,
+       -66.7
+      ],
+      "backFar": [
+       81.9,
+       24.2,
+       108.2,
+       -129.5,
+       -2,
+       -1.9
+      ],
+      "frontFar": [
+       81,
+       59.4,
+       -64.6,
+       15.7,
+       -59
+      ]
+     },
+     "tailAt": {
+      "spEx": -11.73,
+      "spEy": 41.62,
+      "spTtx": 61.81,
+      "spTty": -49.25,
+      "spEtx": -32.13,
+      "spEty": -51.47,
+      "turn": -68.6,
+      "hAx": 11.52,
+      "hAy": -1.19,
+      "hNx": -3.11,
+      "hNy": -2.04,
+      "hBx": 4.77,
+      "hBy": 13.28,
+      "lid": 0.9
+     }
+    }
+   },
+   {
+    "t": 0.103,
+    "pose": {
+     "T": [
+      848.6,
+      426.3
+     ],
+     "W": [
+      461.9,
+      205.3
+     ],
+     "head": 70.4,
+     "legs": {
+      "back": [
+       79.7,
+       35.7,
+       140.3,
+       -133.9,
+       -3,
+       -14.5
+      ],
+      "front": [
+       67.1,
+       64.5,
+       -50.5,
+       15.3,
+       -72.1
+      ],
+      "backFar": [
+       79.7,
+       32.5,
+       117.1,
+       -128.3,
+       -2.6,
+       -1.6
+      ],
+      "frontFar": [
+       76.1,
+       59.5,
+       -54,
+       14.7,
+       -64.6
+      ]
+     },
+     "tailAt": {
+      "spEx": -8.98,
+      "spEy": 31.88,
+      "spTtx": 65.75,
+      "spTty": -52.96,
+      "spEtx": -40.49,
+      "spEty": -40.32,
+      "turn": -52.8,
+      "hAx": 14.72,
+      "hAy": -1.52,
+      "hNx": -3.97,
+      "hNy": -2.61,
+      "hBx": 6.09,
+      "hBy": 16.97,
+      "lid": 0.8
+     }
+    }
+   },
+   {
+    "t": 0.092,
+    "pose": {
+     "T": [
+      734.1,
+      468.7
+     ],
+     "W": [
+      511.1,
+      181.6
+     ],
+     "head": 43.3,
+     "legs": {
+      "back": [
+       77.7,
+       44.2,
+       142.8,
+       -134.5,
+       -3.5,
+       -10.7
+      ],
+      "front": [
+       64.5,
+       66.1,
+       -42.2,
+       14.1,
+       -76.8
+      ],
+      "backFar": [
+       77.7,
+       39.7,
+       124.8,
+       -127.2,
+       -3.1,
+       -1.3
+      ],
+      "frontFar": [
+       71.9,
+       59.6,
+       -44.8,
+       13.9,
+       -69.4
+      ]
+     },
+     "tailAt": {
+      "spEx": -6.63,
+      "spEy": 23.52,
+      "spTtx": 69.13,
+      "spTty": -56.14,
+      "spEtx": -47.66,
+      "spEty": -30.76,
+      "turn": -27.7,
+      "hAx": 17.46,
+      "hAy": -1.8,
+      "hNx": -4.72,
+      "hNy": -3.09,
+      "hBx": 7.23,
+      "hBy": 20.13,
+      "lid": 0.8
+     }
+    }
+   },
+   {
+    "t": 0.115,
+    "pose": {
+     "T": [
+      612,
+      469
+     ],
+     "W": [
+      601.2,
+      131.2
+     ],
+     "head": 24.5,
+     "legs": {
+      "back": [
+       72.3,
+       113.9,
+       165.2,
+       -144.9,
+       -12.6,
+       -0.9
+      ],
+      "front": [
+       61.7,
+       67.9,
+       -32.9,
+       12.7,
+       -82.1
+      ],
+      "backFar": [
+       72.3,
+       103.3,
+       159.5,
+       -132.3,
+       -8.7,
+       -1.2
+      ],
+      "frontFar": [
+       67.2,
+       59.7,
+       -34.5,
+       13,
+       -74.8
+      ]
+     },
+     "tailAt": {
+      "spEx": -3.97,
+      "spEy": 14.09,
+      "spTtx": 72.95,
+      "spTty": -59.73,
+      "spEtx": -55.76,
+      "spEty": -19.97,
+      "turn": -7.8,
+      "hAx": 20.56,
+      "hAy": -2.12,
+      "hNx": -5.55,
+      "hNy": -3.64,
+      "hBx": 8.51,
+      "hBy": 23.7,
+      "lid": 0.7
+     }
+    }
+   },
+   {
+    "t": 0.092,
+    "pose": {
+     "T": [
+      570,
+      463.6
+     ],
+     "W": [
+      644.8,
+      107.8
+     ],
+     "head": 27.1,
+     "legs": {
+      "back": [
+       72.3,
+       89.1,
+       145.9,
+       -130.2,
+       -1.5,
+       0
+      ],
+      "front": [
+       59.8,
+       69.1,
+       -26.7,
+       11.8,
+       -85.6
+      ],
+      "backFar": [
+       72.3,
+       82,
+       142.1,
+       -118.9,
+       -2,
+       0
+      ],
+      "frontFar": [
+       64,
+       59.8,
+       -27.7,
+       12.4,
+       -78.3
+      ]
+     },
+     "tailAt": {
+      "spEx": -2.21,
+      "spEy": 7.84,
+      "spTtx": 75.47,
+      "spTty": -62.11,
+      "spEtx": -61.12,
+      "spEty": -12.83,
+      "turn": 0.2,
+      "hAx": 22.61,
+      "hAy": -2.33,
+      "hNx": -6.11,
+      "hNy": -4,
+      "hBx": 9.36,
+      "hBy": 26.06,
+      "lid": 0.6
+     }
+    }
+   },
+   {
+    "t": 0.103,
+    "pose": {
+     "T": [
+      573.8,
+      459.2
+     ],
+     "W": [
+      689.5,
+      130.2
+     ],
+     "head": 20.3,
+     "legs": {
+      "back": [
+       72.3,
+       85.6,
+       146.4,
+       -131.3,
+       -2.8,
+       0
+      ],
+      "front": [
+       58.2,
+       70.1,
+       -21.6,
+       11,
+       -88.5
+      ],
+      "backFar": [
+       72.3,
+       78.2,
+       142.8,
+       -119.9,
+       -2.9,
+       -0.2
+      ],
+      "frontFar": [
+       61.5,
+       59.9,
+       -22.1,
+       12,
+       -81.2
+      ]
+     },
+     "tailAt": {
+      "spEx": -0.77,
+      "spEy": 2.73,
+      "spTtx": 77.54,
+      "spTty": -64.05,
+      "spEtx": -65.51,
+      "spEty": -6.98,
+      "turn": 2.9,
+      "hAx": 24.28,
+      "hAy": -2.51,
+      "hNx": -6.56,
+      "hNy": -4.3,
+      "hBx": 10.05,
+      "hBy": 28,
+      "lid": 0.4
+     }
+    }
+   }
+  ]
+ },
+ "kicking": {
+  "label": "Kick",
+  "from": "spine",
+  "to": "spine",
+  "dx": 0,
+  "end": 0.3,
+  "loop": {
+   "t": 0.19,
+   "dx": 0
+  },
+  "frames": [
+   {
+    "t": 0.17,
+    "part": "loop",
+    "pose": {
+     "T": [
+      795.2,
+      419
+     ],
+     "W": [
+      398.3,
+      519
+     ],
+     "head": 39.8,
+     "legs": {
+      "back": [
+       90,
+       15.2,
+       38,
+       -91,
+       0,
+       -22
+      ],
+      "front": [
+       83.8,
+       43,
+       -94,
+       13,
+       -51
+      ],
+      "backFar": [
+       90,
+       -10,
+       132,
+       -123,
+       -22,
+       30
+      ],
+      "frontFar": [
+       101.8,
+       40,
+       -93,
+       18,
+       -33
+      ]
+     },
+     "tailAt": {
+      "spEx": -21.62,
+      "spEy": 76.73,
+      "spTtx": 47.62,
+      "spTty": -35.89,
+      "spEtx": -1.99,
+      "spEty": -91.63,
+      "turn": -96.1,
+      "lid": 0.8
+     }
+    }
+   },
+   {
+    "t": 0.21,
+    "part": "loop",
+    "pose": {
+     "T": [
+      818.1,
+      434.3
+     ],
+     "W": [
+      383,
+      519
+     ],
+     "head": 47.2,
+     "legs": {
+      "back": [
+       90,
+       35.5,
+       85,
+       -133,
+       0,
+       -36
+      ],
+      "front": [
+       86.2,
+       66,
+       -99,
+       18,
+       -30
+      ],
+      "backFar": [
+       90,
+       -10,
+       113,
+       -123,
+       -25,
+       30
+      ],
+      "frontFar": [
+       103.2,
+       52,
+       -95,
+       22,
+       -43
+      ]
+     },
+     "tailAt": {
+      "spEx": -21.62,
+      "spEy": 76.73,
+      "spTtx": 47.62,
+      "spTty": -35.89,
+      "spEtx": -1.99,
+      "spEty": -91.63,
+      "turn": -90.1,
+      "lid": 0.3
+     }
+    }
+   }
+  ]
+ },
+ "tilting": {
+  "label": "Tilt his head",
+  "from": "sit",
+  "to": "sit",
+  "dx": 0,
+  "end": 0.9,
+  "frames": [
+   {
+    "t": 0.9,
+    "pose": {
+     "T": [
+      230.5,
+      456.9
+     ],
+     "W": [
+      454.2,
+      156.7
+     ],
+     "head": 17,
+     "legs": {
+      "back": [
+       72.3,
+       68.2,
+       149.8,
+       -136,
+       -5.1,
+       0
+      ],
+      "front": [
+       57.4,
+       70.6,
+       -18.9,
+       10.6,
+       -90
+      ],
+      "backFar": [
+       72.3,
+       59.7,
+       146.3,
+       -124.2,
+       -4.4,
+       -0.6
+      ],
+      "frontFar": [
+       60.1,
+       59.9,
+       -19.1,
+       11.7,
+       -82.8
+      ]
+     },
+     "tailAt": {
+      "spTtx": 78.64,
+      "spTty": -65.09,
+      "spEtx": -67.85,
+      "spEty": -3.86,
+      "hAx": 25.18,
+      "hAy": -2.6,
+      "hNx": -6.8,
+      "hNy": -4.46,
+      "hBx": 10.42,
+      "hBy": 29.03,
+      "turn": -11
+     }
+    }
+   },
+   {
+    "t": 0.6,
+    "pose": {
+     "T": [
+      230.5,
+      456.9
+     ],
+     "W": [
+      454.2,
+      156.7
+     ],
+     "head": 17,
+     "legs": {
+      "back": [
+       72.3,
+       68.2,
+       149.8,
+       -136,
+       -5.1,
+       0
+      ],
+      "front": [
+       57.4,
+       70.6,
+       -18.9,
+       10.6,
+       -90
+      ],
+      "backFar": [
+       72.3,
+       59.7,
+       146.3,
+       -124.2,
+       -4.4,
+       -0.6
+      ],
+      "frontFar": [
+       60.1,
+       59.9,
+       -19.1,
+       11.7,
+       -82.8
+      ]
+     },
+     "tailAt": {
+      "spTtx": 78.64,
+      "spTty": -65.09,
+      "spEtx": -67.85,
+      "spEty": -3.86,
+      "hAx": 25.18,
+      "hAy": -2.6,
+      "hNx": -6.8,
+      "hNy": -4.46,
+      "hBx": 10.42,
+      "hBy": 29.03,
+      "turn": -11
+     }
+    }
+   },
+   {
+    "t": 1.2,
+    "pose": {
+     "T": [
+      230.5,
+      456.9
+     ],
+     "W": [
+      454.2,
+      156.7
+     ],
+     "head": 22,
+     "legs": {
+      "back": [
+       72.3,
+       68.2,
+       149.8,
+       -136,
+       -5.1,
+       0
+      ],
+      "front": [
+       57.4,
+       70.6,
+       -18.9,
+       10.6,
+       -90
+      ],
+      "backFar": [
+       72.3,
+       59.7,
+       146.3,
+       -124.2,
+       -4.4,
+       -0.6
+      ],
+      "frontFar": [
+       60.1,
+       59.9,
+       -19.1,
+       11.7,
+       -82.8
+      ]
+     },
+     "tailAt": {
+      "spTtx": 78.64,
+      "spTty": -65.09,
+      "spEtx": -67.85,
+      "spEty": -3.86,
+      "hAx": 25.18,
+      "hAy": -2.6,
+      "hNx": -6.8,
+      "hNy": -4.46,
+      "hBx": 10.42,
+      "hBy": 29.03,
+      "turn": 11
+     }
+    }
+   },
+   {
+    "t": 0.6,
+    "pose": {
+     "T": [
+      230.5,
+      456.9
+     ],
+     "W": [
+      454.2,
+      156.7
+     ],
+     "head": 22,
+     "legs": {
+      "back": [
+       72.3,
+       68.2,
+       149.8,
+       -136,
+       -5.1,
+       0
+      ],
+      "front": [
+       57.4,
+       70.6,
+       -18.9,
+       10.6,
+       -90
+      ],
+      "backFar": [
+       72.3,
+       59.7,
+       146.3,
+       -124.2,
+       -4.4,
+       -0.6
+      ],
+      "frontFar": [
+       60.1,
+       59.9,
+       -19.1,
+       11.7,
+       -82.8
+      ]
+     },
+     "tailAt": {
+      "spTtx": 78.64,
+      "spTty": -65.09,
+      "spEtx": -67.85,
+      "spEty": -3.86,
+      "hAx": 25.18,
+      "hAy": -2.6,
+      "hNx": -6.8,
+      "hNy": -4.46,
+      "hBx": 10.42,
+      "hBy": 29.03,
+      "turn": 11
+     }
+    }
+   }
+  ]
  }
 } };
 }
@@ -7753,7 +9383,7 @@ html.dockR #showBtn{left:auto;right:calc(12px + env(safe-area-inset-right, 0px))
 
 <div id="colEdge" title="Panel width" aria-hidden="true" hidden></div>
 <button id="showBtn" class="btn" type="button" hidden>Controls</button>
-<div id="pages" hidden><span id="saved" role="status" tabindex="0"></span><div class="seg"><button type="button" data-page="cat" aria-pressed="true">Cat</button><select id="coatPick" aria-label="Which cat" title="Which cat"><option value="puppet">Puppet</option><option value="siamese">Siamese</option><option value="black">Black</option></select><button type="button" data-page="fur" aria-pressed="false">Fur</button><button type="button" data-page="map" aria-pressed="false">Map</button><button type="button" data-page="edit" aria-pressed="false" title="The panel's Animation, Eyes and Tongue">Animation</button><button type="button" data-page="test" aria-pressed="false" title="The animation tester: walk and run as the files have them">Test</button><button type="button" data-page="puppet" aria-pressed="false" title="The Puppet's controller: his forces, limits and lengths">Controller</button></div></div>
+<div id="pages" hidden><span id="saved" role="status" tabindex="0"></span><div class="seg"><button type="button" data-page="cat" aria-pressed="true">Cat</button><select id="coatPick" aria-label="Which cat" title="Which cat"><option value="siamese">Siamese</option><option value="black">Black</option><option value="old">Old Gav (reference)</option></select><button type="button" data-page="fur" aria-pressed="false">Fur</button><button type="button" data-page="map" aria-pressed="false">Map</button><button type="button" data-page="edit" aria-pressed="false" title="The panel's Animation, Eyes and Tongue">Animation</button><button type="button" data-page="test" aria-pressed="false" title="The animation tester: walk and run as the files have them">Test</button><button type="button" data-page="puppet" aria-pressed="false" title="The Puppet's controller: his forces, limits and lengths">Controller</button></div></div>
 <aside class="panel" id="panel" aria-label="Animation controls">
   <div class="head" id="dragHandle" title="Drag left or right · double-click to collapse">
     <span class="grip" aria-hidden="true"></span>
@@ -10118,8 +11748,9 @@ if (saved && saved.spineSpot !== 1){ fitSpot(saved); saved.spineSpot = 1; }
 if (saved && saved.spineLegs !== 1){ fitSpineLegs(saved); saved.spineLegs = 1; }
 if (saved && saved.spineBow !== 1){ fitBow(saved); saved.spineBow = 1; }
 if (PHONE) saved = null;   // the phone always shows the cat as pushed, never what this browser kept
+function phoneOwn(){ if (PHONE){ S.ground = 5; S.routine = false; S.auto = false; } }
 eyeLineOld(saved); if (saved) Object.assign(S, saved);
-if (PHONE){ S.ground = 5; S.routine = false; S.auto = false; }   // (the bar of moves is the floor's edge: no floor left under him; he moves only when a button
+phoneOwn();   // (the bar of moves is the floor's edge: no floor left under him; he moves only when a button
                                                                // is tapped, and holds where the move ends)
 // the run's moments: their paws' turns brought once within what the run shows (RUN_FIT.paw), so dragging point 5 moves the paw
 // from where it is seen (some were round the back, -250°, and dragging them showed nothing)
@@ -10388,23 +12019,24 @@ async function pageShow(name){
   pagesMark();
   while (SAVED.cat && SAVED.cat.state === 'busy') await new Promise(r => setTimeout(r, 60));   // (what was changed here just now: written first)
   if (PAGES.open !== name) return;
-  const at = S.savedAt || 0, P = SUB_PAGES[name];
+  const at = (S.savedAt || 0) + '/' + (PUP.saves || 0), P = SUB_PAGES[name];   // (a position or an animation of his saved counts as well)
   if (!PAGES.el[name]){ const f = PAGES.el[name] = document.createElement('iframe'); f.className = 'subPage on'; f.id = name + 'Page'; f.title = P.title; f.src = P.src; document.body.appendChild(f); }
   else if (P.cat && at !== PAGES.at[name]) PAGES.el[name].contentWindow.location.reload();
   PAGES.at[name] = at;
 }
-// the Puppet is the main cat (the user, 2027-01-01): the page opens with him. With another one picked, a refresh of that tab keeps that one
+// the Puppet is the cat, Siamese and Black are his colours (the user, 2027-01-02: "seamese and black ae just cat colors we dress the skeleton"). Gav's old rig is there
+// for reference, picked as Old Gav: a refresh of that tab keeps it
 function pupAway(v){ try { if (v === undefined) return sessionStorage.getItem('gav-away') === '1'; if (v) sessionStorage.setItem('gav-away', '1'); else sessionStorage.removeItem('gav-away'); } catch (e) {} return !!v; }
 function coatPickMark(){   // (the switch's first button is the cat shown, by name)
   const s = $('coatPick'); if (!s) return;
-  s.value = PUP.on ? 'puppet' : S.coat; if (s.selectedOptions[0]) $('pages').querySelector('[data-page=cat]').textContent = s.selectedOptions[0].text;
+  s.value = pupCan() && pupAway() ? 'old' : S.coat; if (s.selectedOptions[0]) $('pages').querySelector('[data-page=cat]').textContent = s.selectedOptions[0].text;
 }
 function pagesStart(){
   if (WALL) return;
   $('pages').hidden = false; savedNote('cat', '', 'Every change is written into the project');
   $('pages').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.getAttribute('aria-pressed') !== 'true') pageShow(b.dataset.page); };
-  coatPickMark(); $('coatPick').onchange = e => { const c = e.target.value; if (c === 'puppet'){ pupAway(false); pupShow(true); return; } pupAway(true); if (PUP.on) pupShow(false); coatSwitch(c); save(); coatPickMark(); };
-  if (!pupCan()) $('coatPick').querySelector('[value=puppet]').remove(); else if (!pupAway()) pupShow(true);
+  coatPickMark(); $('coatPick').onchange = e => { const c = e.target.value, old = c === 'old'; pupAway(old); if (pupCan() && PUP.on === old) pupShow(!old); if (!old){ coatSwitch(c); save(); } coatPickMark(); };
+  if (!pupCan()) $('coatPick').querySelector('[value=old]').remove(); else if (!pupAway()) pupShow(true);
   const h = location.hash.slice(1); pageShow(SUB_PAGES[h] || h === 'edit' ? h : h === 'anim' ? 'test' : ['shape', 'eyes', 'tongue'].includes(UI.tab) ? 'edit' : null);
 }
 // (projN: changes made, projDone: up to which one the file has; a refresh while they differ would lose the rest: see the beforeunload below)
@@ -10434,6 +12066,7 @@ if (location.protocol.startsWith('http')) fetch('__edit', { cache:'no-store' }).
   S = { ...DEFAULTS, shapes: freshShapes(), states: structuredClone(DEFAULTS.states || {}) }; coatInit(); furTick(); syncInputs(); syncShapeInputs(); applyColors(); layout(); setLook('round', Infinity); edSelect(edId);
   if (ANIMPAGE){ Object.assign(S, ANIM_QUIET); return; }   // (the tester's cat: the project's, never saved, moving only as the tester says)
   if (FURPAGE) return;   // (the fur page's cat: the project's, never saved)
+  if (WALL){ phoneOwn(); wallOwn(); return; }   // (the wallpaper and the phone: as they are shown, nothing saved. Started over here, the phone's cat moved by himself and lost his colour)
   toProject = true; pagesStart(); undoReset();
 }).catch(() => {});
 
@@ -16744,7 +18377,7 @@ addEventListener('pointerdown', e => {
    k: units of the cat for one of the puppet's. far: how much further forward the far legs stand (the puppet's units) */
 const PUP = { dir:1, sx:null, plan:[], until:0, spin:null, playing:null, on:false, ready:false, mod:null, P:null, k:0.262, far:145, x0:161, tail:{}, roll:0, sole:9.5, gap:6, lay:0, fit:{ key:'' }, drag:null, move:null, frame:null, due:0, undo:[], near:0, G:null, KEY:'gav-puppet-cat', TAIL:['spE', 'spTt', 'spEt'] };
 // (the app's own copy of the page has no files beside it: build.sh puts his solver, positions and animations into index.html, PUP_MOD and PUP_DATA)
-const pupCan = () => (location.protocol.startsWith('http') || !!window.PUP_MOD) && !FURPAGE && !ANIMPAGE;
+const pupCan = () => (location.protocol.startsWith('http') || !!window.PUP_MOD);
 const pupFile = (name, own) => location.protocol.startsWith('http') ? fetch('puppet/' + name, { cache:'no-store' }).then(r => r.json()).catch(e => { if (own) return structuredClone(own); throw e; }) : Promise.resolve(structuredClone(own || {})), PUP_OWN = window.PUP_DATA || {};
 const pupOn = () => PUP.on && PUP.ready && !shapeOpen && !tgEditing && (PAGES.mode !== 'anim' || !$('tab-shape').hidden);
 const pupSpine = () => [(PUP.mod.SPINE.T[0] + PUP.mod.SPINE.W[0]) / 2, PUP.mod.FLOOR];   // what of the puppet's stands at x0 on the floor
@@ -16752,7 +18385,7 @@ const pupOut = q => { const o = pupSpine(); return [PUP.x0 + (q[0] - o[0]) * PUP
 const pupIn = q => { const o = pupSpine(); return [o[0] + (q[0] - PUP.x0) / PUP.k, o[1] + (q[1] - CAT_BOX.floor + 0.5 + PUP.sole - PUP.lay) / PUP.k]; };
 const pupTurn = (q, c, a) => { const n = Math.cos(a), m = Math.sin(a), x = q[0] - c[0], y = q[1] - c[1]; return [c[0] + x * n - y * m, c[1] + x * m + y * n]; };
 // (he is the one shown under Animation: his skeleton is there all the time, as Gav's is, with the same Skeleton and Controls switches)
-const pupAnim = () => PUP.on && PAGES.mode === 'anim' && !$('tab-shape').hidden;
+const pupAnim = () => PUP.on && (FURPAGE || PAGES.mode === 'anim' && !$('tab-shape').hidden);   // (the fur page's: held still in the middle, close up)
 /* Animation never opens on nothing: the last animation (and frame) or main pose worked on is there again, its frames in the panel and its skeleton on the
    stage, for whichever cat is picked (the user, 2026-12-31: "i now do not see frame editing animations and controllers and skeleton on none") */
 function animReopen(){
@@ -16803,7 +18436,7 @@ function pupCfgSave(){ const q = PUP.poses && PUP.poses.stand; if (!q || !toProj
 async function pupGround(){
   if (!toProject) return; const list = Object.fromEntries(Object.entries(PUP.poses).filter(([n]) => !PUP_AIR.includes(n) && !['stand', 'sit', 'spine'].includes(n)));
   try { const far = { far: PUP.far }, g = (await pupMaker()).grounded(PUP.mod.makePuppet(PUP.cfg, far), PUP.mod.makePuppet(structuredClone(PUP.mod.DEFAULTS), far), list, PUP.mod.FLOOR); for (const n in g){ PUP.poses[n] = g[n]; pupSend(n, g[n]); } return Object.keys(g); } catch (e) { console.warn('puppet: positions', e); } }
-const pupSend = (name, pose) => fetch('puppet/__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name, pose }) }).then(r => { if (!r.ok) return false; const k = pupKept(); if (JSON.stringify(k[name]) === JSON.stringify(pose)){ delete k[name]; pupKeptPut(k); } return true; }).catch(() => false);
+const pupSend = (name, pose) => (PUP.saves = (PUP.saves || 0) + 1, fetch('puppet/__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name, pose }) }).then(r => { if (!r.ok) return false; const k = pupKept(); if (JSON.stringify(k[name]) === JSON.stringify(pose)){ delete k[name]; pupKeptPut(k); } return true; }).catch(() => false));
 /* His own body (the user, 2027-01-01: "i basicly want to stay with puppit and make it main cat. seamic is only left for reference"): the widths and the build
    he is drawn with, in every position, kept with Stand in the same file (build). A copy of the Siamese's Stand, taken once; from then on neither changes the
    other. What is the face's (eyes, ears, head, markings) is still shared, as its tabs are. His circles are dragged on him (PUP_RINGS): a leg's at 2, front
@@ -16852,7 +18485,7 @@ const pupPaneMark = () => { for (const b of $('pupPoses').children) b.classList.
 // the edit server has it
 const pupMvKept = () => { try { return JSON.parse(localStorage.getItem('gav-puppet-moves') || '{}') || {}; } catch (e) { return {}; } };
 const pupMvPut = o => { try { if (Object.keys(o).length) localStorage.setItem('gav-puppet-moves', JSON.stringify(o)); else localStorage.removeItem('gav-puppet-moves'); } catch (e) {} };
-async function pupMvSend(id){ const move = PUP.moves[id], was = JSON.stringify(move);
+async function pupMvSend(id){ PUP.saves = (PUP.saves || 0) + 1; const move = PUP.moves[id], was = JSON.stringify(move);
   try { const r = await fetch('puppet/__save', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name: id, move }) }); if (!r.ok) return false; const k = pupMvKept(); if (JSON.stringify(k[id]) === was){ delete k[id]; pupMvPut(k); } return true; } catch (e) { return false; } }
 async function pupMovesLoad(){
   if (PUP.moves) return; PUP.moves = {}; try { PUP.moves = await pupFile('moves.json', PUP_OWN.moves); } catch (e) {}
@@ -16864,7 +18497,7 @@ async function pupMovesLoad(){
 }
 // his moves as puppet/maker.js makes them (the walk and the run from the video cat's), for his bones and his positions as they are now. A move with a loop: its frames are in three parts (part: in,
 // setting off; loop, one stride, gone through as often as there is room; out, stopping); loop: { t: from its last frame on to its first, dx: a stride }
-const PUP_MADE = ['walk', 'run', 'jump', 'hop', 'standSit', 'sitStand', 'standLie', 'lieStand', 'sitLie', 'lieSit', 'lieSleep', 'sleepLie', 'standCrouch', 'crouchStand', 'stretching', 'washing', 'scare'];
+const PUP_MADE = ['walk', 'run', 'jump', 'hop', 'standSit', 'sitStand', 'standLie', 'lieStand', 'sitLie', 'lieSit', 'lieSleep', 'sleepLie', 'standCrouch', 'crouchStand', 'stretching', 'washing', 'scare', 'sitSpine', 'spineSit', 'kicking', 'tilting'];
 async function pupMade(ids){ return (await pupMaker()).makeMoves(PUP.mod.makePuppet(PUP.cfg, { far: PUP.far }), PUP.poses, PUP.mod.FLOOR, ids); }
 async function pupRemake(ids){ const M = await pupMade(ids); Object.assign(PUP.moves, M); if (!toProject) return; const k = pupMvKept(); Object.assign(k, M); pupMvPut(k); for (const id in M) await pupMvSend(id); }
 // (made for longer legs: a front paw that both its ends have on the floor hangs over it all the way between)
@@ -16916,11 +18549,16 @@ function pupWay(from, to){   // the first animation on the shortest way there
   while (Q.length){ const a = Q.shift(); for (const [id, m] of Object.entries(PUP.moves)) if (m.from === a && m.to !== a && !(m.to in seen)){ seen[m.to] = seen[a] || id; if (m.to === to) return seen[to]; Q.push(m.to); } }
   return null; }
 const pupSpin = done => { PUP.spin = { t: 0, done }; };
-function pupGo(s, pose){ if (PUP.pose === pose) return false; PUP.plan.unshift(s); const w = pupWay(PUP.pose, pose); if (PUP.pose === 'spine' && PUP.P.bellyUp() > 0){ PUP.P.turnOver(); PUP.pose = 'up'; } else if (!w || !pupPlay(w)) pupBlend(pose, 0.6); return true; }   // (true: on his way there first)
+function pupGo(s, pose){ if (PUP.pose === pose) return false; PUP.plan.unshift(s); const w = pupWay(PUP.pose, pose); if (!w && PUP.pose === 'spine' && PUP.P.bellyUp() > 0){ PUP.P.turnOver(); PUP.pose = 'up'; } else if (!w || !pupPlay(w)) pupBlend(pose, 0.6); return true; }   // (true: on his way there first)
 function pupAhead1(s, id, to){   // off along the floor, to a place on the stage (0 … 1) or as far as there is room
   const m = PUP.moves[id]; if (!m) return false; if (pupGo(s, 'stand')) return true;
   const k = catScale() * PUP.k, least = m.dx * k; let d = to === undefined ? null : clamp(to, pupEdge() / stageW, 1 - pupEdge() / stageW) * stageW - PUP.sx * stageW;
   if (d === null){ const f = screenFacing(PUP.dir); d = pupRoom(f) >= least ? f * pupRoom(f) : -f * pupRoom(-f); }
+  // (a narrow screen, as a phone's: no room either way from the middle of it, but there is from one end: he goes there first)
+  if (to === undefined && Math.abs(d) < least * 0.98){
+    const n = (s.extra && s.extra.far) || 0, side = pupRoom(1) < pupRoom(-1) ? 1 : -1, room = pupRoom(side), need = least - pupRoom(-side); if (n > 2 || room + pupRoom(-side) < least) return false;
+    const L = ['hop', 'jump', 'walk'].filter(i => PUP.moves[i] && PUP.moves[i].dx * k <= room), by = L.find(i => PUP.moves[i].dx * k >= need) || L[L.length - 1]; if (!by) return false;
+    PUP.plan.unshift({ along: by, way: side }, { ...s, extra: { ...s.extra, far: n + 1 } }); return pupDo(PUP.plan.shift()); }
   if (Math.abs(d) < least * 0.6) return false; const way = Math.sign(d); if (pupRoom(way) < least * 0.98) return false;
   if (way !== screenFacing(PUP.dir)){ PUP.plan.unshift(s); pupSpin(); return true; }
   const go = pupLoops(m) ? m.loop.dx * k : 0, n = go ? clamp(1 + Math.min(Math.round((Math.abs(d) - least) / go), Math.floor((pupRoom(way) - least) / go)), 1, 12) : 1; return pupPlay(id, { n }); }
@@ -16929,6 +18567,8 @@ function pupDo(s){   // false: nothing to do
   if (s.rest) return rest(0, s.rest);
   if (s.pose) return pupGo(s, s.pose) || (PUP.plan[0] && PUP.plan[0].rest ? false : rest(0, 1));
   if (s.play){ const m = PUP.moves[s.play]; if (!m) return false; if (pupGo(s, m.from)) return true; if ((m.dx || 0) > 400) return pupAhead1(s, s.play); return pupPlay(s.play, pupLoops(m) ? { n: 4 } : {}); }
+  if (s.along){ if (screenFacing(PUP.dir) !== s.way){ PUP.plan.unshift(s); pupSpin(); return true; } return pupPlay(s.along, { n: 1 }); }
+  if (s.turn){ if (pupGo(s, 'stand')) return true; pupSpin(); return true; }
   if (s.face){ if (screenFacing(PUP.dir) === s.face) return false; if (pupGo(s, 'stand')) return true; pupSpin(); return true; }
   if (s.hold){ if (pupGo(s, PUP_AS[s.hold] || 'sit')) return true; return rest(rndIn(s.min)); }
   if (s.sleep || s.nap){ if (pupGo(s, 'sleep')) return true; if (s.sec) return rest(0, s.sec); if (s.sleep){ routine.asleep = true; routine.sleepUntil = now + sleepFor(dayNow(now)) * 6e4; } return rest(Math.max(0.2, Math.min(30, (routine.sleepUntil - now) / 6e4))); }
@@ -16936,13 +18576,16 @@ function pupDo(s){   // false: nothing to do
   switch (s.move){
     case 'walk': case 'walkLow': return pupAhead1({ move: s.move, extra: x }, 'walk', x.to);
     case 'run': case 'walkrun': return pupAhead1({ move: s.move, extra: x }, 'run', x.to);
-    case 'jump': case 'hop': return pupAhead1({ move: s.move, extra: x }, s.move, x.to);
+    case 'jump': case 'jumpFar': case 'hop': return pupAhead1({ move: s.move, extra: x }, s.move === 'hop' ? 'hop' : 'jump', x.to);
+    case 'scare': return pupGo(s, 'stand') || pupPlay('scare');
     case 'stretch': return pupGo(s, 'stand') || pupPlay('stretching');
     case 'groom': return pupGo(s, 'sit') || pupPlay('washing', { n: x.licks || Math.round(rnd(4, 9)) });
     case 'nap': PUP.plan.unshift({ hold:'lie', min:[0.05, 0.1] }); return pupDo({ sleep: true, sec: sec(S.napTime, 20) }) || true;
-    case 'face': case 'watch': case 'poke': PUP.plan.unshift({ rest: sec(S.watchTime, 5) }); return pupGo({ rest: 0.1 }, 'sit') || true;
-    case 'spine': { if (pupGo(s, 'stand')) return true; const roll = 450 * catScale() * PUP.k, f = screenFacing(PUP.dir); if (pupRoom(-f) < roll && pupRoom(f) >= roll){ PUP.plan.unshift(s); pupSpin(); return true; }   // (he rolls over backward: turned first where there is no room behind him)
-      PUP.P.turnOver(); PUP.pose = 'spine'; PUP.plan.unshift({ rest: rnd(3, 6) }, { pose:'stand' }); return true; }
+    case 'face': if (pupGo(s, 'sit')) return true; PUP.plan.unshift({ rest: sec(S.watchTime, 5) * 0.5 }); return pupPlay('tilting');
+    case 'watch': case 'poke': PUP.plan.unshift({ rest: sec(S.watchTime, 5) }); return pupGo({ rest: 0.1 }, 'sit') || true;
+    case 'spine': { if (PUP.pose === 'spine') return pupPlay('kicking', { n: 3 }); if (pupGo(s, 'sit')) return true; const roll = 560 * catScale() * PUP.k, f = screenFacing(PUP.dir);   // (he rolls over backward: turned first where there is no room behind him)
+      if (pupRoom(-f) < roll && pupRoom(f) >= roll){ PUP.plan.unshift(s); return pupGo({ rest: 0.1 }, 'stand') ? (PUP.plan.splice(1, 0, { turn: 1 }), true) : (pupSpin(), true); }
+      PUP.plan.unshift({ rest: 0.6 }, { play:'kicking' }, { rest: rnd(2, 5) }, { play:'kicking' }, { rest: 0.5 }, { pose:'sit' }); return pupPlay('sitSpine'); }
     case 'turn': if (pupGo(s, 'stand')) return true; pupSpin(); return true;
     case 'stand': case 'sit': case 'lie': return pupGo({ rest: 0.1 }, s.move);
   }
@@ -16954,7 +18597,7 @@ function pupPlan(){   // nothing left to do: what comes next
   const kind = pickNext(); lastMove = kind; PUP.plan = [...(kind ? [{ move: kind }] : []), { rest: S.idleTime * (0.7 + Math.random() * 0.6) }];
 }
 function pupTick(){
-  if (pupAnim()){ if (PUP.plan.length || PUP.spin) pupStop(); if (PUP.pose === 'up') PUP.pose = 'stand'; return; } if (!playing || pupBusy() || !PUP.moves) return;
+  if (pupAnim()){ if (PUP.plan.length || PUP.spin) pupStop(); if (PUP.pose === 'up') PUP.pose = 'stand'; return; } if (!playing || lick.active || pupBusy() || !PUP.moves) return;
   if (PUP.pose === 'up'){ PUP.pose = 'stand'; pupBlend('stand', 0.5); return; }
   if (pupAuto() && ['stand', 'sit', 'lie', 'crouch'].includes(PUP.pose) && mouse.inside && !mouse.overPanel && !mouse.pounced){   // the cursor rests away from him: after it, running if it is far (as Gav: see pounce)
     const now = performance.now(), far = Math.abs(mouse.x - stageX - PUP.sx * stageW) / (catScale() * PUP.k * 1000);
@@ -17147,12 +18790,13 @@ function pupStep(dt){
       if (Q[i][1] > flT){ const y = Math.max(-L, Math.min(L, flT - Q[i - 1][1])), sx = Math.sign(d[0]) || -Math.sign(Math.cos(a)); Q[i] = [Q[i - 1][0] + sx * Math.sqrt(Math.max(0, L * L - y * y)), Q[i - 1][1] + y]; } }
     p.tail = Q.map(toLev); p.tailFloor = 1e4; }
   // (his tail laid round in front of him, its tip ahead of the rump and below it: over all of him, his front legs too: the user, 2027-01-02)
+  p.tailBehind = P.firm > 0.5 && up > -0.55 && !PUP.drag;   // (rolling over, and on his back, it comes round behind him)
   { const t = toReal(C.T), e = toReal(C.E); p.tailOver = P.firm > 0.5 && up < 0.2 && e[0] > t[0] - 12 && e[1] > t[1] + 6; }
   // the head: on its neck, turned with the solver's head point, less than the body, and never in the floor
   { const t = s.headNow - A.head.at * Math.PI / 180, R = 33 * (p.shape.headSize || 1), h = toReal(pupTurn(H0, C.W, t)); h[1] = Math.min(h[1], FLOOR_Y - R);
-    const u = toLev(h), was = 0.45 * Math.sin(a / 2) + 0.5 * t, back = lay * P.firm;
+    const u = toLev(h), was = 0.45 * Math.sin(a / 2) + 0.5 * t, wasB = 0.45 * Math.sin((wrapPi(a + Math.PI / 2) - Math.PI / 2) / 2) + 0.5 * t, back = lay * P.firm;   // (wasB: on his back his face is the same way up whichever way round he came there)
     // (his face stays as upright as standing, however he sits, is carried or hangs: the user, 2026-12-31. Only on his back it goes with him; and as turned by its own dot, PUP.tail.turn, degrees)
-    PUP.faceBy = was * back + clamp(0.3 * was, -0.12, 0.12) * (1 - back); const face = PUP.faceBy + ((PUP.tail.turn || 0) * P.firm + pupHeldOf('turn') * (1 - P.firm)) * Math.PI / 180; PUP.face = face; p.head.x = u[0]; p.head.y = u[1] - HEAD_DROP; p.head.rot = (p.head.rot || 0) + (face - a) * 180 / Math.PI; }
+    PUP.faceBy = wasB * back + clamp(0.3 * was, -0.12, 0.12) * (1 - back); const face = PUP.faceBy + ((PUP.tail.turn || 0) * P.firm + pupHeldOf('turn') * (1 - P.firm)) * Math.PI / 180; PUP.face = face; p.head.x = u[0]; p.head.y = u[1] - HEAD_DROP; p.head.rot = (p.head.rot || 0) + (face - a) * 180 / Math.PI; }
   // his floor, in his level units: under him when he is level, out of the way as he is turned (his paws' rings rest on it by themselves)
   const tilt = clamp(Math.abs(Math.sin(a)) / 0.04 + (up > 0 ? 1 : 0), 0, 1); p.groundAs = { floor: tilt < 1 ? FLOOR_Y + ht + tilt * 6 : FLOOR_Y + Math.max(0, ht) + 400, flat: p.shape.groundFlat * (1 - tilt), reach: p.shape.groundReach };
   PUP.real = q => toReal(q); PUP.lev = toLev; PUP.ctl = C; PUP.a = a; PUP.X = X;
@@ -17195,7 +18839,7 @@ function pupDots(H){
   const G = PUP.G, A = G.root.getScreenCTM(), C = cat.getScreenCTM(); if (!A || !C) return; G.root.style.display = '';
   const m = A.inverse().multiply(C); G.g.setAttribute('transform', `matrix(${[m.a, m.b, m.c, m.d, m.e + m.a * PUP.X, m.f + m.b * PUP.X].map(v => v.toFixed(4)).join(' ')})`); PUP.M = C;
   const at = G.D.map(d => d.get()), q = PUP.mouse && pupAt(PUP.mouse), near = PUP.drag ? !PUP.drag.body : pupAnim() ? !PUP.P.fall && !PUP.P.film : !PUP.P.fall && !PUP.P.film && q && at.some(b => dist(b, q) < 45); PUP.near += ((near ? 1 : 0) - PUP.near) * 0.2;
-  { const v = pupAnim() ? (S.showSkel ? 'L' : '') + (UI.ctlOff ? '' : 'D') : UI.pupEdit && !WALL ? 'LD' : ''; if (G.view !== v){ G.view = v; G.L.style.display = v.includes('L') ? '' : 'none'; for (const d of G.D) for (const e of [d.e, d.h]) e.style.display = v.includes('D') ? '' : 'none'; G.lines.grab.style.display = v.includes('D') ? '' : 'none'; for (const o of G.rings) for (const e of [o.c, o.h]) e.style.display = v.includes('D') ? '' : 'none'; } }
+  { const v = FURPAGE ? '' : pupAnim() ? (S.showSkel ? 'L' : '') + (UI.ctlOff ? '' : 'D') : UI.pupEdit && !WALL ? 'LD' : ''; if (G.view !== v){ G.view = v; G.L.style.display = v.includes('L') ? '' : 'none'; for (const d of G.D) for (const e of [d.e, d.h]) e.style.display = v.includes('D') ? '' : 'none'; G.lines.grab.style.display = v.includes('D') ? '' : 'none'; for (const o of G.rings) for (const e of [o.c, o.h]) e.style.display = v.includes('D') ? '' : 'none'; } }
   for (const { c, h, R } of G.rings){ const q = pupOut(PUP.P.legs[R[1]].x[R[2]]), rr = R[4](lastShown).toFixed(2); for (const e of [c, h]){ e.setAttribute('cx', q[0].toFixed(2)); e.setAttribute('cy', q[1].toFixed(2)); e.setAttribute('r', rr); } }
   G.g.setAttribute('opacity', PUP.near.toFixed(2)); G.D.forEach((d, i) => { for (const e of [d.e, d.h]){ e.setAttribute('cx', at[i][0].toFixed(2)); e.setAttribute('cy', at[i][1].toFixed(2)); } });
   const path = Q => 'M' + Q.map(fmt).join('L'), s = PUP.P.spine; for (const n of ['back', 'front', 'backFar', 'frontFar']) G.lines[n].setAttribute('d', path(PUP.P.legs[n].x.map(pupOut)));
@@ -17319,7 +18963,7 @@ function pupHand(k, q){
 const pupHit = q => { const P = PUP.P, out = pupOut, s = P.spine, a = Math.atan2(s.W[1] - s.T[1], s.W[0] - s.T[0]), n = [-Math.sin(a) * 20, Math.cos(a) * 20], T = out(s.T), W = out(s.W);
   const seg = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = clamp(((q[0] - a[0]) * x + (q[1] - a[1]) * y) / (x * x + y * y || 1), 0, 1); return Math.hypot(q[0] - a[0] - x * t, q[1] - a[1] - y * t); };
   return seg([T[0] + n[0], T[1] + n[1]], [W[0] + n[0], W[1] + n[1]]) < 28 || dist(q, PUP.real([lastShown.head.x, lastShown.head.y + HEAD_DROP])) < 34 || ['back', 'front', 'backFar', 'frontFar'].some(l => { const X = P.legs[l].x.map(out); return X.some((b, i) => i && seg(X[i - 1], b) < 11); }); };
-const pupOver = e => { if (!pupOn() || !PUP.M || !lastShown || PUP.drag || !e.target || !e.target.closest || e.target.closest('.panel, #showBtn, #colEdge, #pages, .subPage') || PUP.G && PUP.G.root.contains(e.target)) return null; const q = pupAt([e.clientX, e.clientY]); return q && pupHit(q) ? q : null; };
+const pupOver = e => { if (!pupOn() || FURPAGE || !PUP.M || !lastShown || PUP.drag || !e.target || !e.target.closest || e.target.closest('.panel, #showBtn, #colEdge, #pages, .subPage') || PUP.G && PUP.G.root.contains(e.target)) return null; const q = pupAt([e.clientX, e.clientY]); return q && pupHit(q) ? q : null; };
 addEventListener('pointerdown', e => {
   if (e.button <= 0) pupLet(); const q = e.button > 0 ? null : pupOver(e); if (!q) return; e.stopImmediatePropagation(); e.preventDefault();
   pupLift(e, q);
@@ -17915,10 +19559,10 @@ function updateCursor(dt, now){
       mouse.still > feel.petted + FEEL.happy * 1000 ? 'sceptical'   // just petted: not until the cursor moves again
     : null;
   if (lick.active || pawTest.hold || feel.close || plan.cursor) CURSOR_PLAY.at = now;   // (see withCursor)
-  const idle = resting();
+  const idle = pupOn() ? !pupBusy() && PUP.pose !== 'sleep' && !pupAnim() : resting();   // (the Puppet licks it too, and does nothing else while he does: see pupTick)
   // lick the cursor while it rests on the nose or chin: when idle, and on its back (not while rolling over or back; the move
   // waits while it licks, see frame)
-  lick.back = onBack();
+  lick.back = !pupOn() && onBack();
   const canLick = idle || lick.back;
   if (lick.active){
     if (!canLick || mouse.still > lick.since || !mouse.inside || !mouthHit()) lick.active = false;
@@ -18039,7 +19683,7 @@ function frame(now){
   if (ANIMPAGE){ if (ANIM.step < 0){ back = ANIM.step; dt = 0; } else dt = ANIM.step || dt * ANIM.speed; ANIM.step = 0; }   // (the tester's speed; paused, a step of one frame of the mapping)
   shapesNow();
   if (playing){
-    if (!(lick.active && lick.back) && !romp.hold && !pawTest.hold && !(scruff && scruff.low && !scruff.walk)) planT = Math.max(0, planT + dt + back);   // licking, playing with or pawing at the cursor: it stays there
+    if (!pupOn() && !(lick.active && lick.back) && !romp.hold && !pawTest.hold && !(scruff && scruff.low && !scruff.walk)) planT = Math.max(0, planT + dt + back);   // licking, playing with or pawing at the cursor: it stays there
     life += dt;
     if (!scruff) routineTick();
     if (pendingMove && !(evalPlan(planT).step || {}).flight) doMove(pendingMove);   // (landed: the move asked for in the air)
@@ -18064,6 +19708,7 @@ function frame(now){
   if (skelShown){ skelPose = solveLegs(onFeet(shapeStep(leanUp(addLife(livePose, life, 0, true)), curStep, planT), r)); if (curStep && curStep.ground) skelPose = groundPose(skelPose); skelPose = softPose(skelPose, plan, planT, r); if (!plan.raw) elbows(skelPose, holding ? smooth(pawTest.hw) : 1); }   // (its elbows held as the cat's are: sitting, the chest rising toward the cursor bent them forward)
   bellyPlay(shown, playing ? dt : 0, now);
   testPaw(shown, playing ? dt : 0, now);
+  if (ANIMPAGE && pupOn() && (back || dt > 0.05)){ const P = PUP.P, F = P.film; if (F){ F.t = clamp(F.t + (back || dt - 0.05), 0, F.end - 1e-3); if (back){ F.t = Math.max(0, F.t - 1 / 60); P.step(1 / 60 + 1e-6); } } }   // (the tester's steps, a frame on or back: the solver takes no more than 0.05 s at once)
   if (pupOn()) pupTick(); const pup = pupOn() ? pupStep(dt) : null; if (pup) shown = pup.p;   // (the Puppet cat is shown instead of Gav)
   shown.tail = followTail(shown.tail, playing ? dt : 0, tailHold());
   if (romp.sway) shown.tail = bendTail(shown.tail, romp.sway.map((a, i) => a * DODGE_W[i]));   // on its back, swaying while you play (see bellyPlay)
@@ -18132,6 +19777,8 @@ function syncInputs(){
 // coat (Colors): black or Siamese
 // (each coat with its own colours: the one left keeps its set, the other's is put in, see COAT_OWN)
 // (the 3D cat is another cat too: to it or from it, its shapes and states come in or go out, see catShow)
+// ?cat=siamese|black in the wallpaper's or the phone's address: his colour, here only; ?cat=old: Gav's old rig, for the checks
+function wallOwn(){ const c = new URLSearchParams(location.search).get('cat'); if (WALL && !NOSAVE && COATS.includes(c)) coatSwitch(c); }
 function coatSwitch(c){
   if (c === S.coat) return;
   const other = catOf(c) !== catOf(S.coat);
@@ -20188,8 +21835,9 @@ addEventListener('resize', layout);
 /* ---------- start ---------- */
 syncInputs(); syncShapeInputs(); applyColors(); setCollapsed(!!UI.collapsed); layout(); undoReset();
 if (S.routine) routineStart(true); else startIdle(S.auto ? 2 : Infinity);
-if (WALL && pupCan() && !COATS.includes(new URLSearchParams(location.search).get('cat'))){   // (nothing is shown till he is there, or for 5 s at most)
-  cat.style.visibility = 'hidden'; const show = () => { cat.style.visibility = ''; }; setTimeout(show, 5000); pupShow(true).then(() => { if (PUP.on) pupWake(); setTimeout(show, 50); }, show); }
+if (ANIMPAGE) Object.assign(S, ANIM_QUIET); wallOwn();
+if (WALL && pupCan() && new URLSearchParams(location.search).get('cat') !== 'old'){   // (nothing is shown till he is there, or for 5 s at most)
+  cat.style.visibility = 'hidden'; const show = () => { cat.style.visibility = ''; }; setTimeout(show, 5000); pupShow(true).then(() => { if (PUP.on && !NOSAVE) pupWake(); PUP.tried = true; setTimeout(show, 50); }, () => { PUP.tried = true; show(); }); }
 look.cur = look.prev = 'round'; setLook('round', Infinity); edSelect(edId); runNote();
 showTab(!WALL && ['shape', 'eyes', 'tongue'].includes(UI.tab) ? UI.tab : 'anim');
 draw(solveLegs(applyShape(addLife(livePose, 0, 0))), 0);
@@ -20216,11 +21864,10 @@ if (location.protocol.startsWith('http')){
   }).catch(() => {});
 }
 
-// the phone's cat: picked in the bar (#phoneCat), or by ?cat=siamese|black|3d in the address; never saved (the user, 2026-12-30: "make sure
+// the phone's cat: picked in the bar (#phoneCat), or by ?cat=siamese|black in the address; never saved (the user, 2026-12-30: "make sure
 // I have a view of a 3D cat there as well")
 if (PHONE){
-  const pick = $('phoneCat'), q = new URLSearchParams(location.search).get('cat');
-  if (COATS.includes(q)){ coatSwitch(q); furWake(); }
+  const pick = $('phoneCat');
   pick.value = S.coat;
   pick.onchange = () => { coatSwitch(pick.value); furWake(); };
 }
@@ -20231,20 +21878,24 @@ window.catDebug = {
   // the animation tester (anim/index.html): a move, its speed (0: paused), a step of one frame of the mapping (1/12 s), and where he is
   anim: {
     quiet(){ Object.assign(S, ANIM_QUIET); },
-    move(kind){ Object.assign(S, ANIM_QUIET); doMove(kind); },
+    move(kind){ Object.assign(S, ANIM_QUIET); if (pupOn()){ pupStop(); PUP.plan = [{ move: kind }]; return; } doMove(kind); },
     speed(v){ ANIM.speed = v; }, step(){ ANIM.step = 1 / 12; }, back(){ ANIM.step = -1 / 12; },
     info(){
+      if (ANIMPAGE && pupCan() && !(PUP.on && PUP.moves && PUP.moves.walk) && new URLSearchParams(location.search).get('cat') !== 'old') return { kind: 'wait', label: '' };   // (till he is there)
+      if (pupOn()){ const m = PUP.moves && PUP.moves[PUP.playing], F = PUP.P.film, o = { kind: pupBusy() || PUP.plan.length ? 'move' : 'idle', label: m ? m.label : PUP.spin ? 'Turning' : '', t: F ? F.t : 0 }; if (!F || !m || !pupLoops(m)) return o;
+        let i = 0; while (i < F.at.length - 2 && F.t >= F.at[i + 1]) i++; return { ...o, gait: PUP.playing, frame: i + 1, of: F.at.length, speed: Math.round((F.Tx(i, 1) - F.Tx(i, 0)) / (F.at[i + 1] - F.at[i]) * PUP.k) }; }
       const s = curStep, G = s && s.gait, o = { kind: plan.kind, label: s && s.label || '', t: planT };
       if (!G) return o;
       const t = planT - s.start, X = G.mix ? mixAt(G, t) : null, run = G.mix ? X.m > 0.5 : G.kind === 'run', m1 = x => ((x % 1) + 1) % 1;
       const c = X ? m1(run ? X.ph - MIX.off : X.ph) : m1(t / G.Tc), N = run ? RUN_N : WALK_N, ph1 = run ? RUN_PH1 : WALK_PH1;
       return { ...o, gait: run ? 'run' : 'walk', frame: Math.floor(m1(c - ph1 + 0.5 / N) * N) + 1, of: N, speed: Math.round(X ? X.v : baseSpeed(G, t)) };
     } },
-  pose(name){ setPlaying(false); plan = compile([{ to:name, dur:Infinity, label:name, home:'sit', idle:true }], POSES[name], 'idle', 'sit'); planT = 0; furWake(); },
+  get pupPoses(){ return PUP.on && PUP.poses ? PUP_POSES.filter(([n]) => PUP.poses[n]) : null; },   // (the fur page's list)
+  pose(name){ setPlaying(false); if (pupOn() && PUP.poses[name]){ pupStop(); PUP.at = 0.5; PUP.dir = 1; pupPose(name); furWake(); return; } plan = compile([{ to:name, dur:Infinity, label:name, home:'sit', idle:true }], POSES[name], 'idle', 'sit'); planT = 0; furWake(); },
   routine, dayNow, setDay(hour, rate){ setDayClock(hour, rate); if (S.routine) routineStart(false); }, realDay,
   setCoat(c){ coatSwitch(c); furWake(); },
   // the fur page: the coat, and where the inner ears are (for their gradients)
-  furMap(){ return RIM_FUR.ready && lastShown ? { coat: RIM_FUR.coat, inner: ['L', 'R'].map(e => { const el = $('ptInner' + e); return el ? { b: el.getBBox(), ctm: el.getScreenCTM() } : null; }) } : null; },
+  furMap(){ if (FURPAGE && pupCan() && !PUP.tried && new URLSearchParams(location.search).get('cat') !== 'old') return null; return RIM_FUR.ready && lastShown ? { coat: RIM_FUR.coat, inner: ['L', 'R'].map(e => { const el = $('ptInner' + e); return el ? { b: el.getBBox(), ctm: el.getScreenCTM() } : null; }) } : null; },
   POSES, doMove, setLook, gaitLeg, twitch, earWig, earFlex, whisk, whiskLife, eyeShy, get gaitDbg(){ return gaitDbg; }, get plan(){ return plan; }, get step(){ return curStep; }, get planT(){ return planT; }, get shown(){ return lastShown; }, get settings(){ return S; }, get oldSettings(){ return setAside; }, look, mouse, lick, dodge, cursorJumpTarget, get state(){ return { posture, facing, worldX, label: curStep && curStep.label }; },
 };
 </script>

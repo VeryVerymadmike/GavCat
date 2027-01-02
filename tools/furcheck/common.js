@@ -11,7 +11,7 @@
 // Results go to tools/furcheck/out/. The transitions are SCENARIOS below; "a|b@.5" is move a cut into by b half way.
 const { chromium } = require('playwright-core'), fs = require('fs'), path = require('path');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
-const URL = process.env.CAT_URL || 'http://127.0.0.1:8765/index.html?wallpaper&cat=siamese';
+const URL = process.env.CAT_URL || 'http://127.0.0.1:8765/index.html?wallpaper&cat=old';
 // the cat left alone: nothing random starts by itself, the cursor does nothing
 const QUIET = { auto: false, routine: false, followCursor: false, lickCursor: false, pounce: false, jumpCursor: false, posX: 40, holdStretch: 0.6, watchTime: 0.6, napTime: 0.6 };
 async function open({ w = 1512, h = 982, dpr = 2, settings = {}, headed = false, url = URL } = {}){
