@@ -101,7 +101,7 @@ function panel(){
     const get = () => way === SPINE ? lim.slice() : way > 0 ? [180 - lim[1], 180 - lim[0]] : [180 + lim[0], 180 + lim[1]];
     const set = (a, b) => { [lim[0], lim[1]] = way === SPINE ? [a, b] : way > 0 ? [180 - b, 180 - a] : [a - 180, b - 180]; P.define(); };
     head(L, `${n === 'back' ? 'Back' : 'Front'} ${name}`);
-    slider(L, 'Least', 0, 220, 1, () => get()[0], v => set(Math.min(v, get()[1]), get()[1]), deg); slider(L, 'Most', 0, 220, 1, () => get()[1], v => set(get()[0], Math.max(v, get()[0])), deg); });
+    slider(L, 'Least', way === SPINE ? -90 : 0, 220, 1, () => get()[0], v => set(Math.min(v, get()[1]), get()[1]), deg); slider(L, 'Most', 0, 220, 1, () => get()[1], v => set(get()[0], Math.max(v, get()[0])), deg); });
   const B = box('Lengths', false), again = () => P.reset();
   for (const n of ['back', 'front']){ const o = cfg.bones[n]; head(B, n === 'back' ? 'Back leg' : 'Front leg');
     slider(B, 'Whole leg', 0.6, 1.4, 0.01, () => cfg.size[n], v => { cfg.size[n] = v; again(); }, pct);

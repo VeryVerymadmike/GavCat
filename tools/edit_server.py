@@ -70,6 +70,7 @@ class Handler(SimpleHTTPRequestHandler):
             J = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))))
             name, pose = J.get('name'), J.get('pose')
             if 'move' in J: return self.save_puppet_move(name, J['move'])
+            if J.get('gone') is True: return self.drop_puppet(name)
             assert isinstance(name, str) and name.isalpha() and isinstance(pose, dict), 'needs a name and its position'
             assert all(isinstance(pose.get(k), list) and len(pose[k]) == 2 for k in ('T', 'W')) and isinstance(pose.get('legs'), dict) and set(pose['legs']) == {'back', 'front', 'backFar', 'frontFar'}, 'the position is not whole'
             out = os.path.join(ROOT, 'puppet', 'poses.json')
@@ -80,6 +81,22 @@ class Handler(SimpleHTTPRequestHandler):
                 os.replace(out + '.tmp', out)
         except Exception as e:
             print('puppet save failed:', e); return self.reply(400, {'error': str(e)})
+        self.reply(200, {'ok': True})
+    # one of the user's own positions (it has a label) deleted, and the animations from and to it; never one of the cat's built-in ones
+    def drop_puppet(self, name):
+        posef, movef = (os.path.join(ROOT, 'puppet', n) for n in ('poses.json', 'moves.json'))
+        with LOCK:
+            with open(posef) as f: allp = json.load(f)
+            with open(movef) as f: allm = json.load(f)
+            if name in allp:
+                assert allp[name].get('label'), 'only a position that was added can be deleted'
+                del allp[name]
+            left = {k: m for k, m in allm.items() if name not in (m.get('from'), m.get('to'))}
+            if len(left) != len(allm):
+                with open(movef + '.tmp', 'w') as f: json.dump(left, f, indent=1)
+                os.replace(movef + '.tmp', movef)
+            with open(posef + '.tmp', 'w') as f: f.write('{\n' + ',\n'.join(f' {json.dumps(k)}: {json.dumps(v)}' for k, v in allp.items()) + '\n}\n')
+            os.replace(posef + '.tmp', posef)
         self.reply(200, {'ok': True})
     # one of its animations (PUP.moves) into puppet/moves.json
     def save_puppet_move(self, name, move):

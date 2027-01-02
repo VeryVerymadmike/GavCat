@@ -29,7 +29,9 @@ export const DEFAULTS = {
   // what each joint allows: [least, most] (the toe, 5–6: from square to 4–5 to 30° past straight, 90–210° between the two bones: the user, 2026-12-31)
   limits: {
     back:  { top: [20, 175], j: [[-10, 180], [0, 180], [-180, 0], [-90, 0], [-90, 30]] },
-    front: { j: [[0, 180], [0, 180], [-180, -5], [-5, 90], [-90, 30]] },
+    // (the front leg's 1–2 forward past the spine's line, and 2–3 past straight on from it: both stopped there, and with his back sloping down to
+    // the floor, as he stretches, neither could point ahead: the elbow stayed bent square. The user, 2027-01-02: "i can not move the legs front to stretch straight")
+    front: { j: [[-90, 180], [-40, 180], [-180, -5], [-5, 90], [-90, 30]] },
   },
   // what the muscles pull toward: standing (the drawing), and lying on his back
   rest: {
@@ -39,10 +41,10 @@ export const DEFAULTS = {
 };
 const TOP = 0.01;   // the back leg's bone over its 1, next to nothing
 // the settings as the page keeps them in this browser (its sliders'), or the start values: the cat page's Puppet stands by the same ones
-export const KEY = 'gav-puppet', V = 6;   // V: the settings' version, see loadSettings
+export const KEY = 'gav-puppet', V = 7;   // V: the settings' version, see loadSettings
 const fill = (d, s) => { if (s === undefined || s === null || typeof d !== typeof s) return structuredClone(d); if (d && typeof d === 'object') return Array.isArray(d) ? d.map((v, i) => fill(v, s[i])) : Object.fromEntries(Object.keys(d).map(k => [k, fill(d[k], s[k])])); return s; };
-export function loadSettings(){
-  let s = {}; try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
+export function loadSettings(s){   // (s: kept elsewhere, with Stand in the project)
+  if (!s) try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { s = {}; }
   const cfg = fill(DEFAULTS, s);
   if (!s.bones) return { ...cfg, v: V };   // (nothing saved: the start values as they are)
   // (saved before the toe's limit became 210°, the user 2026-12-31: whatever its most was then, held by the old slider's end, it is 210 now)
@@ -55,6 +57,8 @@ export function loadSettings(){
   if (!(s.v >= 5)){ cfg.rest = structuredClone(DEFAULTS.rest); for (const n of ['back', 'front']){ const b = cfg.bones[n].len; b[1] = b[2] = +((b[1] + b[2]) / 2).toFixed(1); } }
   // (and before the back leg's 1 was the spine's own dot: 1–2 is as long as from there to 2, as he stood)
   if (!(s.v >= 6)){ const b = cfg.bones.back, k = cfg.size.back, l = b.len[0] * k; if (b.top > 1) b.len[0] = +(Math.sqrt(b.top ** 2 + l ** 2 + 2 * b.top * l * Math.cos(88.6 * Math.PI / 180)) / k).toFixed(1); b.top = TOP; cfg.rest = structuredClone(DEFAULTS.rest); cfg.limits.back.j[0][0] = Math.min(cfg.limits.back.j[0][0], DEFAULTS.limits.back.j[0][0]); }
+  // (and before the front legs could reach straight out ahead)
+  if (!(s.v >= 7)) for (const i of [0, 1]) cfg.limits.front.j[i][0] = Math.min(cfg.limits.front.j[i][0], DEFAULTS.limits.front.j[i][0]);
   return { ...cfg, v: V };
 }
 export const SPINE = { T: [339, 71], W: [797, 88], a: 178, b: 280.7, head: { len: 161, at: -10.5 }, tail: { len: 273, at: 174.7 } };   // tail point, withers; the middle sits between, a and b from them
@@ -469,13 +473,24 @@ export function makePuppet(cfg = structuredClone(DEFAULTS), { far = 0 } = {}){
   }
   function line(t, v){ const n = v.length, d = v.slice(1).map((x, i) => (x - v[i]) / (t[i + 1] - t[i])), m = v.map((_, i) => { if (!i || i === n - 1 || d[i - 1] * d[i] <= 0) return 0; const a = t[i] - t[i - 1], b = t[i + 1] - t[i]; return 3 * (a + b) / ((2 * b + a) / d[i - 1] + (b + 2 * a) / d[i]); });
     return (i, u) => { const h = t[i + 1] - t[i], a = u * u, b = a * u; return v[i] * (2 * b - 3 * a + 1) + m[i] * h * (b - 2 * a + u) + v[i + 1] * (3 * a - 2 * b) + m[i + 1] * h * (b - a); }; }
+  // the leg brought along to a paw's place, its whole shape with it, before its bones are put right: put there alone, the paw left the others to find
+  // their own way to it, which was another one from one frame to the next, and the toe flipped over to point back (a knee or a toe jumped and came back)
+  function carry(L, to){
+    const pw = pawI(L), h = hipFixed(L) ? 1 : 0, o = L.x[h], p = L.x[pw], u = [p[0] - o[0], p[1] - o[1]], v = [to[0] - o[0], to[1] - o[1]], l = u[0] * u[0] + u[1] * u[1] || 1, c = (u[0] * v[0] + u[1] * v[1]) / l, n = (u[0] * v[1] - u[1] * v[0]) / l, by = [to[0] - p[0], to[1] - p[1]];
+    for (let j = h + 1; j < pw; j++){ const x = L.x[j][0] - o[0], y = L.x[j][1] - o[1]; L.x[j] = [o[0] + x * c - y * n, o[1] + x * n + y * c]; }
+    for (let j = pw + 1; j < L.x.length; j++) L.x[j] = [L.x[j][0] + by[0], L.x[j][1] + by[1]];
+    L.x[pw] = to;
+  }
+  // under a paw that stands, a toe in the floor lies along it, ahead of the paw (the way he looks), never behind
+  function toeUp(L){ const pw = pawI(L), p = L.x[pw], q = L.x[pw + 1]; if (!q || q[1] <= FLOOR || p[1] > FLOOR + 1) return; const l = L.def.len[pw], y = Math.min(FLOOR - p[1], l); L.x[pw + 1] = [p[0] + side() * Math.sqrt(Math.max(0, l * l - y * y)), FLOOR]; }
   function filmAt(F, t){
     let i = 0; while (i < F.at.length - 2 && t >= F.at[i + 1]) i++; const u = clamp((t - F.at[i]) / (F.at[i + 1] - F.at[i]), 0, 1);
     S.T = [F.Tx(i, u) + F.base, F.Ty(i, u)]; S.W = [F.Wx(i, u) + F.base, F.Wy(i, u)]; S.head = F.head(i, u); placeSpine(); P.extra = Object.fromEntries(Object.entries(F.tail).map(([c, f]) => [c, f(i, u)]));
     for (const n of NAMES){
       const L = P.legs[n], N = L.x.length, pw = pawI(L), a = F.paw[n][i], b = F.paw[n][i + 1], was = L.x.map(q => q.slice()); L.hip = undefined; L.rest = F.rest[n].map((f, j) => [L.def.stand[j][0], f(i, u)]); shape(L, L.rest); L.w.fill(1); L.w[0] = 0; if (hipFixed(L)) L.w[1] = 0;
       if (a.down && b.down){ const d = b.q[0] - a.q[0], far1 = Math.abs(d) > 12, mate = F.paw[isFar(n) ? kind(n) : n + 'Far'], both = far1 && mate && mate[i].down && mate[i + 1].down && Math.abs(mate[i + 1].q[0] - mate[i].q[0]) > 12, k = smooth(both ? clamp((u - (isFar(n) ? 0.42 : 0)) / 0.58, 0, 1) : u);
-        L.x[pw] = [a.q[0] + d * k + F.base, a.q[1] + (b.q[1] - a.q[1]) * k - (far1 ? Math.sin(Math.PI * k) * Math.min(26 + Math.abs(d) * 0.14, 78) : 0)]; L.w[pw] = 0; }
+        carry(L, [a.q[0] + d * k + F.base, a.q[1] + (b.q[1] - a.q[1]) * k - (far1 ? Math.sin(Math.PI * k) * Math.min(26 + Math.abs(d) * 0.14, 78) : 0)]); L.w[pw] = 0; toeUp(L); }
+
       for (let r = 0; r < 40; r++){ let off = 0; for (let j = 1; j < N; j++){ const lo = lowest(L, j); if (L.x[j][1] > lo){ if (L.w[j]){ off = Math.max(off, L.x[j][1] - lo); L.x[j][1] = lo; } } }
         for (let j = 0; j < N - 1; j++){ const e = hyp(L.x[j], L.x[j + 1]) - L.def.len[j]; off = Math.max(off, Math.abs(e)); bone(L, j); }
         for (let j = N - 2; j >= (hipFixed(L) ? 1 : 0); j--) joint(L, j, L.def.lim[j][0], L.def.lim[j][1][0], L.def.lim[j][1][1], 0);
