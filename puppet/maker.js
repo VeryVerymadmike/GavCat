@@ -227,9 +227,12 @@ export function makeMoves(P, poses, FLOOR, only){
       const f = { t: r3((m[0] - t) * slow), pose: { T: T.map(r1), W: W.map(r1), head: r1(head), legs, tailAt } }; t = m[0]; return f; });
     return { label, from, to, dx, end: r3((all - t) * slow), frames };
   }
+  const KICK_FAR = 0.6;
   function kick(label){
-    const B = poses.spine, z = rolled(ROLL.down[ROLL.down.length - 1]), f = (t, m) => { const q = rolled(m), d = (k, c) => r1(B[k][c] + (q[k][c] - z[k][c])); return { t, part: 'loop', pose: { T: [d('T', 0), d('T', 1)], W: [d('W', 0), d('W', 1)], head: r1(B.head + q.head - z.head), legs: Object.fromEntries(NAMES.map(n => [n, held(n, q.legs[n].map((v, i) => B.legs[n][i] + wrap((v - z.legs[n][i]) * R) / R))])), tailAt: { ...(B.tailAt || {}), lid: q.lid, turn: r1(((B.tailAt || {}).turn || 0) + q.rot - z.rot) } } }; };
-    return { label, from: 'spine', to: 'spine', dx: 0, end: 0.3, loop: { t: 0.19, dx: 0 }, frames: [f(0.17, ROLL.kick[0]), f(0.21, ROLL.kick[1])] };
+    const B = poses.spine, z = rolled(ROLL.down[ROLL.down.length - 1]), f = (t, m) => { const q = rolled(m), d = (k, c) => r1(B[k][c] + (q[k][c] - z[k][c])); return { t, part: 'loop', pose: { T: [d('T', 0), d('T', 1)], W: [d('W', 0), d('W', 1)], head: r1(B.head + q.head - z.head), legs: Object.fromEntries(NAMES.map(n => [n, held(n, q.legs[n].map((v, i) => B.legs[n][i] + wrap((v - z.legs[n][i]) * R) / R))])), tailAt: { ...(B.tailAt || {}), lid: q.lid, turn: r1(((B.tailAt || {}).turn || 0) + q.rot - z.rot) } } }; }, F = [f(0.17, ROLL.kick[0]), f(0.21, ROLL.kick[1])];
+    // (the far hind leg does what the near one does in the other frame, so they kick in turn: as drawn it went down through the floor, and flipped over to its other side)
+    F.forEach((q, i) => { q.pose.legs.backFar = held('backFar', B.legs.backFar.map((v, j) => v + KICK_FAR * (F[1 - i].pose.legs.back[j] - B.legs.back[j]))); });
+    return { label, from: 'spine', to: 'spine', dx: 0, end: 0.3, loop: { t: 0.19, dx: 0 }, frames: F };
   }
   // ---- looking at you: sitting, his head tipped to one side, then to the other, as Gav does
   function tilt(label){ const B = poses.sit, t = (B.tailAt || {}).turn || 0, f = (s, by, on) => ({ t: s, pose: { T: B.T.slice(), W: B.W.slice(), head: r1(B.head + on), legs: structuredClone(B.legs), tailAt: { ...(B.tailAt || {}), turn: r1(t + by) } } });

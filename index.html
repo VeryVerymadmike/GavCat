@@ -8524,11 +8524,11 @@ window.PUP_DATA = { poses: {
       ],
       "backFar": [
        90,
-       -10,
-       132,
-       -123,
-       -22,
-       30
+       21.6,
+       50.8,
+       -135.2,
+       0,
+       -3.6
       ],
       "frontFar": [
        101.8,
@@ -8581,11 +8581,11 @@ window.PUP_DATA = { poses: {
       ],
       "backFar": [
        90,
-       -10,
-       113,
-       -123,
-       -25,
-       30
+       9.4,
+       22.6,
+       -110,
+       0,
+       4.8
       ],
       "frontFar": [
        103.2,
@@ -18597,13 +18597,13 @@ function pupPlan(){   // nothing left to do: what comes next
   const kind = pickNext(); lastMove = kind; PUP.plan = [...(kind ? [{ move: kind }] : []), { rest: S.idleTime * (0.7 + Math.random() * 0.6) }];
 }
 function pupTick(){
-  if (pupAnim()){ if (PUP.plan.length || PUP.spin) pupStop(); if (PUP.pose === 'up') PUP.pose = 'stand'; return; } if (!playing || lick.active || pupBusy() || !PUP.moves) return;
+  if (pupAnim()){ if (PUP.plan.length || PUP.spin) pupStop(); if (PUP.pose === 'up') PUP.pose = 'stand'; return; } if (!playing || lick.active || romp.hold || pawTest.hold || pupBusy() || !PUP.moves) return;   // (licking, playing with or pawing at the cursor: he stays there)
   if (PUP.pose === 'up'){ PUP.pose = 'stand'; pupBlend('stand', 0.5); return; }
   if (pupAuto() && ['stand', 'sit', 'lie', 'crouch'].includes(PUP.pose) && mouse.inside && !mouse.overPanel && !mouse.pounced){   // the cursor rests away from him: after it, running if it is far (as Gav: see pounce)
     const now = performance.now(), far = Math.abs(mouse.x - stageX - PUP.sx * stageW) / (catScale() * PUP.k * 1000);
     if (now - mouse.still > 1200 && now - mouse.moved < 3e4 && far > 0.9){ mouse.pounced = true; PUP.until = 0; PUP.plan = [{ move: far > 2.2 ? 'run' : 'jump', extra: { to: (mouse.x - stageX) / stageW } }, { rest: 2 }]; } }
   if (dayMs() < PUP.until && PUP.until - dayMs() < 864e5) return; PUP.until = 0;
-  for (let i = 0; i < 12; i++){ if (!PUP.plan.length){ if (!pupAuto()) return; pupPlan(); } const s = PUP.plan.shift(); if (s && pupDo(s)) return; }
+  for (let i = 0; i < 12; i++){ if (!PUP.plan.length){ if (!pupAuto() || PUP.pose !== 'sleep' && withCursor(performance.now())) return; pupPlan(); } const s = PUP.plan.shift(); if (s && pupDo(s)) return; }
 }
 // the day he starts with: asleep on his spot if it is that time
 function pupWake(){
@@ -18765,9 +18765,9 @@ function pupStep(dt){
   const Ww = out(s.W), stand = pupOut(A.W)[1] - PUP.lay, low = smooth(clamp((Math.cos(a) - 0.8) / 0.18, 0, 1)), Wl = [Ww[0], stand + Math.max(0, Ww[1] - stand) * low], ht = Wl[1] - Ww[1];
   const lev = q => { const u = pupTurn(q, Ww, -a); return [u[0], u[1] + ht]; }, real = q => pupTurn([q[0], q[1] - ht], Ww, a);   // from the stage to his own level units, and back
   // (made round a fixed place, then moved there: where he stands on the stage changes nothing of his shape)
-  const X = pupOut(A.W)[0] - Wl[0], fix = q => { const u = lev(out(q)); return [u[0] + X, u[1]]; }, base = pupBase(fix(s.T), fix(s.M), fix(s.W));
+  const X = pupOut(A.W)[0] - Wl[0], fix = q => { const u = lev(out(q)); return [u[0] + X, u[1]]; }, hip = PUP.showing ? [0, 0] : romp.hip, up1 = (q, k) => { const o = out(q), u = lev([o[0] + hip[0] * k, o[1] + hip[1] * k]); return [u[0] + X, u[1]]; }, base = pupBase(up1(s.T, 1), up1(s.M, 0.5), fix(s.W));   // (up1: on his back, his hips come up toward the cursor as he plays, see pupToys)
   const p = solveLegs(applyShape(addLife(base, life, 0, pupAnim() && !P.film))), C = p.skel.ctl, H0 = [p.head.x, p.head.y + HEAD_DROP];
-  for (const [l, n] of [['bn', 'back'], ['bf', 'backFar'], ['fn', 'front'], ['ff', 'frontFar']]) p.legs[l] = P.legs[n].x.slice(1).map(fix);
+  for (const [l, n] of [['bn', 'back'], ['bf', 'backFar'], ['fn', 'front'], ['ff', 'frontFar']]) p.legs[l] = P.legs[n].x.slice(1).map(q => l[0] === 'b' ? up1(q, 1) : fix(q));
   p.pawTurn = {}; p.hipAt = C.T; p.bodyGap = PUP.gap; p.build = pupBuild() || undefined;
   p.pawsTop = P.firm > 0.5 && PUP.tail.paws > 0.02;   // (asleep: his front legs from the elbow down lie over his face, the rest under it. Kept with the position, so an animation to it has it too)
   p.shape = { ...p.shape, zfn: up < 0.2 && P.firm > 0.5 ? (p.shape.zhead ?? 4.5) + (PUP.drag || PUP.tail.tongue != null ? 0.5 : -0.1) : p.shape.zfn, ...(P.firm > 0.5 ? {} : { zhead: Math.max(p.shape.zhead ?? 4.5, 4.5) }) };   // (his near front leg over his other legs and under his face: over it, the chest's circle covered his mouth as he ran and turned. Dragged or washed, it is over his neck too: held up, the neck's corner showed on it as a pale V. On his back his face is over it, and as he is carried: the user, 2026-12-31)
@@ -18810,6 +18810,19 @@ function pupStep(dt){
     if (Z.t >= 1){ PUP.spin = null; PUP.dir = -PUP.dir; px += 2 * k * f * (c - TURN_AXIS); PUP.at = (px + k * screenFacing(PUP.dir) * X) / stageW; if (Z.done) Z.done(); }
     else { p.fx = { ...p.fx, spin: Z.t, axis: c - TURN_AXIS }; lean = Math.cos(Math.PI * smooth(Z.t)); } }   // (the slope of his back goes round with him: kept, he stood tipped at the end of the turn and dropped level)
   return { p, roll: a * lean * 180 / Math.PI, ht, at: [Wl[0] + X, Wl[1]], px };
+}
+// he plays with the cursor as the old Gav did, by the same two (bellyPlay on his back, testPaw at rest): they get his legs, tail and head where they are on
+// the stage, upright, and what they make of them goes back into his own level units
+const pupToy = k => { if (PUP.drag || pupAnim() || UI.pupEdit && !WALL) return false; const P = PUP.P, up = P.bellyUp();
+  return k === 'belly' ? up > 0.8 && !P.carry && !P.fall && !P.turn && !P.ease && (P.film ? PUP.playing === 'kicking' : PUP.pose === 'spine') : up < 0.2 && !pupBusy() && ['stand', 'sit', 'lie'].includes(PUP.pose); };
+function pupToys(p, dt, now){
+  const R = PUP.real, L = PUP.lev, deg = PUP.a * 180 / Math.PI, h = R([p.head.x, p.head.y + HEAD_DROP]), T = R(PUP.ctl.T), W = R(PUP.ctl.W);
+  const o = { ...p, legs: Object.fromEntries(Object.entries(p.legs).map(([l, Q]) => [l, Q.map(q => R(q))])), tail: p.tail.map(q => R(q)), head: { ...p.head, x: h[0], y: h[1] - HEAD_DROP, rot: (p.head.rot || 0) + deg }, skel: { ...p.skel, pel: T, rib: W, ctl: { E: 1, T, W } } };
+  bellyPlay(o, dt, now); testPaw(o, dt, now);
+  if (romp.sway){ o.tail = bendTail(o.tail, romp.sway.map((a, i) => a * DODGE_W[i]), FLOOR_Y - LIMB.tail[0] * p.shape.tailThick); romp.sway = null; }
+  const legs = romp.w > 1e-3 || pawTest.w > 1e-3 || Object.keys(romp.turn).length; if (legs) for (const l in p.legs) p.legs[l] = o.legs[l].map(q => L(q));
+  if (romp.w > 1e-3) p.tail = o.tail.map(q => L(q));
+  if (pawTest.hw > 1e-3){ const u = L([o.head.x, o.head.y + HEAD_DROP]); p.head.x = u[0]; p.head.y = u[1] - HEAD_DROP; p.head.rot = o.head.rot - deg; }
 }
 // what a held position adds of its own to how he hangs (turn: his face's, degrees): the one being edited, or as much of each as he is carried by
 const pupHeldOf = k => PUP.P.held != null ? PUP.tail[k] || 0 : PUP.P.hw.reduce((s, w, i) => s + w * ((((PUP.poses || {})[PUP_HELD[i]] || {}).tailAt || {})[k] || 0), 0);
@@ -19231,14 +19244,15 @@ const BELLY_PLAY = { near:150, reach:50, belly:36, ball:6, bat:12, lag:9, part:1
   // leg's joints turn to where they are to be (1/s): at the edge of what they allow, that can be somewhere else from one frame to the next;
   // whip: the quickest a joint turns (radians a second)
 const romp = { w:0, near:0, reach:0, hug:0, joy:0, a:null, va:[0, 0], hold:false, sway:null, hip:[0, 0], hv:[0, 0], turn:{} };   // turn: how far each leg's two joints are turned from the pose, and how fast; hip: how far the hips have moved; a: the point the paws follow (cat units), trailing the cursor
+const cursorAt = () => pupOn() ? pupAt([mouse.x, mouse.y]) : toLocal(els.tail, mouse.x, mouse.y);   // the cursor in the units the two plays below go by (the Puppet's: where he is on the stage, see pupToys)
 const onBack = () => !!curStep && !!curStep.back;   // lying on its spine (not rolling: its steps say so)
 // (written for legs without their 4: see dropW)
 function bellyPlay(p, dt, now){ const o = dropW(p); try { return bellyPlay0(p, dt, now); } finally { putW(p, o); } }
 function bellyPlay0(p, dt, now){
-  const on = onBack() && !frozen() && !onDot(), B = BELLY_PLAY;
+  const on = (pupOn() ? pupToy('belly') : onBack()) && !frozen() && !onDot(), B = BELLY_PLAY;
   const toward = (v, to, s) => v < to ? Math.min(to, v + dt / s) : Math.max(to, v - dt / s);
   romp.w = toward(romp.w, on ? 1 : 0, 0.3);
-  const q = on && cursorHere(now) ? toLocal(els.tail, mouse.x, mouse.y) : null;
+  const q = on && cursorHere(now) ? cursorAt() : null;
   let d = Infinity, out = Infinity;
   if (q && p.skel){
     const a = p.skel.pel, b = p.skel.rib, ex = b[0] - a[0], ey = b[1] - a[1];
@@ -19276,7 +19290,8 @@ function bellyPlay0(p, dt, now){
   }
   { const n = Math.ceil(dt / (1/240)), hs = dt / (n || 1), k = B.rumpLag;
     for (let s = 0; s < n; s++) for (const j of [0, 1]){ romp.hv[j] += ((to[j] - romp.hip[j]) * k * k - romp.hv[j] * 2 * k) * hs; romp.hip[j] += romp.hv[j] * hs; } }
-  if (W < 1e-3 || !A || near + rK + joy < 1e-3){ romp.turn = {}; return; }
+  const turned = Object.values(romp.turn).some(j => j.some(v => Math.abs(v) > 0.02));   // (still turned, they go back as quickly as they came: at once, a leg jumped as the cursor went away)
+  if (!A || (W < 1e-3 || near + rK + joy < 1e-3) && !turned){ romp.turn = {}; return; }
   const reachW = W * rK * (1 - h), focus = W * Math.max(near * (1 - rK), h);
   const spin = (c, q, a) => { const co = Math.cos(a), s = Math.sin(a), x = q[0] - c[0], y = q[1] - c[1]; return [c[0] + x * co - y * s, c[1] + x * s + y * co]; };
   // which way, and how much, o → q turns toward o → A: the sine of the angle between them, so it never flips over
@@ -19457,8 +19472,8 @@ const NO_PAW = new Set(['reach', 'jumpReady', 'spine']);   // positions held in 
 const CALM_STEPS = new Set(['sitWatch', 'sitFront', 'sitFrontTiltA', 'sitFrontTiltB']);   // watching, sitting facing you (not on the way in or out)
 function testPaw(p, dt, now){ const o = dropW(p); try { return testPaw0(p, dt, now); } finally { putW(p, o); } }
 function testPaw0(p, dt, now){
-  const B = PAW_TEST, calm = !!curStep && (resting() && !NO_PAW.has(curStep.to) || !curStep.via && CALM_STEPS.has(curStep.to));
-  const q = calm && cursorHere(now) && !lick.active && !frozen() && !onDot() && p.skel && p.legs.fn && p.legs.ff ? toLocal(els.tail, mouse.x, mouse.y) : null;
+  const B = PAW_TEST, calm = pupOn() ? pupToy('paw') : !!curStep && (resting() && !NO_PAW.has(curStep.to) || !curStep.via && CALM_STEPS.has(curStep.to));
+  const q = calm && cursorHere(now) && !lick.active && !frozen() && !onDot() && p.skel && p.legs.fn && p.legs.ff ? cursorAt() : null;
   const v = clamp(p.fx.view, 0, 1), mid = p.skel ? (p.skel.rib[0] + p.skel.pel[0]) / 2 : 0, hy = p.head.y + HEAD_DROP, chin = hy + 40 * HEAD_SCALE * p.shape.headSize;
   // closer than a jump and not on the cat (a front paw reaching it doesn't count, nor, for the head, the head rising into it)
   const el = q && document.elementFromPoint(mouse.x, mouse.y), onCat = !!(el && el.closest && el.closest('#catBody')) && !el.closest('[id$="-fn"], [id$="-ff"]');
@@ -19558,7 +19573,7 @@ function updateCursor(dt, now){
     : !onCat && here && now - mouse.still > FEEL.sus * 1000 && now - mouse.still < FEEL.susEnd * 1000 &&
       mouse.still > feel.petted + FEEL.happy * 1000 ? 'sceptical'   // just petted: not until the cursor moves again
     : null;
-  if (lick.active || pawTest.hold || feel.close || plan.cursor) CURSOR_PLAY.at = now;   // (see withCursor)
+  if (lick.active || pawTest.hold || pupOn() && romp.hold || feel.close || plan.cursor) CURSOR_PLAY.at = now;   // (see withCursor)
   const idle = pupOn() ? !pupBusy() && PUP.pose !== 'sleep' && !pupAnim() : resting();   // (the Puppet licks it too, and does nothing else while he does: see pupTick)
   // lick the cursor while it rests on the nose or chin: when idle, and on its back (not while rolling over or back; the move
   // waits while it licks, see frame)
@@ -19706,10 +19721,9 @@ function frame(now){
   // the skeleton's handles: on the same moment held still, so they don't breathe or sway with the cat
   skelPose = null;
   if (skelShown){ skelPose = solveLegs(onFeet(shapeStep(leanUp(addLife(livePose, life, 0, true)), curStep, planT), r)); if (curStep && curStep.ground) skelPose = groundPose(skelPose); skelPose = softPose(skelPose, plan, planT, r); if (!plan.raw) elbows(skelPose, holding ? smooth(pawTest.hw) : 1); }   // (its elbows held as the cat's are: sitting, the chest rising toward the cursor bent them forward)
-  bellyPlay(shown, playing ? dt : 0, now);
-  testPaw(shown, playing ? dt : 0, now);
+  if (!pupOn()){ bellyPlay(shown, playing ? dt : 0, now); testPaw(shown, playing ? dt : 0, now); }
   if (ANIMPAGE && pupOn() && (back || dt > 0.05)){ const P = PUP.P, F = P.film; if (F){ F.t = clamp(F.t + (back || dt - 0.05), 0, F.end - 1e-3); if (back){ F.t = Math.max(0, F.t - 1 / 60); P.step(1 / 60 + 1e-6); } } }   // (the tester's steps, a frame on or back: the solver takes no more than 0.05 s at once)
-  if (pupOn()) pupTick(); const pup = pupOn() ? pupStep(dt) : null; if (pup) shown = pup.p;   // (the Puppet cat is shown instead of Gav)
+  if (pupOn()) pupTick(); const pup = pupOn() ? pupStep(dt) : null; if (pup){ shown = pup.p; pupToys(shown, playing ? dt : 0, now); }   // (the Puppet cat is shown instead of Gav)
   shown.tail = followTail(shown.tail, playing ? dt : 0, tailHold());
   if (romp.sway) shown.tail = bendTail(shown.tail, romp.sway.map((a, i) => a * DODGE_W[i]));   // on its back, swaying while you play (see bellyPlay)
   if (!pup) shown.tail = dodgeTail(shown.tail, shown, playing ? dt : 0, now);
