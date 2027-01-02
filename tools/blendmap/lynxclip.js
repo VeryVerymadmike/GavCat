@@ -57,7 +57,7 @@ console.log(`${CLIP} as the 3D cat's ${AS}: ${N} frames, a stride of ${TC} s at 
 const lerp = (a, b, t) => Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], t)) : typeof a === 'object' ? Object.fromEntries(Object.keys(a).map(k => [k, lerp(a[k], b[k], t)])) : a + (b - a) * t;
 const at = p => { const x = wrap(T0 + p * N), i = Math.floor(x), t = x - i; return lerp(FR[i], FR[(i + 1) % N], t); };
 (async () => {
-  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper' });
+  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese' });
   await pg.evaluate('__T.manual()'); await pg.waitForTimeout(300);
   // the moments, where they are in the stride, and what the clip has at each
   const M = await pg.evaluate(AS => AS === 'walk' ? { keys: WALK_KEYS.map(k => k[0]), ph1: WALK_PH1, n: WALK_N, group: 'walk' } : { keys: RUN_KEYS.map(k => k[0]), ph1: RUN_PH1, n: RUN_N, group: 'run' }, AS);

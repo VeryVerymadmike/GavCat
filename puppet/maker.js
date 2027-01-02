@@ -1,0 +1,182 @@
+/* The Puppet's animations, made for his own bones and his own positions (poses.json): makeMoves gives them as they stand in moves.json, where they are then
+   his to edit. Nothing here runs while he moves: the solver (puppet.js, P.play) plays what this made.
+
+   The walk and the run are the video cat's (reference/walk-video and run-video, map.json: 18 and 12 frames the user checked). What is kept of a video: when
+   each paw lands and lifts, how it goes through the air (go: how far of the way, up: how high, in the map's units), which way each bone points (dir: degrees,
+   0 ahead, 90 down), how high the rump and the withers are (T, W). What is his: his height and his back are Stand's, his bones their own length, and the
+   stride is as long as his legs reach with the paw on the floor: on it a paw never slides. Both have three parts: in, from Stand; loop, one stride that
+   repeats; out, in which each paw takes its last step to where Stand has it.
+   The others go between his positions: the paws stay where they are while the body starts, step over, and are down before it arrives */
+// (a walk's pairs are half a stride apart, so each is the mean of the near and the far leg; a gallop's four legs each have their own)
+const WALK = { N: 18, time: 1.2, per: 13.3, low: 0.045, sway: 0.8, set: 5, stop: 9, level: 1, keys: [0, 1, 4, 6, 7, 9, 10, 13, 15, 16],   // keys: the frames kept: each paw landing, each about to lift, and one in its swing between
+  legs: {
+    front: { land: 0, down: 11, ahead: 95.2, high: 0.85, go: [0.037, 0.124, 0.25, 0.478, 0.714, 0.808, 0.895], up: [14.2, 13.3, 13.0, 15.0, 17.2, 19.8, 14.3],
+      dir: [[64,79,46,46,26],[65,83,53,40,25],[66,90,61,34,16],[65,95,67,27,5],[63,102,73,24,0],[65,109,78,29,0],[70,113,84,42,0],[73,117,91,54,0],[75,123,98,56,0],[78,130,104,63,7],[82,135,105,87,37],[84,134,101,120,93],[81,133,93,136,135],[72,128,79,127,139],[65,116,59,100,118],[65,101,44,66,91],[66,92,40,46,53],[64,85,41,44,29]] },
+    back: { land: 15, down: 11, ahead: 69.2, high: 1.15, go: [0.03, 0.159, 0.306, 0.474, 0.617, 0.765, 0.877], up: [12.2, 18.8, 19.3, 13.8, 12.9, 6.7, 9.8],
+      dir: [[41,107,50,36,6],[47,108,52,39,0],[53,113,60,40,0],[60,119,69,44,5],[64,127,75,49,15],[68,133,79,50,15],[75,133,81,49,4],[80,135,86,50,-1],[82,138,93,58,0],[85,144,100,68,5],[88,151,104,84,30],[89,153,103,102,82],[84,152,98,101,102],[75,150,91,83,84],[66,142,84,69,58],[55,128,71,62,37],[45,119,58,52,24],[40,112,52,39,17]] } },
+  T: [0.4, -1.2, -2.9, -3.1, -0.9, 1.6, 2.4, 2.1, 1.5], W: [-0.3, 1.5, 1.9, 1.9, 1.7, 0.5, -1.8, -3, -2.4] };   // (up from their mean; half a stride, then again)
+WALK.legs.frontFar = { ...WALK.legs.front, land: 9 }; WALK.legs.backFar = { ...WALK.legs.back, land: 6 };
+const RUN = { N: 12, time: 0.72, per: 31.5, low: 0, sway: 1, set: 7, stop: 8, level: 0.4, stream: true, keys: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  legs: {
+    front: { land: 1, down: 4, ahead: 45.0, high: 0.75, go: [0.182,0.377,0.54,0.663,0.792,0.872,0.932,0.964], up: [13.3,31.7,40.9,59.2,64.2,50.4,32.5,11.1],
+      dir: [[47,134,71,37,2],[47,138,96,38,0],[50,142,107,54,13],[48,150,103,106,128],[41,134,92,126,171],[35,129,61,117,153],[39,123,34,93,111],[38,123,22,38,62],[32,116,16,26,48],[37,112,13,24,32],[47,117,17,24,16],[50,126,35,37,8]] },
+    frontFar: { land: 11, down: 3, ahead: 55.8, high: 0.75, go: [0.018,0.167,0.261,0.459,0.608,0.766,0.859,0.944,1], up: [10.4,11.4,10.4,21.3,47.6,58.6,65.4,37.4,13.9],
+      dir: [[50,118,53,26,4],[52,143,74,32,0],[56,154,91,57,13],[57,163,90,118,119],[51,164,81,120,135],[44,148,72,127,145],[39,128,52,113,134],[31,119,31,88,120],[25,106,20,63,102],[30,100,19,38,57],[39,92,31,26,38],[44,95,43,26,20]] },
+    back: { land: 5, down: 3, ahead: 65.0, high: 0.75, go: [0,0.036,0.16,0.308,0.443,0.6,0.715,0.826,0.97], up: [11.6,38.3,15.7,33.9,48.7,41.5,28.9,17.1,14.3],
+      dir: [[17,100,64,32,13],[24,131,86,49,0],[38,152,113,104,11],[46,161,131,125,134],[42,163,131,128,142],[49,162,111,99,113],[48,169,80,89,119],[36,163,65,84,117],[18,143,67,64,70],[12,126,70,50,36],[13,117,65,36,40],[17,105,56,23,54]] },
+    backFar: { land: 6, down: 4, ahead: 95.0, high: 0.75, go: [0,0.138,0.238,0.41,0.532,0.668,0.803,0.968], up: [16.7,33.2,54.6,41.6,35.5,20.5,15.1,13.9],
+      dir: [[12,92,57,34,2],[13,109,76,41,0],[29,133,85,42,0],[50,148,97,39,155],[53,161,105,75,113],[49,174,89,84,108],[44,177,78,67,104],[39,162,57,51,57],[31,146,50,36,43],[24,127,51,23,51],[18,106,48,21,56],[16,89,43,25,21]] },
+  },
+  T: [-1.0,-3.9,-11.9,-19.9,-26.1,-31.1,-34.4,-33.5,-28.6,-20.5,-11.9,-5.1], W: [-27.5,-24.8,-22.8,-21.3,-15.9,-6.8,-0.8,0.7,-0.3,-5.7,-15.5,-24.9], long: [1.016,0.995,0.96,0.932,0.937,0.967,1.012,1.054,1.056,1.028,1.019,1.023] };   // long: his back, × its mean
+const HIGH = 150;   // the rump and the withers over the floor, in the maps' units
+const R = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), mod = (v, n) => ((v % n) + n) % n, smooth = t => t * t * (3 - 2 * t), mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+const at = (L, x) => { const i = Math.floor(x), u = x - i, a = L[mod(i, L.length)], b = L[mod(i + 1, L.length)]; return a + (b - a) * u; };
+const r1 = v => +v.toFixed(1), r3 = v => +v.toFixed(3);
+const NAMES = ['back', 'front', 'backFar', 'frontFar'], isBack = n => n.startsWith('back');
+
+function solver(P, FLOOR){
+  // one leg's joints, the spine as P has it: the paw at x, y, the bones as nearly as they can the way `want` has them (the back leg's first, its hip's, stays)
+  return (n, x, y, want, down, rest) => {
+    const L = P.legs[n], last = L => L.x.length - 2, b = isBack(n), i0 = b ? 1 : 0, F = L.def.stand, len = L.def.len, S = P.spine, sp = b ? Math.atan2(S.M[1] - S.T[1], S.M[0] - S.T[0]) : Math.atan2(S.W[1] - S.M[1], S.W[0] - S.M[0]), top = b ? S.T : S.W, pw = last(L), m = len.length, q = rest.slice();
+    const go = q => { const X = [top.slice()], A = []; let a = 0; for (let i = 0; i < m; i++){ a = F[i][0] ? sp + q[i] : a + q[i]; A.push(a); X.push([X[i][0] + Math.cos(a) * len[i], X[i][1] + Math.sin(a) * len[i]]); } return { X, A }; };
+    { let a = 0; for (let i = i0; i < m; i++){ q[i] = wrap(want[i] - (F[i][0] ? sp : a)); a = want[i]; } }   // (from the bones as wanted)
+    const wD = [0.35, 0.35, 0.2, 0.5, 0.6, 0.5], over = down ? FLOOR : FLOOR - clamp((FLOOR - y) * 0.4, 0, 12);
+    const err = q => { const { X, A } = go(q), e = [(X[pw][0] - x) * 3, (X[pw][1] - y) * 3];
+      for (let i = i0; i < m; i++){ const [lo, hi] = L.def.lim[i][1], v = q[i]; e.push(wrap(A[i] - want[i]) / R * wD[b ? i : i + 1] * 0.25, (v < lo + 0.02 ? lo + 0.02 - v : v > hi - 0.02 ? hi - 0.02 - v : 0) / R * 4, wrap(v - rest[i]) / R * 0.02); }
+      for (let i = 2; i < X.length; i++) e.push(Math.max(0, X[i][1] - over) * 2);
+      if (down) e.push((X[m][1] - FLOOR) * 1.5); return e; }, sum = e => e.reduce((a, v) => a + v * v, 0);
+    let lam = 1e-2, e = err(q), c = sum(e); const K = m - i0;
+    for (let it = 0; it < 80; it++){
+      const J = []; for (let k = 0; k < K; k++){ const p = q.slice(); p[i0 + k] += 1e-4; J.push(err(p).map((v, i) => (v - e[i]) / 1e-4)); }
+      const A = J.map((a, r) => J.map((b, c) => a.reduce((t, v, i) => t + v * b[i], 0) * (r === c ? 1 + lam : 1))), g = J.map(a => -a.reduce((t, v, i) => t + v * e[i], 0));
+      for (let r = 0; r < K; r++){ const d = A[r][r] || 1e-9; for (let t = r + 1; t < K; t++){ const f = A[t][r] / d; for (let c = r; c < K; c++) A[t][c] -= f * A[r][c]; g[t] -= f * g[r]; } }
+      for (let r = K - 1; r >= 0; r--){ for (let c = r + 1; c < K; c++) g[r] -= A[r][c] * g[c]; g[r] /= A[r][r] || 1e-9; }
+      const p = q.slice(); for (let k = 0; k < K; k++) p[i0 + k] += clamp(g[k], -0.3, 0.3); const e1 = err(p), c1 = sum(e1);
+      if (c1 < c){ const end = c - c1 < 1e-7 * c; for (let i = 0; i < m; i++) q[i] = p[i]; e = e1; c = c1; lam = Math.max(lam / 4, 1e-7); if (end) break; } else { lam *= 5; if (lam > 1e7) break; } }
+    return q.map(v => r1(v / R));
+  };
+}
+
+// P: a puppet of his (puppet.js, the far legs too), not the one on the stage; poses: poses.json; FLOOR: puppet.js's
+export function makeMoves(P, poses, FLOOR, only){
+  const last = L => L.x.length - 2, was = P.moved, stand = poses.stand; P.moved = 0;
+  const mean = (o, ns) => ns.reduce((t, n) => t + o[n][0], 0) / ns.length, HIND = ['back', 'backFar'], FORE = ['front', 'frontFar'];
+  // a position as it is: its spine, where its paws are, its joints, which way its bones point
+  const seen = q => { P.pose(q); const o = { q, T: P.spine.T.slice(), W: P.spine.W.slice(), H: P.spine.H.slice(), paw: {}, rest: {}, dir: {}, down: {} };
+    for (const n of NAMES){ const L = P.legs[n]; o.paw[n] = L.x[last(L)].slice(); o.rest[n] = L.rest.map(r => r[1]); o.dir[n] = L.x.slice(1).map((p, i) => Math.atan2(p[1] - L.x[i][1], p[0] - L.x[i][0])); o.down[n] = o.paw[n][1] > FLOOR - 8; } return o; };
+  const st = seen(stand), high = FLOOR - (st.T[1] + st.W[1]) / 2, s = high / HIGH;   // (s: his units a map unit)
+
+  const solveLeg = solver(P, FLOOR), solve = (n, x, y, want, down, rest = st.rest[n]) => solveLeg(n, x, y, want, down, rest);
+  const spineAt = (T, W, head) => P.pose({ T, W, head, legs: Object.fromEntries(NAMES.map(n => [n, st.rest[n].map(v => v / R)])) });
+  // a frame: the spine at T, W, the head turned as said, and the legs of the position `as`, with the paws in `paws` put where it says ([x, y])
+  function frame(as, T, W, head, paws = {}, tailAt = as.q.tailAt || {}){
+    spineAt(T, W, head); const legs = {};
+    for (const n of NAMES){ const p = paws[n]; if (p) legs[n] = solve(n, p[0], p[1], as.dir[n], p[1] > FLOOR - 8, as.rest[n]); else legs[n] = as.q.legs[n].slice(); }
+    return { T: T.map(r1), W: W.map(r1), head: r1(head), legs, tailAt: { ...tailAt } };
+  }
+  const tails = (a, b, u) => { const o = {}; for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) o[k] = +(((a || {})[k] || 0) * (1 - u) + ((b || {})[k] || 0) * u).toFixed(2); return o; };
+  const plus = (p, dx) => [p[0] + dx, p[1]], on = p => [p[0], FLOOR];
+
+  // ---- walking and running
+  function gait(G, label, o = {}){
+    const { N } = G, sec = G.time / N, leg = n => G.legs[n], sink = high * G.low, yOf = (q, f) => st[q][1] + sink - at(G[q], f) * s * G.sway;
+    // how far a paw on the floor may be from its leg's top, and so how far he goes in a frame, and where each paw lands
+    const room = {}; for (const n of NAMES){ P.pose(stand); const L = P.legs[n], first = isBack(n) ? 1 : 0, len = L.def.len.slice(first, -1).reduce((a, b) => a + b, 0) * 0.965, off = L.x[first][0] - L.x[0][0], dy = L.x[first][1] - L.x[0][1]; let h = 0;
+      for (let j = 0; j < leg(n).down; j++) h = Math.max(h, FLOOR - (yOf(isBack(n) ? 'T' : 'W', leg(n).land + j) + dy)); room[n] = { off, r: Math.sqrt(Math.max(0, len * len - h * h)) }; }
+    const per = Math.min(G.per * s, ...NAMES.map(n => (isBack(n) ? 1.9 : 2) * room[n].r / leg(n).down)), D = per * N, k = per / (G.per * s), ahead = {};
+    for (const n of NAMES){ const { off, r } = room[n]; ahead[n] = clamp(leg(n).ahead * s * k, Math.min(off + r, per * leg(n).down - r + off), off + r); }
+    // f: frames along it. a0: where in the stride he is as he stands at first, b1: as he stands at the end. The body is at per × (f − a0)
+    const landed = (n, f) => Math.floor((f - leg(n).land) / N + 1e-9) * N + leg(n).land, top = n => isBack(n) ? st.T[0] : st.W[0], spot = (n, l) => top(n) + ahead[n] + per * l, rel = n => st.paw[n][0] - top(n);
+    const offIn = a => Math.max(...NAMES.map(n => { const d = leg(n).down, j = a - landed(n, a); return j < d ? Math.max(0, ahead[n] - per * d - (rel(n) - per * (d - j))) : j > d + (N - d) / 2 ? 1e3 : 0; }));
+    const offOut = b => Math.max(...NAMES.map(n => { const d = leg(n).down, j = b - landed(n, b); return j < d ? Math.max(0, rel(n) + per * j - ahead[n]) : j < d + (N - d) * 0.28 ? 1e3 : Math.abs(rel(n)) * 0.1; }));
+    const best = f => { let b = 0; for (let a = 0; a < N; a += 0.5) if (f(a) < f(b) - 1e-6) b = a; return b; }, a0 = best(offIn), b0 = best(offOut);
+    let k0 = Math.ceil(Math.max(...NAMES.map(n => { const l = landed(n, a0); return a0 - l < leg(n).down ? l + leg(n).down : a0; })) - 1e-6); while (!G.keys.includes(mod(k0, N))) k0++;   // (the loop's first frame: every paw has left where Stand had it)
+    const lastLand = (n, b) => b - landed(n, b) < leg(n).down ? landed(n, b) : landed(n, b) + N; let b1 = b0; while (Math.min(...NAMES.map(n => lastLand(n, b1))) < k0 + N - 0.01) b1 += N;
+    const end = per * (b1 - a0), ease = N * 0.39, flow = G.stream && poses.runOut ? poses.runOut.tailAt : null;
+    function moment(f, part){
+      const w = part === 'in' ? smooth(clamp((f - a0) / ease, 0, 1)) : part === 'out' ? smooth(clamp((b1 - f) / ease, 0, 1)) : 1, dx = per * (f - a0), grow = (st.W[0] - st.T[0]) * ((G.long ? at(G.long, f) : 1) - 1) * w / 2;
+      const T = [st.T[0] + dx - grow, st.T[1] + (yOf('T', f) - st.T[1]) * w], W = [st.W[0] + dx + grow, st.W[1] + (yOf('W', f) - st.W[1]) * w];
+      // (his head goes level while the withers rise and sink, or, running, along with them by G.level of it)
+      spineAt(T, W, stand.head); const M = P.spine.M, H = P.spine.H, len = Math.hypot(H[0] - W[0], H[1] - W[1]), hy = G.level === 1 ? st.H[1] + sink * 0.8 * w : st.H[1] + (W[1] - st.W[1]) * (1 - G.level), head = (Math.asin(clamp((hy - W[1]) / len, -1, 1)) - Math.atan2(W[1] - M[1], W[0] - M[0])) / R;
+      const legs = {}; for (const n of NAMES){ const g = leg(n), d = g.down, l = landed(n, f), j = f - l, home = part === 'in' && l + 1e-6 < a0, fin = lastLand(n, b1), put = l => part === 'out' && Math.abs(l - fin) < 0.01 ? st.paw[n][0] + end : spot(n, l) - per * a0, here = home ? st.paw[n][0] : put(l);
+        let x = here, y = FLOOR, t = j;
+        if (j > d - 1 + 1e-6){ const from = home && a0 - l >= d ? a0 - l : d - 1, u = clamp((j - from) / ((part === 'out' ? Math.min(N, b1 - 0.4 - l) : N) - from), 0, 1); t = clamp(d - 1 + u * (N - d + 1), 0, N);
+          const go = [0, ...g.go, 1], up = [0, ...g.up, 0], i = Math.min(Math.floor(t - d + 1), go.length - 2), v = t - d + 1 - i; x = here + (put(l + N) - here) * (go[i] + (go[i + 1] - go[i]) * v); y = FLOOR - (up[i] + (up[i + 1] - up[i]) * v) * s * g.high * (u > 0.8 ? 1 - (u - 0.8) * 2 : 1); }
+        const i = Math.floor(t), v = t - i, A = g.dir[mod(i, N)], B = g.dir[mod(i + 1, N)], want = A.map((a, c) => (a + wrap((B[c] - a) * R) / R * v) * R), L = P.legs[n];
+        if (isBack(n)){   // (the map's first bone runs from the tail point to 2; his has the hip between)
+          const q = st.rest[n][0] + Math.atan2(P.spine.M[1] - P.spine.T[1], P.spine.M[0] - P.spine.T[0]), h = [P.spine.T[0] + Math.cos(q) * L.def.len[0], P.spine.T[1] + Math.sin(q) * L.def.len[0]], z = 56 * s; want[0] = Math.atan2(P.spine.T[1] + Math.sin(want[0]) * z - h[1], P.spine.T[0] + Math.cos(want[0]) * z - h[0]); want.unshift(q); }
+        legs[n] = solve(n, x, y, want, y > FLOOR - 0.01); }
+      const t = flow ? tails(stand.tailAt, { ...(stand.tailAt || {}), ...flow }, w) : { ...(stand.tailAt || {}) }; t.spEx = +((t.spEx || 0) + Math.sin(f / N * 2 * Math.PI) * 5 * w).toFixed(2);
+      return { T: T.map(r1), W: W.map(r1), head: r1(head), legs, tailAt: t };
+    }
+    // when he is there: slower as he gets going and as he stops
+    const clock = f => f - a0 < G.set ? 2 * G.set * Math.sqrt(Math.max(0, f - a0) / G.set) - G.set : b1 - f < G.stop ? b1 - a0 - (2 * G.stop * Math.sqrt(Math.max(0, b1 - f) / G.stop) - G.stop) : f - a0;
+    const keys = (a, b) => { const o = []; for (let f = Math.ceil(a); f < b - 1e-6; f++) if (G.keys.includes(mod(f, N))) o.push(f); return o; };
+    const loop = keys(k0, k0 + N), all = [...keys(a0 + 0.9, k0).map(f => [f, 'in']), ...loop.map(f => [f, 'loop']), ...keys(k0 + N, b1 - 2.9).map(f => [f, 'out']), [b1 - 2, 'out'], [b1 - 1, 'out']];
+    let t = clock(a0); const frames = all.map(([f, part]) => { const c = clock(f), d = c - t; t = c; return { t: r3(d * sec), part, pose: moment(f, part) }; });
+    return { label, from: 'stand', to: 'stand', dx: r1(end), end: r3((clock(b1) - t) * sec), loop: { t: r3((k0 + N - loop[loop.length - 1]) * sec), dx: r1(D) }, frames };
+  }
+
+  // ---- from one position to another: the paws stay while the body starts, step, and are down where the other has them before it arrives
+  const between = (from, to, label, time = 0.95, o = {}) => {
+    const A = seen(poses[from]), B = seen(poses[to]), dx = o.dx ?? mean(A.paw, o.hold || HIND) - mean(B.paw, o.hold || HIND), body = (u, k) => mix(A[k], plus(B[k], dx), u), head = u => A.q.head + ((B.q.head ?? 0) - A.q.head) * u;
+    const f1 = frame(A, body(0.38, 'T'), body(0.38, 'W'), head(0.3), Object.fromEntries(NAMES.filter(n => A.down[n]).map(n => [n, on(A.paw[n])])), tails(A.q.tailAt, B.q.tailAt, 0.35));
+    const f2 = frame(B, body(0.78, 'T'), body(0.78, 'W'), head(0.75), Object.fromEntries(NAMES.map(n => [n, B.down[n] ? on(plus(B.paw[n], dx)) : [B.paw[n][0] + dx, Math.min(B.paw[n][1], FLOOR)]])), tails(A.q.tailAt, B.q.tailAt, 0.75));
+    return { label, from, to, dx: r1(dx), end: r3(time * 0.3), frames: [{ t: r3(time * 0.35), pose: f1 }, { t: r3(time * 0.35), pose: f2 }] };
+  };
+  // ---- there and back: into the position, held, out of it again the way he came
+  const visit = (from, to, label, { time = 0.95, hold = 1, back = time, extra } = {}) => {
+    const a = between(from, to, '', time), b = between(to, from, '', back), B = poses[to], far = a.dx, held = { T: plus(B.T, far).map(r1), W: plus(B.W, far).map(r1), head: B.head, legs: structuredClone(B.legs), tailAt: { ...(B.tailAt || {}), ...extra } }, go = f => ({ ...f, pose: { ...f.pose, T: plus(f.pose.T, far).map(r1), W: plus(f.pose.W, far).map(r1) } });
+    return { label, from, to: from, dx: r1(far + b.dx), end: b.end, frames: [...a.frames, { t: a.end, pose: held }, { t: hold, pose: structuredClone(held) }, ...b.frames.map(go)] };
+  };
+  // ---- a jump: down on all four paws, off the hind ones, through the air, onto the front ones, and up
+  function jump(label, { far = 2.6, high = 1 } = {}){
+    const C = seen(poses.crouch), O = seen(poses.takeoff), A = seen(poses.air), L = seen(poses.land), long = st.W[0] - st.T[0], dx = long * far, pin = (ns, d) => Object.fromEntries(ns.map(n => [n, on(plus(st.paw[n], d))])), mid = q => (q.T[0] + q.W[0]) / 2;
+    const low = (u, d, lean) => { const T = mix(st.T, C.T, u), W = mix(st.W, C.W, u), c = mid(st) - (T[0] + W[0]) / 2 + lean + d; return [plus(T, c), plus(W, c)]; };
+    const [T1, W1] = low(0.75, 0, -14), o = mean(st.paw, HIND) - mean(O.paw, HIND), l = mean(st.paw, FORE) + dx - mean(L.paw, FORE), [T5, W5] = low(0.6, dx, 10), x3 = ((mid(O) + o) + (mid(L) + l)) / 2 - mid(A), up = q => [q[0] + x3, q[1] * high + (1 - high) * 40];
+    return { label, from: 'stand', to: 'stand', dx: r1(dx), end: 0.36, frames: [
+      { t: 0.36, pose: frame(C, T1, W1, C.q.head - 6, pin(NAMES, 0), tails(stand.tailAt, C.q.tailAt, 0.7)) },
+      { t: 0.17, pose: frame(O, plus(O.T, o), plus(O.W, o), O.q.head, pin(HIND, 0), tails(stand.tailAt, A.q.tailAt, 0.5)) },
+      { t: 0.22, pose: frame(A, up(A.T), up(A.W), A.q.head, {}, A.q.tailAt) },
+      { t: 0.22, pose: frame(L, plus(L.T, l), plus(L.W, l), L.q.head, pin(FORE, dx), tails(A.q.tailAt, stand.tailAt, 0.3)) },
+      { t: 0.13, pose: frame(C, T5, W5, C.q.head, pin(NAMES, dx), tails(A.q.tailAt, stand.tailAt, 0.6)) }] };
+  }
+  // ---- washing: sitting, a front paw up at the mouth, the tongue down along it and back, as often as he likes
+  function wash(label){
+    const B = seen(poses.sit), h = B.q.head, to = (head, x, y, tongue, lid = 1) => { spineAt(B.T, B.W, h + 14); const H = P.spine.H.slice(), q = frame({ ...B, dir: { ...B.dir, front: [70, 20, -40, 60, 95].map(v => v * R) } }, B.T, B.W, h + head, { front: [H[0] + x, H[1] + y] }, { ...(B.q.tailAt || {}), lid, tongue }); for (const n of NAMES) if (n !== 'front') q.legs[n] = B.q.legs[n].slice(); return q; };
+    return { label, from: 'sit', to: 'sit', dx: 0, end: 0.4, loop: { t: 0.28, dx: 0 }, frames: [
+      { t: 0.45, part: 'in', pose: to(8, 60, 88, 0, 0.6) },
+      { t: 0.3, part: 'loop', pose: to(14, 58, 84, 0) }, { t: 0.24, part: 'loop', pose: to(20, 58, 88, 1) }, { t: 0.34, part: 'loop', pose: to(10, 58, 72, 1) },
+      { t: 0.3, part: 'out', pose: to(6, 62, 130, 0, 0.3) }] };
+  }
+  const MAKE = {
+    walk: () => gait(WALK, 'Walk'), run: () => gait(RUN, 'Run'), jump: () => jump('Jump'), hop: () => jump('Small jump', { far: 1.7, high: 0.45 }),
+    standSit: () => between('stand', 'sit', 'Stand → Sit', 1.1, { hold: FORE }), sitStand: () => between('sit', 'stand', 'Sit → Stand', 1, { hold: FORE }), standLie: () => between('stand', 'lie', 'Stand → Lie', 1.1), lieStand: () => between('lie', 'stand', 'Lie → Stand', 1), sitLie: () => between('sit', 'lie', 'Sit → Lie', 1.1), lieSit: () => between('lie', 'sit', 'Lie → Sit', 1),
+    standCrouch: () => between('stand', 'crouch', 'Stand → Crouch', 0.8), crouchStand: () => between('crouch', 'stand', 'Crouch → Stand', 0.8),
+    lieSleep: () => between('lie', 'sleep', 'Lie → Asleep', 1.6, { dx: 0 }), sleepLie: () => between('sleep', 'lie', 'Asleep → Lie', 1.2, { dx: 0 }),
+    stretching: () => visit('stand', 'stretch', 'Stretch', { time: 1.3, hold: 1.1, extra: { lid: 1 } }), scare: () => visit('stand', 'scared', 'Scared', { time: 0.34, hold: 0.9, back: 0.9 }), washing: () => wash('Wash'),
+  };
+  const out = {}; for (const id in MAKE) if (!only || only.includes(id)) try { out[id] = MAKE[id](); } catch (e) { console.warn('puppet: not made', id, e); }
+  P.moved = was; P.pose(stand); return out;
+}
+/* His positions on the floor with the bones he has now: where a paw stood on the floor with the bones a position was made for (drawn: puppet.js's start values)
+   and now hangs over it or sinks in (his legs were made shorter or longer after), it is put back down, the leg bent as it was, and the spine comes down where
+   the legs no longer reach. One that stands on the floor as he is now is left alone. Gives the positions changed */
+export function grounded(P, drawn, list, FLOOR){
+  const out = {}, was = P.moved; P.moved = drawn.moved = 0;
+  for (const id in list){ const q = list[id], on = {}, off = {}; drawn.pose(q); for (const n of NAMES){ const x = drawn.legs[n].x, y = x[x.length - 2][1]; on[n] = Math.abs(y - FLOOR) < 9; }
+    P.pose(q); const now = {}; for (const n of NAMES){ const x = P.legs[n].x, y = x[x.length - 2][1]; now[n] = x[x.length - 2].slice(); off[n] = Math.abs(y - FLOOR) > 5; }
+    const fix = NAMES.filter(n => on[n] && off[n]); if (!fix.length || NAMES.some(n => on[n] && !off[n] && fix.includes(n.endsWith('Far') ? n.slice(0, -3) : n + 'Far'))) continue;
+    const T = q.T.slice(), W = q.W.slice(), x = {}; drawn.pose(q); for (const n of NAMES) x[n] = drawn.legs[n].x[drawn.legs[n].x.length - 2][0];
+    for (const [end, a, i0] of [[T, 'back', 1], [W, 'front', 0]]){ const ns = fix.filter(n => n.startsWith(a)); if (!ns.length) continue; const L = P.legs[a], len = L.def.len.slice(i0, -1).reduce((t, v) => t + v, 0) * 0.97; let low = 0;
+      // (what the paws are under is nearer the floor by as much as the legs are shorter, or stays, where they reach as it is)
+      for (const n of ns){ const tx = P.legs[n].x[i0][0], ty = P.legs[n].x[i0][1], c = clamp(x[n], tx - len * 0.5, tx + len * 0.5); x[n] = c; low = Math.max(low, FLOOR - ty - Math.sqrt(len * len - (c - tx) ** 2)); } end[1] += low; }
+    P.pose({ ...q, T, W }); const made = solver(P, FLOOR), legs = structuredClone(q.legs); for (const n of fix){ const L = P.legs[n], dir = L.x.slice(1).map((p, i) => Math.atan2(p[1] - L.x[i][1], p[0] - L.x[i][0])), rest = L.rest.map(v => v[1]); legs[n] = made(n, x[n], FLOOR, dir, true, rest); }
+    out[id] = { ...q, T: T.map(r1), W: W.map(r1), legs }; }
+  P.moved = was; return out;
+}
+// asleep: lying, his head down on his paws (made from Lie until it is one of his own positions)
+export function asleepFrom(P, lie, FLOOR){
+  const was = P.moved; P.moved = 0; let best = lie.head, d = 1e9; for (let h = lie.head; h < lie.head + 110; h += 1){ P.pose({ ...lie, head: h }); const e = Math.abs(P.spine.H[1] - (FLOOR - 50)); if (e < d){ d = e; best = h; } }
+  P.moved = was; return { ...structuredClone(lie), head: best, tailAt: { ...(lie.tailAt || {}), lid: 1 } };
+}

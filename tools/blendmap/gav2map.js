@@ -16,7 +16,7 @@ const OUT = OPT ? path.resolve(OPT) : path.join(ROOT, 'reference', 'walk-gav'); 
 const CW = 360, CH = 260, DPR = 2, N = 8;   // the picture: CSS px round the cat, at 2× (720 × 520)
 fs.mkdirSync(OUT, { recursive: true });
 (async () => {
-  const { b, pg, errs } = await open({ w: 1512, h: 982, dpr: DPR, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper', settings: { posX: 15 } });
+  const { b, pg, errs } = await open({ w: 1512, h: 982, dpr: DPR, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese', settings: { posX: 15 } });
   await pg.evaluate(() => { document.body.style.background = '#fff'; });
   await pg.waitForTimeout(500);
   // Gav at plan time t: his points on the screen (CSS px)

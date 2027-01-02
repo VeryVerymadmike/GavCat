@@ -5,7 +5,7 @@ const box = n => { const i = n - 1, c = i % 6, r = Math.floor(i / 6); return [X0
 const COL = { fn:'#ff3c3c', ff:'#dd5e5e', bn:'#3a7dff', bf:'#5c88dd', spine:'#00b400', tail:'#c85aff' };
 (async () => {
   const [mapF, out, listS] = process.argv.slice(2), M = JSON.parse(fs.readFileSync(mapF)), list = listS ? listS.split(',').map(Number) : Array.from({ length: 24 }, (_, i) => i + 1);
-  const { b, pg, errs } = await open({ w: 2600, h: 800, dpr: 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper', settings: { blink: false, eyeAuto: false, bgColor: '#ffffff', size: 45, posX: 8, ground: 12 } });
+  const { b, pg, errs } = await open({ w: 2600, h: 800, dpr: 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese', settings: { blink: false, eyeAuto: false, bgColor: '#ffffff', size: 45, posX: 8, ground: 12 } });
   await pg.evaluate('FUR_OFF = true; furApply(); __T.manual()'); await pg.waitForTimeout(250);
   const gav = {};
   const want = list.map(n => [n, M.gav[n][0]]).sort((a, c) => a[1] - c[1]);

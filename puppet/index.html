@@ -41,6 +41,8 @@
    browser (gav-puppet), and Copy settings gives them as text. */
 import { makePuppet, loadSettings, DEFAULTS, KEY, V, FLOOR } from './puppet.js';
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+// (none in this browser: the ones kept with his Stand in the project, poses.json's cfg)
+if (!localStorage.getItem(KEY)) try { const c = (await (await fetch('poses.json', { cache: 'no-store' })).json()).stand.cfg; if (c) localStorage.setItem(KEY, JSON.stringify(c)); } catch {}
 let cfg = loadSettings(); if (localStorage.getItem(KEY)) save();
 let P = makePuppet(cfg);
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} }
@@ -107,7 +109,7 @@ function panel(){
     o.len.forEach((_, i) => slider(B, `${i + 1}–${i + 2}`, 20, 320, 1, () => o.len[i], v => { o.len[i] = v; again(); }, Math.round)); }
   const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<button>Copy settings</button><button>Back to the start values</button>'; const [cp, rs] = r.children;
   cp.onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(cfg, null, 1)); cp.textContent = 'Copied'; } catch { cp.textContent = 'Could not copy'; } setTimeout(() => cp.textContent = 'Copy settings', 1500); };
-  rs.onclick = () => { localStorage.removeItem(KEY); cfg = { ...structuredClone(DEFAULTS), v: V }; P = makePuppet(cfg); panel(); }; side.append(r);
+  rs.onclick = () => { cfg = { ...structuredClone(DEFAULTS), v: V }; save(); P = makePuppet(cfg); panel(); }; side.append(r);
 }
 panel();
 

@@ -21,12 +21,13 @@ leave a line here only if every session needs it.
 |---|---|
 | `cat-stretch.html` | **The source**: cat, rig, moves, editing panel (~9.3k lines). |
 | `index.html` | Made by `./build.sh` for GitHub Pages and the app. Not by hand. |
-| `build.sh` | Rebuilds index.html from cat-stretch.html. |
+| `build.sh` | Rebuilds index.html from cat-stretch.html, with the Puppet's solver, positions and animations put in for the app's offline copy (run it after a change in `puppet/` too). |
 | `fur/rim-fur.js` | The fur module (WebGL2, no dependencies): live hairs on the outlines, a fixed fur texture inside, the head's picture. |
 | `fur/settings.json` | The fur's values per coat (`rimSiamese`, `rimBlack`), the inner ears' gradients. Written by the fur page. |
 | `fur/index.html` | The fur page: Gav in an iframe (`../?wallpaper&furpage`) + sliders. |
 | `fur/ear-glow.js` | The inner ears' radial gradients (`earGlowL`, `earGlowR`). |
 | `puppet/puppet.js`, `puppet/index.html` | The puppet: a solver for the legs (gravity, floor, muscles, limits; the spine a pillar) and its page, a stick figure with sliders (the top bar's Controller). |
+| `puppet/maker.js` | Makes the Puppet's animations for his own bones and positions (walk and run from the video cat's; `makeMoves`), his sleeping position, and puts positions made for other leg lengths back on the floor (`grounded`). |
 | `sounds/index.html`, `sounds/clips/` | The sounds page: the mews, to hear and to choose the one Gav makes when he is picked up (kept in the browser, `gav-sounds`; with none chosen, as on the wallpaper, he is silent). |
 | `tools/cutsounds.js` | Cuts the single mews out of the recordings in ~/Soundz, cleaned and faded, into `sounds/clips/` (`node tools/cutsounds.js`). |
 | `tools/edit_server.py` | Serves the project on 8766 and saves panel changes into the source. |
@@ -60,8 +61,9 @@ leave a line here only if every session needs it.
   same spots the edge's hairs go by so both move as one (`skins()`); turning round, it goes with the turn (`p.turned`). The
   head is one picture, painted in the same hairs when its drawing changes (`headColours`, `paintHead`).
   `RIM_FUR` and `HEAD_FUR` in cat-stretch.html hold the state.
-- **The Puppet cat** (`PUP`, `pupStep` in cat-stretch.html): picked beside Siamese and Black, on the edit server only. Gav's body, tail and fur on the puppet's
-  skeleton, picked up anywhere and dropped; his dots (Edit with dots, always under Animation) change his position. His positions (`PUP_POSES`) are in `puppet/poses.json`, his animations (`PUP.moves`, frames with a time each) in `puppet/moves.json`, both edited under Cat / Animation with him picked and saved through `/puppet/__save`; the solver plays them (`P.play`). It is kept in the browser (`gav-puppet`, `gav-puppet-cat`), never in `S`, so never baked or in the wallpaper.
+- **The Puppet cat** (`PUP`, `pupStep` in cat-stretch.html): the main cat since 2027-01-01 and the one the page opens with (`pupAway`: another one picked lasts for that tab), and the wallpaper's (`?wallpaper&cat=siamese`: Gav); Siamese is kept for reference. Gav's body, tail and fur on the puppet's
+  skeleton, picked up anywhere and dropped; his dots (Edit with dots, always under Animation) change his position. His positions (`PUP_POSES`) are in `puppet/poses.json`, his animations (`PUP.moves`, frames with a time each) in `puppet/moves.json`, both edited under Cat / Animation with him picked and saved through `/puppet/__save`; the solver plays them (`P.play`). The ones in `PUP_MADE` are made in the page by `puppet/maker.js` when missing (`pupRemake`; Make again, Make all again); walk, run and wash have a part that repeats (`loop`, frames' `part`: in, loop, out). His Controller sliders are in the browser (`gav-puppet`) and kept with Stand as `cfg`; nothing of him is in `S`, so nothing is baked.
+  He looks one way (`PUP.dir`) and turns round (`PUP.spin`); `pupWay` finds the animations from one position to another, `PUP.plan` is what he does next (`pupTick`, `pupDo`), a button's (`pupAsk`) or, left alone (Lives by himself), Gav's own daily routine or random moves done his way (`pupPlan`). His widths and build are his own (`pupBuild`, kept with Stand in `poses.json` as `build`, copied once from the Siamese's Stand), changed by the dashed circles on him (`PUP_RINGS`); only the face is shared.
 - **Main poses** (`mainPose`, `setMainPose`): Stand, Sit, Sit facing … held in the Animation tab to be edited with no frames. An animation's start and finish are these positions, shown there but locked (`endOf`).
 - **Without the module** (the app's bundled page, no WebGL2) the SVG draws its own edge hairs
   (`buildFur`, `drawEdgeFur`). Keep them.

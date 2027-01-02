@@ -40,7 +40,7 @@ function setOf(gait, only){
     .map(F => { const r = mask(path.join(ROOT, 'reference', set, `${F.k}.png`)); return { ...F, V: { W: r.W, H: r.H, m: erode(r.m, r.W, r.H, BODY_THIN) } }; });
 }
 (async () => {
-  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: DPR, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper' });
+  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: DPR, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese' });
   await pg.evaluate('__T.manual()'); await pg.waitForTimeout(300);
   await pg.evaluate(() => { FUR_OFF = true; furApply(); });
   const base = await pg.evaluate(() => {

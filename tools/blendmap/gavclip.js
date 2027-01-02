@@ -9,7 +9,7 @@
 const { open } = require('../furcheck/common'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..'), ARGS = process.argv.slice(2), AS = ARGS.find(a => !a.startsWith('--')) || 'run';
 (async () => {
-  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: ARGS.includes('--only') ? 3 : 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper' });
+  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: ARGS.includes('--only') ? 3 : 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese' });
   await pg.evaluate('__T.manual()'); await pg.waitForTimeout(300);
   const first = await pg.evaluate(AS => {
     const KEYS = (AS === 'walk' ? WALK_KEYS : RUN_KEYS).map(k => k[0]), GROUP = AS;

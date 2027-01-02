@@ -9,7 +9,7 @@ const { open } = require('../furcheck/common'), fs = require('fs'), path = requi
 const ROOT = path.join(__dirname, '..', '..'), ARGS = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const COAT = ARGS[0] || 'siamese', AS = ARGS[1] || 'walk', RISE = 0.5;
 (async () => {
-  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper' });
+  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese' });
   await pg.evaluate('__T.manual()'); await pg.waitForTimeout(300);
   const res = await pg.evaluate(([COAT, AS, RISE]) => {
     coatSwitch(COAT); FUR_OFF = true;

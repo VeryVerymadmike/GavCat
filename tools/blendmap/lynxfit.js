@@ -35,7 +35,7 @@ const PROP = !ARGS.includes('--lynx-legs');   // (the legs in Gav's proportions,
 const DRIFT = 2, MOVES_POINTS = ['legThick', 'thighW', 'foldR', 'rf2'];
 const DPR = 2;
 (async () => {
-  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: DPR, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper', settings: { coat: '3d' } });
+  const { b, pg, errs } = await open({ w: 1400, h: 900, dpr: DPR, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese', settings: { coat: '3d' } });
   await pg.evaluate('__T.manual()'); await pg.waitForTimeout(300);
   // 1. the points
   const put = await pg.evaluate(([LX, PROP]) => {

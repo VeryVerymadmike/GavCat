@@ -4,7 +4,7 @@ const { open } = require('../furcheck/common'), { chromium } = require('../furch
 const COL = { fn:'#ff3c3c', ff:'#dd5e5e', bn:'#3a7dff', bf:'#5c88dd', spine:'#00b400', tail:'#c85aff' };
 (async () => {
   const [mapF, set, out] = process.argv.slice(2), MAP = JSON.parse(fs.readFileSync(mapF))[set];
-  const { b, pg, errs } = await open({ w: 1600, h: 900, dpr: 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper', settings: { blink: false, eyeAuto: false, bgColor: '#ffffff', size: 45, posX: 30, ground: 12 } });
+  const { b, pg, errs } = await open({ w: 1600, h: 900, dpr: 1, url: 'http://127.0.0.1:8765/cat-stretch.html?wallpaper&cat=siamese', settings: { blink: false, eyeAuto: false, bgColor: '#ffffff', size: 45, posX: 30, ground: 12 } });
   await pg.evaluate('FUR_OFF = true; furApply(); __T.manual()'); await pg.waitForTimeout(250);
   const pre = { close:'hop', far:'far', scare:'scare' }[set];
   // (on its back: Gav's frame is fitted upside down, and turned half round in the jump: shown here mirrored top to bottom as the photo has it)
